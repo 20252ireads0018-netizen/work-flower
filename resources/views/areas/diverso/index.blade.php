@@ -227,7 +227,7 @@
 
     .wf-dd-no { position: absolute; cursor: move; touch-action: none; }
     .wf-dd-forma { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-    .wf-dd-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: .25rem .5rem; text-align: center; font-size: .8rem; line-height: 1.25; color: var(--tinta); overflow: hidden; word-break: break-word; white-space: pre-wrap; pointer-events: none; }
+    .wf-dd-txt { position: absolute; inset: 0; display: grid; align-content: center; justify-content: center; padding: .25rem .5rem; text-align: center; font-size: .8rem; line-height: 1.25; color: var(--tinta); overflow: hidden; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; pointer-events: none; }
     .wf-dd-txt.fora { inset: auto; left: 50%; top: 100%; width: 9rem; margin: 2px 0 0 -4.5rem; padding: 0; overflow: visible; justify-content: center; align-items: flex-start; }
     .wf-dd-txt.raia { inset: 0 auto 0 0; width: 30px; padding: 0; writing-mode: vertical-rl; transform: rotate(180deg); }
     .wf-dd-no.f-texto .wf-dd-txt { justify-content: flex-start; text-align: left; }

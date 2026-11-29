@@ -42,11 +42,13 @@
                             <td class="hb-nome">
                                 <div class="flex items-center gap-1.5" x-data="{ ed: false }">
                                     <button type="button" class="hb-cor" :style="'background:' + h.cor" title="Trocar a cor" aria-label="Trocar a cor" @click="hbCor(b, h)"></button>
+                                    <button type="button" class="hb-grupo" :title="h.grupo ? 'Grupo: ' + h.grupo + ' (clique para trocar)' : 'Colocar em um grupo'" aria-label="Grupo do hábito" style="font-size:.7rem;opacity:.7;padding:0 .15rem" @click.stop="const g = window.prompt('Grupo deste hábito (deixe vazio para tirar do grupo):', h.grupo || ''); if (g !== null) h.grupo = g.trim().slice(0, 40)">🏷</button>
                                     <input x-show="ed" class="wf-cel" x-model="h.nome" maxlength="80" aria-label="Nome do hábito"
                                            @keydown.enter.prevent="ed = false" @blur="ed = false" x-effect="ed && $nextTick(() => $el.focus())">
                                     <button type="button" x-show="!ed" class="hb-nome-txt" :title="h.nome + ' (clique para renomear)'" @click="ed = true">
                                         <span x-text="h.nome || 'Sem nome'"></span>
                                         <span class="hb-icones">
+                                            <span x-show="h.grupo" style="opacity:.75" x-text="'#' + h.grupo"></span>
                                             <span :class="hbSemanaOk(b, h) && 'hb-ok'" :title="'Esta semana: ' + hbSemana(b, h) + ' de ' + hbMeta(h)" x-text="hbSemana(b, h) + '/' + hbMeta(h) + ' sem.'"></span>
                                             <span x-show="hbSeq(b, h)" :title="hbSeq(b, h) + ' dias seguidos'" x-text="'🔥' + hbSeq(b, h)"></span>
                                             <span x-show="h.hora" :title="'Lembrete às ' + h.hora">⏰</span>

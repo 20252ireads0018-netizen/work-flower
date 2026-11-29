@@ -781,12 +781,13 @@
                         if (r.status === 403) { clearInterval(this._sincT); this.aviso('Você não tem mais acesso a este workflow.'); return; }
                         if (!r.ok) return;
                         const j = await r.json();
-                        this._desde = j.agora;
+                        const _desdeAntes = this._desde; this._desde = j.agora;
                         Object.entries(j.imagens || {}).forEach(([k, v]) => {
                             if (!k.startsWith('img.')) return;
                             try { this.imagens[k.slice(4)] = JSON.parse(v); } catch { /* imagem corrompida */ }
                         });
-                        if (typeof j.estado === 'string' && j.versao !== this._versao && this.salvo === 'ok' && !this.arrastando) {
+                        const _at = document.activeElement, _editando = _at && (_at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(_at.tagName)); // não troca a tela enquanto a pessoa digita ou mexe
+                        if (typeof j.estado === 'string' && j.versao !== this._versao && this.salvo === 'ok' && !this.arrastando && !_editando && !document.hidden && Date.now() - (window.__wfUltimaAcao || 0) > 6000 || (typeof j.estado === 'string' && j.versao !== this._versao && (this._desde = _desdeAntes, false))) {
                             let deles; try { deles = JSON.parse(j.estado); } catch { return; }
                             let antes = {}; try { antes = JSON.parse(JSON.stringify(this.estado)); } catch { /* sem comparação */ }
                             this.aplicarSemGravar(deles);
@@ -807,6 +808,7 @@
                 const iniciar = () => {
                     if (this._sincT) return;
                     this._sincT = setInterval(conferir, 2000);
+                    if (!window.__wfAcaoOuvida) { window.__wfAcaoOuvida = true; ['keydown', 'pointerdown', 'wheel', 'input'].forEach(ev => document.addEventListener(ev, () => { window.__wfUltimaAcao = Date.now(); }, { passive: true, capture: true })); }
                     // abriu a aba: a bolinha de novidade some
                     this.$watch('aba', a => { if (this.novidades[a]) delete this.novidades[a]; });
                     document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });

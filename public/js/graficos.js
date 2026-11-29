@@ -381,6 +381,13 @@
                 const h = outro('habitos');
                 if (!h) return { rotulos: [], series: [], falta: true };
                 const mes = h.dados.mes || iso(new Date()).slice(0, 7), lista = (h.dados.habitos || []).slice(0, MAX_LINHAS);
+                // com grupos: uma barra por grupo (média dos hábitos dele); hábitos sem grupo continuam sozinhos
+                if (lista.some(x => (x.grupo || '').trim())) {
+                    const grupos = new Map();
+                    lista.forEach(x => { const gN = (x.grupo || '').trim() || (x.nome || 'Hábito'); if (!grupos.has(gN)) grupos.set(gN, []); grupos.get(gN).push(pctHabito(h.dados, x, mes)); });
+                    const nomes = [...grupos.keys()];
+                    return { rotulos: nomes, series: [{ nome: '% feito em ' + MESES[+mes.slice(5) - 1], cor: CORES[0], valores: nomes.map(n => { const v = grupos.get(n); return Math.round(v.reduce((s, y) => s + (+y || 0), 0) / v.length); }) }], cab: ['Grupo', '% feito'] };
+                }
                 return { rotulos: lista.map(x => x.nome || 'Hábito'), series: [{ nome: '% feito em ' + MESES[+mes.slice(5) - 1], cor: CORES[0], valores: lista.map(x => pctHabito(h.dados, x, mes)) }], cab: ['Hábito', '% feito'] };
             }
             if (d.fonte === 'questoes') {
