@@ -1970,6 +1970,7 @@
         .wf-item.fav-pisca { box-shadow: 0 0 0 3px #f2c230, 0 14px 36px rgba(0,0,0,.4); transition: box-shadow .3s; }
     </style>
     <script src="{{ asset('js/favoritos.js') }}?v={{ @filemtime(public_path('js/favoritos.js')) }}" defer></script>
+    <script src="{{ asset('js/flor-aba.js') }}?v={{ @filemtime(public_path('js/flor-aba.js')) }}" defer></script>
     {{-- textos rápidos: atalho digitado vira o texto salvo em qualquer campo (public/js/expansor.js) --}}
     @if ($usuario)
         <script src="{{ asset('js/expansor.js') }}?v={{ @filemtime(public_path('js/expansor.js')) }}" defer

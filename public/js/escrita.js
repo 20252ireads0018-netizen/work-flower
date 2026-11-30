@@ -93,10 +93,13 @@
     window.WFEscrita = function (b) {
         return {
             blocos: [], foco: null, menu: null, opcBl: null, sumario: false,
-            arrastar: null, sobre: -1, dica: '', itens: ITENS, _ult: null, _t: null,
+            arrastar: null, sobre: -1, dica: '', itens: ITENS, _ult: null, _t: null, limite: 120,
+            mudarTam(d) { const o = ['pp', 'p', 'm', 'g', 'gg']; const k = Math.max(0, Math.min(o.length - 1, o.indexOf(b.dados.tam || 'm') + d)); b.dados.tam = o[k]; },
 
             iniciar() {
                 if (!b.dados.tam) b.dados.tam = 'm';
+                // bloco focado além dos que já estão na tela (sumário, Enter no último, busca): mostra até ele
+                this.$watch('foco', id => { const k = this.idx(id); if (k >= this.limite) this.limite = k + 60; });
                 this.blocos = this.carregar(b.dados.texto);
                 this._ult = this.serializar();
                 this.$watch('blocos', () => {

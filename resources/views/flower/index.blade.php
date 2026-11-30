@@ -171,5 +171,13 @@
     <div class="fl-carregando" role="status">Desabrochando o seu Flower…</div>
 </div>
 
+@if (request('embutido'))
+{{-- dentro da janela "Flor desta aba" das áreas: só a flor, sem cabeçalho nem legenda --}}
+<style>
+    body > header, .cab-pagina, .wf-faixa-areas, footer, .fl-legenda, .fl-ajuda, [data-atualiza="avisos"] { display: none !important; }
+    main { max-width: none !important; padding: 0 !important; }
+    .fl-palco { width: 100vw !important; height: 100vh !important; left: 0 !important; transform: none !important; }
+</style>
+@endif
 <script src="{{ asset('js/flower.js') }}?v={{ @filemtime(public_path('js/flower.js')) }}" defer></script>
 @endsection

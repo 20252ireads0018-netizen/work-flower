@@ -218,8 +218,8 @@
                             <button type="button" class="btn-sec" :disabled="!podeRefazer()" @click="refazer()" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer">↷</button>
                             <button type="button" class="btn-sec" @click="todo = !todo"
                                     :aria-pressed="todo"
-                                    title="Mostra o texto inteiro numa caixa só, já selecionado, para copiar com Ctrl+C (atalho: Ctrl+A três vezes)"
-                                    x-text="todo ? 'Voltar ao editor' : 'Selecionar tudo'"></button>
+                                    title="Texto corrido: o texto inteiro numa caixa só, para copiar, colar ou apagar em massa (atalho: Ctrl+A três vezes)"
+                                    x-text="todo ? 'Voltar aos blocos' : 'Texto corrido'"></button>
                             <button type="button" class="btn-sec" @click="copiar()" title="Copiar o texto inteiro (Markdown) para a área de transferência">Copiar tudo</button>
                             <button type="button" class="btn-sec" @click="alternarFoco()" :aria-pressed="modoFoco"
                                     title="Modo foco: tela cheia, sem barras e com a linha atual em destaque">Modo foco</button>
@@ -245,10 +245,14 @@
                             <span class="wf-es-sep"></span>
                             <button type="button" class="btn-sec" :disabled="!titulos().length" @click="sumario = !sumario" :aria-expanded="sumario" title="Sumário pelos títulos">Sumário</button>
                             <button type="button" class="btn-sec" x-show="recolhidos.length" x-cloak @click="recolhidos = []" title="Expandir todas as seções">Expandir seções</button>
+                            <button type="button" class="btn-sec" @click="mudarTam(-1)" :disabled="b.dados.tam === 'pp'" title="Diminuir a letra" aria-label="Diminuir a letra">A−</button>
+                            <button type="button" class="btn-sec" @click="mudarTam(1)" :disabled="b.dados.tam === 'gg'" title="Aumentar a letra" aria-label="Aumentar a letra">A+</button>
                             <select class="campo wf-link-sel" x-model="b.dados.tam" aria-label="Tamanho da letra">
+                                <option value="pp">Letra mínima</option>
                                 <option value="p">Letra pequena</option>
                                 <option value="m">Letra média</option>
                                 <option value="g">Letra grande</option>
+                                <option value="gg">Letra enorme</option>
                             </select>
                             <span class="wf-es-sep"></span>
                             <label class="btn-sec" title="Importar um arquivo .md ou .txt (substitui o texto)">Importar
@@ -267,19 +271,20 @@
 
                         <template x-if="todo">
                             <div class="wf-es-todo">
-                                <p class="wf-es-vazio" style="padding:0">Texto inteiro selecionado: pressione <b>Ctrl+C</b> para copiar tudo. <b>Esc</b> volta ao editor.</p>
-                                <textarea class="wf-es-todo-ta" readonly aria-label="Texto inteiro, selecionado para copiar"
+                                <p class="wf-es-vazio" style="padding:0">Texto inteiro já selecionado: <b>Ctrl+C</b> copia, <b>Delete</b> apaga, e dá para editar, colar e apagar à vontade. <b>Esc</b> volta aos blocos.</p>
+                                <textarea class="wf-es-todo-ta" aria-label="Texto inteiro, editável" spellcheck="false"
+                                          :style="{ fontSize: { pp: '11px', p: '12px', m: '13px', g: '15px', gg: '18px' }[b.dados.tam] || '13px' }"
                                           :value="b.dados.texto || ''"
                                           x-init="$nextTick(() => { $el.focus(); $el.select(); })"
-                                          @keydown.escape.prevent="todo = false"
-                                          @click="$el.select()"></textarea>
+                                          @input.debounce.400ms="b.dados.texto = $el.value"
+                                          @keydown.escape.prevent="b.dados.texto = $el.value; todo = false"></textarea>
                             </div>
                         </template>
 
                         {{-- A folha é focável (tabindex) para receber o teclado quando há blocos selecionados --}}
-                        <div class="wf-es-folha" tabindex="-1" x-show="!todo" :style="{ fontSize: { p: '.8rem', m: '.95rem', g: '1.2rem' }[b.dados.tam] || '.95rem' }"
+                        <div class="wf-es-folha" tabindex="-1" x-show="!todo" :style="{ fontSize: { pp: '.7rem', p: '.8rem', m: '.95rem', g: '1.2rem', gg: '1.45rem' }[b.dados.tam] || '.95rem' }"
                              @keydown.capture="ctrlA($event)" @keydown.self="teclaSel($event)">
-                            <template x-for="(bl, i) in blocos" :key="bl.id">
+                            <template x-for="(bl, i) in blocos.slice(0, limite)" :key="bl.id">
                                 <div class="wf-es-bloco" :data-es="bl.id" x-show="visivel(i)"
                                     :class="{ 'foco': foco === bl.id, 'selecionado': ehSel(bl.id), 'sobre': sobre === i && arrastar !== bl.id, 'arrastando': arrastar === bl.id }"
                                     :draggable="arrastar === bl.id ? 'true' : 'false'"
@@ -409,6 +414,10 @@
                                     </template>
                                 </div>
                             </template>
+                            {{-- textos longos: os blocos entram aos poucos, conforme a rolagem chega ao fim (deixa a aba leve) --}}
+                            <div class="wf-es-mais" x-show="limite < blocos.length" x-cloak
+                                 x-init="new IntersectionObserver(es => { if (es[0].isIntersecting && limite < blocos.length) limite += 120 }, { rootMargin: '600px' }).observe($el)"
+                                 style="height:1px"></div>
                             <div class="wf-es-fim" @click="aoFim()" @dragover.prevent @drop.prevent="soltarEm($event, blocos.length, true)" aria-hidden="true"></div>
                         </div>
 

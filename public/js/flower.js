@@ -25,7 +25,8 @@
     /* ------------------------------------------------------------ dados */
     let raiz = null;
     const porId = new Map();
-    const CHAVE_ABERTOS = 'flower.abertos';
+    const FOCO = new URLSearchParams(location.search).get('no');
+    const CHAVE_ABERTOS = 'flower.abertos' + (FOCO ? '.' + FOCO : '');
     let abertos = new Set();
 
     function montar(d) {
@@ -40,14 +41,21 @@
         };
         visitar(raiz, null, null, 0);
         raiz.area = null;
+        // ?no=<id>: a flor de uma aba (ou pasta) só, com ela no centro (botão "Flor desta aba" das áreas)
+        const foco = FOCO && porId.get(FOCO);
+        if (foco && foco !== raiz) {
+            porId.clear();
+            const refazer = (n, p) => { n.prof = p; porId.set(n.id, n); n.filhos.forEach(f => refazer(f, p + 1)); };
+            foco.pai = null; refazer(foco, 0); raiz = foco;
+        }
         let guardados = null;
         try { guardados = JSON.parse(sessionStorage.getItem(CHAVE_ABERTOS) || 'null'); } catch (e) { /* sem sessionStorage */ }
         if (Array.isArray(guardados)) abertos = new Set(guardados.filter(id => porId.has(id)));
         else padrao();
-        abertos.add('eu');
+        abertos.add(raiz.id);
     }
     // começo: pessoa, áreas e abas abertas (os cartões aparecem); pastas e lista de tarefas fechadas
-    function padrao() { abertos = new Set(['eu']); raiz.filhos.forEach(a => { abertos.add(a.id); a.filhos.forEach(ab => abertos.add(ab.id)); }); }
+    function padrao() { abertos = new Set([raiz.id]); raiz.filhos.forEach(a => { abertos.add(a.id); a.filhos.forEach(ab => abertos.add(ab.id)); }); }
     function guardar() { try { sessionStorage.setItem(CHAVE_ABERTOS, JSON.stringify([...abertos])); } catch (e) { /* ok */ } }
 
     /* ------------------------------------------------------------ layout (árvore radial em pétalas) */
@@ -62,7 +70,7 @@
 
     function calcular() {
         alvo = new Map(); petalaAlvo = new Map();
-        alvo.set('eu', { a: -Math.PI / 2, r: 0 });
+        alvo.set(raiz.id, { a: -Math.PI / 2, r: 0 });
         const areas = visiveis(raiz);
         const A = areas.length || 1, setor = Math.PI * 2 / A;
         const folhas = n => { const f = visiveis(n); return f.length ? f.reduce((s, c) => s + folhas(c), 0) : 1; };
@@ -471,7 +479,7 @@
         if (!n.filhos.length) return;
         const vai = abrir == null ? !abertos.has(n.id) : abrir;
         if (vai) abertos.add(n.id);
-        else { const fechar = m => { abertos.delete(m.id); m.filhos.forEach(fechar); }; fechar(n); abertos.add('eu'); }
+        else { const fechar = m => { abertos.delete(m.id); m.filhos.forEach(fechar); }; fechar(n); abertos.add(raiz.id); }
         guardar();
         redesenhar();
     }
@@ -567,7 +575,7 @@
         else if (acao === 'menos') zoomEm(1 / 1.3);
         else if (acao === 'ajustar') enquadrar();
         else if (acao === 'tudo') { porId.forEach(n => { if (n.filhos.length) abertos.add(n.id); }); guardar(); redesenhar(); setTimeout(() => enquadrar(), 680); }
-        else if (acao === 'recolher') { abertos = new Set(['eu', ...raiz.filhos.map(a => a.id)]); guardar(); redesenhar(); setTimeout(() => enquadrar(), 680); }
+        else if (acao === 'recolher') { abertos = new Set([raiz.id, ...raiz.filhos.map(a => a.id)]); guardar(); redesenhar(); setTimeout(() => enquadrar(), 680); }
         else if (acao === 'inicio') { padrao(); guardar(); redesenhar(); setTimeout(() => enquadrar(), 680); }
         else if (acao === 'tela') { if (document.fullscreenElement) document.exitFullscreen(); else palco.requestFullscreen?.(); }
         else if (acao === 'area') {
@@ -576,7 +584,7 @@
             if (!abertos.has(a.id)) { abertos.add(a.id); guardar(); redesenhar(); }
             selecionar(a);
             const ids = []; const v = n => { ids.push(n.id); visiveis(n).forEach(v); };
-            setTimeout(() => { v(a); ids.push('eu'); enquadrar(ids); }, 680);
+            setTimeout(() => { v(a); ids.push(raiz.id); enquadrar(ids); }, 680);
         }
     });
     document.addEventListener('fullscreenchange', () => setTimeout(() => enquadrar(null, 300), 80));
