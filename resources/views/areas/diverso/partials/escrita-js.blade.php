@@ -159,6 +159,8 @@
             selecao: [], selTxt: false, tipoMenu: false, recolhidos: [], todo: false,
             pH: 0, nH: 1, _anc: null, _fim: null, _uf: null,
             enviando: [], _imgEm: null, modoFoco: false,
+            // textos longos: só os primeiros blocos são desenhados e o resto entra com a rolagem (wf-es-mais no blocos.blade.php)
+            limite: 120,
 
             iniciar() {
                 if ((!ctx || !ctx.imagens) && window.Alpine && this.$root.parentElement) { try { ctx = window.Alpine.$data(this.$root.parentElement); } catch (_) { /* sem quadro */ } }
@@ -284,6 +286,8 @@
             },
             focar(id, pos2) {
                 this.foco = id; this._uf = id; this.selecao = []; this.selTxt = false; this.tipoMenu = false;
+                // bloco além dos que já estão desenhados (sumário, Enter no último, fim do texto): desenha até ele
+                const k = this.idx(id); if (k >= this.limite) this.limite = k + 60;
                 const tentar = n => {
                     const t = this.ta(id);
                     if (!t || t.offsetParent === null) { if (n < 6) setTimeout(() => tentar(n + 1), 20); return; }
@@ -345,6 +349,7 @@
             },
             selTodos() {
                 if (!this.blocos.length) return;
+                this.limite = Math.max(this.limite, this.blocos.length); // selecionar tudo desenha todos os blocos
                 this._anc = this.blocos[0].id;
                 this.selFaixa(this._anc, this.blocos[this.blocos.length - 1].id);
             },
