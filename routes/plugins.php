@@ -10,6 +10,8 @@ use App\Http\Controllers\Plugins\Agenda\ConfigController as AgConfig;
 use App\Http\Controllers\Plugins\Agenda\RelatorioController as AgRelatorio;
 use App\Http\Controllers\Plugins\Agenda\ReservaPublicaController as AgPublica;
 use App\Http\Controllers\Plugins\Cobrancas as Cb;
+use App\Http\Controllers\Plugins\Worldbuilder\WorldbuilderApiController as WbApi;
+use App\Http\Controllers\Plugins\Worldbuilder\WorldbuilderController as Wb;
 use Illuminate\Support\Facades\Route;
 
 // Plugins do Work Flower (App\Support\Plugins). Carregado pelo PluginServiceProvider dentro do grupo "web".
@@ -133,6 +135,40 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::put('/configuracoes/campos', [Cb\ConfiguracaoController::class, 'campos'])->name('config.campos');
     });
 
+    // Worldbuilder: mapas 3D de mundos de fantasia (tabelas wb_*; jogadores são contas do Work Flower)
+    Route::prefix('worldbuilder')->name('worldbuilder.')->middleware('plugin:worldbuilder')->group(function () {
+        Route::get('/mundos', [Wb::class, 'index'])->name('index');
+        Route::post('/mundos', [Wb::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::post('/mundos/exemplo', [Wb::class, 'exemplo'])->middleware('throttle:5,1')->name('exemplo');
+        Route::post('/mundos/importar', [Wb::class, 'importar'])->middleware('throttle:10,1')->name('importar');
+        Route::get('/mundos/{world}', [Wb::class, 'show'])->whereNumber('world')->name('show');
+        Route::delete('/mundos/{world}', [Wb::class, 'destroy'])->whereNumber('world')->name('destroy');
+        Route::get('/mundos/{world}/exportar', [Wb::class, 'exportar'])->whereNumber('world')->name('exportar');
+        Route::post('/mundos/{world}/copiar', [Wb::class, 'copiar'])->whereNumber('world')->middleware('throttle:10,1')->name('copiar');
+        Route::prefix('/api')->name('api.')->middleware('throttle:240,1')->group(function () {
+        Route::put('/worlds/{world}', [WbApi::class, 'updateWorld'])->whereNumber('world')->name('worlds.update');
+        Route::post('/worlds/{world}/cover', [WbApi::class, 'storeCover'])->whereNumber('world')->middleware('throttle:20,1')->name('worlds.cover');
+        Route::post('/worlds/{world}/players', [WbApi::class, 'storePlayer'])->whereNumber('world')->middleware('throttle:20,1')->name('players.store');
+        Route::put('/worlds/{world}/fog', [WbApi::class, 'updateFog'])->whereNumber('world')->name('worlds.fog');
+        Route::put('/worlds/{world}/players/{user}', [WbApi::class, 'updatePlayer'])->whereNumber(['world', 'user'])->name('players.update');
+        Route::post('/worlds/{world}/eras', [WbApi::class, 'storeEra'])->whereNumber('world')->middleware('throttle:30,1')->name('eras.store');
+        Route::put('/eras/{era}', [WbApi::class, 'updateEra'])->whereNumber('era')->name('eras.update');
+        Route::delete('/eras/{era}', [WbApi::class, 'destroyEra'])->whereNumber('era')->name('eras.destroy');
+        Route::post('/worlds/{world}/features/restaurar', [WbApi::class, 'restoreFeature'])->whereNumber('world')->name('features.restore');
+        Route::delete('/worlds/{world}/players/{user}', [WbApi::class, 'destroyPlayer'])->whereNumber(['world', 'user'])->name('players.destroy');
+        Route::post('/worlds/{world}/features', [WbApi::class, 'storeFeature'])->whereNumber('world')->name('features.store');
+        Route::put('/features/{feature}', [WbApi::class, 'updateFeature'])->whereNumber('feature')->name('features.update');
+        Route::delete('/features/{feature}', [WbApi::class, 'destroyFeature'])->whereNumber('feature')->name('features.destroy');
+        Route::post('/features/{feature}/submapa', [WbApi::class, 'storeSubmapa'])->whereNumber('feature')->middleware('throttle:20,1')->name('features.submapa');
+        Route::post('/features/{feature}/npcs', [WbApi::class, 'storeNpc'])->whereNumber('feature')->name('npcs.store');
+        Route::delete('/npcs/{npc}', [WbApi::class, 'destroyNpc'])->whereNumber('npc')->name('npcs.destroy');
+        Route::post('/features/{feature}/shops', [WbApi::class, 'storeShop'])->whereNumber('feature')->name('shops.store');
+        Route::delete('/shops/{shop}', [WbApi::class, 'destroyShop'])->whereNumber('shop')->name('shops.destroy');
+        Route::post('/features/{feature}/items', [WbApi::class, 'storeItem'])->whereNumber('feature')->name('items.store');
+        Route::delete('/items/{item}', [WbApi::class, 'destroyItem'])->whereNumber('item')->name('items.destroy');
+        });
+    });
+
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });
 
@@ -161,4 +197,12 @@ Route::prefix('pagar/{codigo}')->name('cobranca.publica.')->group(function () {
     Route::get('/', [Cb\PublicoController::class, 'cobranca'])->name('cobranca');
     Route::get('/recibo', [Cb\PublicoController::class, 'recibo'])->name('recibo');
     Route::post('/paguei', [Cb\PublicoController::class, 'paguei'])->middleware('throttle:6,1')->name('paguei');
+});
+
+// Worldbuilder: ver um mundo (público, compartilhado ou de jogador), explorar e a capa — sem exigir o plugin
+Route::prefix('plugins/worldbuilder')->name('plugins.worldbuilder.')->group(function () {
+    Route::get('/explorar', [Wb::class, 'explorar'])->name('explorar');
+    Route::get('/mundos/{world}/ver', [Wb::class, 'ver'])->whereNumber('world')->name('ver');
+    Route::get('/mundos/{world}/capa', [Wb::class, 'capa'])->whereNumber('world')->name('capa');
+    Route::get('/api/worlds/{world}/data', [WbApi::class, 'data'])->whereNumber('world')->middleware('throttle:120,1')->name('api.worlds.data');
 });

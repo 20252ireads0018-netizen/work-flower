@@ -27,7 +27,7 @@ class PluginsTest extends TestCase
     public function test_catalogo_aparece_e_baixar_exige_o_app(): void
     {
         $u = $this->gratuito();
-        $this->actingAs($u)->get('/plugins')->assertOk()->assertSee('Escritorzinho')->assertSee('Em breve');
+        $this->actingAs($u)->get('/plugins')->assertOk()->assertSee('Escritorzinho')->assertDontSee('Em breve');
 
         $this->actingAs($u)->post('/plugins/escritorzinho/baixar')->assertRedirect('/plugins')->assertSessionHas('erro');
         $this->assertSame([], Plugins::instalados($u));
@@ -52,7 +52,7 @@ class PluginsTest extends TestCase
     {
         $u = $this->gratuito();
         $this->actingAs($u)->get('/plugins/escritorzinho')->assertRedirect('/plugins');
-        $this->peloApp()->actingAs($u)->post('/plugins/worldbuilder/baixar')->assertSessionHas('erro');
+        $this->peloApp()->actingAs($u)->post('/plugins/nao-existe/baixar')->assertNotFound();
         $this->assertSame([], Plugins::instalados($u));
     }
 

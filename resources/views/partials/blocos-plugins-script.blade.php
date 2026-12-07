@@ -32,6 +32,9 @@
                 $wfPl[] = ['id' => 'plugin-cb-' . $k, 'nome' => 'Cobranças · ' . $nome, 'titulo' => $nome, 'cor' => '#14b8a6', 'w' => 760, 'h' => 560, 'src' => route($rota, [], false)];
             }
         }
+        if (in_array('worldbuilder', $lib, true)) {
+            $wfPl[] = ['id' => 'plugin-wb-mundos', 'nome' => 'Worldbuilder · Meus mundos', 'titulo' => 'Worldbuilder', 'cor' => '#0ea5e9', 'w' => 820, 'h' => 580, 'src' => route('plugins.worldbuilder.index', [], false)];
+        }
         if (in_array('escritorzinho', $lib, true)) {
             $wfPl[] = ['id' => 'plugin-escritorzinho', 'nome' => 'Escritorzinho', 'cor' => '#e0566b', 'w' => 460, 'h' => 520, 'src' => route('plugins.abrir', 'escritorzinho', false)];
         }

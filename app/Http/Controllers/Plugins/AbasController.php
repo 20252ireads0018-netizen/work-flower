@@ -63,6 +63,16 @@ class AbasController extends Controller
                     'inadimplencia' => ['Inadimplência', 'plugins.cobrancas.relatorios.inadimplencia'],
                 ],
             ],
+            'worldbuilder' => [
+                'titulo' => 'Worldbuilder',
+                'subtitulo' => 'Desenhe o mapa 3D do seu mundo de fantasia e povoe cada lugar com NPCs, lojas e itens. Convide jogadores pelo e-mail da conta do Work Flower.',
+                'cor' => '#0ea5e9',
+                'menu_proprio' => true,
+                'abas' => [
+                    'mundos' => ['Meus mundos', 'plugins.worldbuilder.index'],
+                    'explorar' => ['Explorar', 'plugins.worldbuilder.explorar'],
+                ],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Mesa de Escrita',
                 'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
