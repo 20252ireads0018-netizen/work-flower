@@ -118,7 +118,7 @@ class AppInstalavelTest extends TestCase
 
         $ps = mb_convert_encoding(base64_decode($m[1]), 'UTF-8', 'UTF-16LE');
         $this->assertStringContainsString("--app=\$url", $ps);
-        $this->assertStringContainsString("\$url = '" . route('painel') . "'", $ps);
+        $this->assertStringContainsString("\$url = '" . route('painel', ['app' => 'windows']) . "'", $ps);
         $this->assertStringContainsString(asset('icons/work-flower.ico'), $ps);
         $this->assertStringContainsString('Desinstalar Work Flower.cmd', $ps);
         $this->assertFileExists(public_path('icons/work-flower.ico'));
@@ -133,6 +133,6 @@ class AppInstalavelTest extends TestCase
         ])->assertOk();
         preg_match('/-EncodedCommand ([A-Za-z0-9+\/=]+)/', $r->getContent(), $m);
         $ps = mb_convert_encoding(base64_decode($m[1]), 'UTF-8', 'UTF-16LE');
-        $this->assertStringContainsString("'https://websight.com.br/work-flower/painel'", $ps);
+        $this->assertStringContainsString("'https://websight.com.br/work-flower/painel?app=windows'", $ps);
     }
 }
