@@ -27,4 +27,4 @@ Schedule::command('emails:ativacao')->hourly()->withoutOverlapping(30);
 Schedule::command('plugins:migrar-contas')->hourly()->withoutOverlapping(30);
 
 // plugin Cobranças: gera as cobranças das assinaturas e manda os lembretes
-Schedule::command('plugins:cobrancas-diario')->dailyAt('07:10')->withoutOverlapping(60);
+Schedule::command('plugins:cobrancas-diario')->dailyAt('07:15')->withoutOverlapping(60);
