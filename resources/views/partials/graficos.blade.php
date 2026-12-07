@@ -207,3 +207,4 @@
 @include('partials.integracoes-cartoes-script')
 {{-- blocos Discord, Notion e Textos rápidos (partials/blocos-integracoes) --}}
 @include('partials.blocos-integracoes-script')
+@include('partials.blocos-plugins-script')

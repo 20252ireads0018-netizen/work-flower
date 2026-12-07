@@ -189,6 +189,7 @@
                 @include('partials.integracoes-cartoes')
                 {{-- Discord, Notion e Textos rápidos (partials/blocos-integracoes; js/blocos-integracoes.js) --}}
                 @include('partials.blocos-integracoes')
+                @include('partials.blocos-plugins')
                 <template x-if="b.tipo === 'rh'">
                     @include('partials.rh-cartao')
                 </template>

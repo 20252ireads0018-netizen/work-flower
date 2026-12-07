@@ -106,7 +106,12 @@ class FlowerController extends Controller
 
     private const MAX_CARTOES_POR_AREA = 600;
     /** Quantos itens escritos de cada cartão aparecem na flor (lista, texto, tabela, mapa mental), para não lotar a tela. */
-    private const MAX_PREVIA = 10;
+    private const MAX_PREVIA = 5;
+    /** Teto de nós por aba na flor (cartões, pastas, tarefas e itens escritos): o resto vira um nó "+N". */
+    private const MAX_NOS_POR_ABA = 40;
+    /** Teto de filhos diretos de uma aba e de um cartão/pasta. */
+    private const MAX_FILHOS_ABA = 18;
+    private const MAX_FILHOS_NO = 6;
     private const MAX_TAREFAS_POR_AREA = 400;
 
     public function show(): View
@@ -264,14 +269,14 @@ class FlowerController extends Controller
                 $filhos[] = $n;
             }
             // a aba abre direto (o cartão inexistente "_" só troca de aba e não rola para lugar nenhum)
-            $filhosAbas[] = [
+            $filhosAbas[] = $this->podar([
                 'id'     => $no('aba', $sec),
                 'tipo'   => 'aba',
                 'nome'   => $nomeAba,
                 'info'   => 'Aba de ' . self::nomeArea($slug),
                 'link'   => $link('_', $sec),
                 'filhos' => $filhos,
-            ];
+            ], $no('mais', $sec));
         }
 
         return [
@@ -291,6 +296,39 @@ class FlowerController extends Controller
             ],
             'filhos'  => $filhosAbas,
         ];
+    }
+
+    /**
+     * Deixa a aba leve na flor: no máximo MAX_FILHOS_ABA filhos na aba, MAX_FILHOS_NO em cada cartão/pasta e
+     * MAX_NOS_POR_ABA nós no total (por nível, dos mais perto da aba para os mais longe). O que sobra vira um nó
+     * "+N mais" que abre a aba.
+     */
+    private function podar(array $aba, string $idMais): array
+    {
+        $orcamento = self::MAX_NOS_POR_ABA;
+        $fila = [[&$aba, 0]];
+        $k = 0;
+        for ($i = 0; $i < count($fila); $i++) {
+            $no = &$fila[$i][0];
+            $max = $fila[$i][1] === 0 ? self::MAX_FILHOS_ABA : self::MAX_FILHOS_NO;
+            $max = min($max, $orcamento - 1); // sobra lugar para o "+N"
+            $total = count($no['filhos']);
+            if ($max <= 0) { $no['filhos'] = []; unset($no); continue; }
+            if ($total > $max) {
+                $resto = $total - $max;
+                $no['filhos'] = array_slice($no['filhos'], 0, max(0, $max));
+                $no['filhos'][] = ['id' => $idMais . '.' . (++$k), 'tipo' => 'item', 'nome' => '+' . $resto . ' mais',
+                    'info' => 'Abra a aba para ver tudo', 'link' => $aba['link'], 'filhos' => []];
+            }
+            $orcamento -= count($no['filhos']);
+            foreach ($no['filhos'] as $j => &$f) {
+                if ($orcamento <= 0) { $f['filhos'] = []; continue; }
+                if (! empty($f['filhos'])) $fila[] = [&$f, $fila[$i][1] + 1];
+            }
+            unset($f, $no);
+        }
+
+        return $aba;
     }
 
     /**

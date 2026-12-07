@@ -13,11 +13,12 @@ class PluginController extends Controller
 {
     /** Controlador de cada plugin pronto (método pagina). */
     private const PAGINAS = [
+        'artifice' => \App\Http\Controllers\Plugins\ArtificeController::class,
         'escritorzinho' => \App\Http\Controllers\Plugins\EscritorzinhoController::class,
     ];
 
     /** Plugins que são outros sites da Web-Sight mostrados dentro da aba (Plugins\EmbutidoController). */
-    private const EMBUTIDOS = ['artifice'];
+    private const EMBUTIDOS = [];
 
     public function index(Request $request): View
     {
@@ -58,6 +59,8 @@ class PluginController extends Controller
         }
 
         DB::table('plugins_usuario')->insertOrIgnore(['user_id' => $u->id, 'plugin' => $plugin, 'instalado_em' => now()]);
+        // guarda a marca do app pelo servidor também (sem criptografia; está na lista de exceções do bootstrap/app.php)
+        \Illuminate\Support\Facades\Cookie::queue(cookie(Plugins::COOKIE_APP, '1', 60 * 24 * 365, '/', null, $request->secure(), false, false, 'lax'));
 
         return redirect()->route('plugins.abrir', $plugin)->with('ok', $p['nome'] . ' foi baixado e já aparece no menu.');
     }

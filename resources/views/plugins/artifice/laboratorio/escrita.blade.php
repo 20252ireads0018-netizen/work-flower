@@ -1,0 +1,330 @@
+@extends('plugins.artifice.lab')
+
+@push('head')
+<style>
+    /* ---------- área para escritores: mesa, folha, imagens no texto, inspiração orbitando ---------- */
+    .esc-palco { --lh: 33px; }
+    .esc-palco[data-fundo="escuro"] { background: var(--fundo); }
+    .esc-palco[data-fundo="madeira"] { background: repeating-linear-gradient(92deg, #3a2716 0 14px, #432d1a 14px 31px, #36240f 31px 40px, #3f2a17 40px 62px), #3a2716; }
+    .esc-palco[data-fundo="feltro"] { background: radial-gradient(circle at 50% 40%, #234536, #13261d 75%); }
+    .esc-palco[data-fundo="estrelas"] { background: radial-gradient(1px 1px at 12% 22%, #fff8 50%, transparent), radial-gradient(1px 1px at 78% 12%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 33% 68%, #fff5 50%, transparent), radial-gradient(1px 1px at 88% 74%, #fff7 50%, transparent), radial-gradient(1px 1px at 55% 35%, #fff4 50%, transparent), radial-gradient(1px 1px at 8% 86%, #fff6 50%, transparent), radial-gradient(ellipse at 50% 120%, #1c2340, #07080f 70%); background-size: 260px 260px, 310px 310px, 230px 230px, 290px 290px, 370px 370px, 340px 340px, 100% 100%; }
+    .esc-palco[data-fundo="claro"] { background: #cfcac0; }
+
+    .esc-mesa { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 70px 24px 70px; }
+    .esc-palco.maquina .esc-mesa { padding-bottom: 50vh; }
+    .esc-orbita { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+    .esc-insp { position: absolute; left: 0; top: 0; border-radius: 12px; object-fit: cover; pointer-events: auto; cursor: zoom-in;
+        box-shadow: 0 10px 30px #0009, 0 0 0 1px #ffffff1a; will-change: transform, opacity; user-select: none; -webkit-user-drag: none; transition: box-shadow .2s; }
+    .esc-insp:hover { box-shadow: 0 14px 40px #000b, 0 0 0 2px var(--acento); }
+
+    .esc-folha { position: relative; z-index: 2; margin: 0 auto; max-width: 100%; width: var(--largura, 720px); min-height: calc(100% - 20px);
+        padding: 64px 72px 96px; border-radius: 6px; box-shadow: 0 18px 50px #0008, 0 0 0 1px #0000001f; transition: width .25s, background .3s, color .3s; }
+    .esc-folha[data-papel="noite"] { background: #14161d; color: #e6e7eb; box-shadow: 0 18px 50px #0009, 0 0 0 1px var(--linha); }
+    .esc-folha[data-papel="papel"] { background: #fbfaf6; color: #1d1d1f; }
+    .esc-folha[data-papel="sepia"] { background: #f3e9d2; color: #3a2e20; }
+    .esc-folha[data-papel="pergaminho"] { background: radial-gradient(ellipse at 50% 40%, #f1e5c6, #dcc595 120%); color: #3b2d18; }
+    .esc-folha[data-papel="caderno"] { background-color: #fdfdf8; color: #23324a;
+        background-image: linear-gradient(90deg, transparent 52px, #e8a3a3 52px 54px, transparent 54px), repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px), #c9d6ea calc(var(--lh) - 1px) var(--lh));
+        background-position: 0 0, 0 64px; }
+    .esc-folha[data-papel="lousa"] { background: #1f2d26; color: #e8efe6; box-shadow: 0 18px 50px #0009, 0 0 0 8px #5b3d22, 0 0 0 9px #0006; }
+
+    .esc-texto { outline: none; min-height: 60vh; font-family: var(--fonte, var(--serif)); font-size: var(--tamanho, 19px); line-height: var(--entrelinha, 1.75);
+        overflow-wrap: break-word; caret-color: var(--acento); }
+    .esc-texto::after { content: ''; display: block; clear: both; }
+    .esc-texto { position: relative; }
+    .esc-texto[data-vazio]::before { content: 'Comece a escrever… (dica: digite ;data e espaço)'; position: absolute; left: 0; top: 0; opacity: .38; pointer-events: none; }
+    .esc-texto p, .esc-texto div { margin: 0 0 .8em; }
+    .esc-texto h1, .esc-texto h2, .esc-texto h3 { font-family: inherit; line-height: 1.25; margin: .9em 0 .45em; }
+    .esc-texto h1 { font-size: 1.9em; } .esc-texto h2 { font-size: 1.45em; } .esc-texto h3 { font-size: 1.18em; }
+    .esc-texto blockquote { margin: .9em 0; padding: .1em 0 .1em 1.1em; border-left: 3px solid var(--acento); font-style: italic; opacity: .9; }
+    .esc-texto hr { border: 0; text-align: center; margin: 1.4em 0; clear: both; }
+    .esc-texto hr::before { content: '⁂'; letter-spacing: .4em; opacity: .6; }
+    .esc-texto ul, .esc-texto ol { margin: 0 0 .8em; padding-left: 1.6em; }
+
+    /* imagem no meio do texto: o texto contorna (float), arrasta, alinha, redimensiona */
+    .esc-fig { position: relative; display: block; float: left; margin: .35em 1.3em .7em 0; user-select: none; cursor: grab; shape-margin: 12px; max-width: 100%; }
+    .esc-fig[data-pos="dir"] { float: right; margin: .35em 0 .7em 1.3em; }
+    .esc-fig[data-pos="centro"] { float: none; margin: 1em auto; clear: both; }
+    .esc-fig img { display: block; width: 100%; height: auto; border-radius: 4px; pointer-events: none; }
+    .esc-fig[data-forma="circulo"] img { aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+    .esc-fig[data-forma="circulo"] .esc-leg, .esc-fig[data-forma="forma"] .esc-leg { display: none; }
+    .esc-leg { display: block; margin-top: 4px; font: italic .78em/1.35 var(--sans); opacity: .75; text-align: center; outline: none; cursor: text; user-select: text; }
+    .esc-fig[data-leg="0"] .esc-leg { display: none; }
+    .esc-leg:empty::before { content: 'Legenda'; opacity: .5; }
+    .esc-fig.sel { outline: 2px solid var(--acento); outline-offset: 3px; }
+    .esc-fig.esc-arrastando { opacity: .35; }
+    .esc-alca { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; background: var(--acento); border: 2px solid var(--fundo); cursor: nwse-resize; display: none; }
+    .esc-fig[data-pos="dir"] .esc-alca { right: auto; left: -7px; cursor: nesw-resize; }
+    .esc-fig.sel .esc-alca { display: block; }
+    .lab-leitura .esc-fig { cursor: default; }
+    .esc-fantasma { position: fixed; z-index: 60; width: 110px; pointer-events: none; opacity: .8; border-radius: 6px; box-shadow: 0 10px 30px #000a; transform: translate(-50%, -50%) rotate(-3deg); }
+    .esc-cursor-solta { position: fixed; z-index: 59; width: 3px; border-radius: 2px; background: var(--acento); pointer-events: none; box-shadow: 0 0 8px var(--acento); }
+    .esc-zona { position: fixed; z-index: 58; pointer-events: none; padding: 4px 10px; border-radius: 999px; font: .74rem var(--mono); background: var(--acento); color: #0a0b0f; transform: translate(-50%, -160%); }
+
+    /* barra de ferramentas do texto e barra da imagem selecionada */
+    .esc-ferramentas { position: absolute; z-index: 5; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; align-items: center;
+        max-width: calc(100% - 24px); padding: 5px 8px; border: 1px solid var(--linha); border-radius: 12px; background: color-mix(in srgb, var(--fundo-2) 92%, transparent); backdrop-filter: blur(6px); transition: opacity .3s; }
+    .esc-ferramentas button, .esc-figbarra button { min-width: 30px; height: 30px; padding: 0 7px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--texto-2); font: 600 .86rem var(--sans); cursor: pointer; }
+    .esc-ferramentas button:hover, .esc-figbarra button:hover { background: var(--painel-2); color: var(--texto); }
+    .esc-ferramentas button.ativo, .esc-figbarra button.ativo { background: var(--suave); border-color: var(--acento); color: var(--texto); }
+    .esc-ferramentas select { height: 30px; padding: 0 6px; font-size: .82rem; }
+    .esc-sep { width: 1px; height: 20px; background: var(--linha); margin: 0 3px; }
+    .esc-figbarra { position: absolute; z-index: 6; display: flex; gap: 3px; align-items: center; padding: 4px 6px; border: 1px solid var(--linha-forte); border-radius: 10px; background: var(--painel); box-shadow: 0 8px 24px #0008; white-space: nowrap; }
+    .esc-figbarra input[type=range] { width: 90px; accent-color: var(--acento); }
+
+    .esc-status { position: absolute; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 5px 12px;
+        border: 1px solid var(--linha); border-radius: 999px; background: color-mix(in srgb, var(--fundo-2) 92%, transparent); color: var(--texto-2); font: .76rem var(--mono); white-space: nowrap; transition: opacity .3s; }
+    .esc-meta { width: 110px; height: 6px; border-radius: 3px; background: var(--linha); overflow: hidden; }
+    .esc-meta i { display: block; height: 100%; width: 0; background: var(--acento); border-radius: 3px; transition: width .3s; }
+    .esc-meta.feita i { background: var(--certo); }
+
+    /* modo foco: só a folha, o parágrafo atual em destaque */
+    body.esc-foco .lab-barra, body.esc-foco .lab-painel { display: none; }
+    body.esc-foco .lab-corpo { grid-template-columns: 1fr; }
+    body.esc-foco .esc-ferramentas, body.esc-foco .esc-status { opacity: 0; }
+    body.esc-foco .esc-ferramentas:hover, body.esc-foco .esc-status:hover { opacity: 1; }
+    body.esc-foco .esc-texto > * { transition: opacity .35s; }
+    body.esc-foco .esc-texto > :not(.esc-atual) { opacity: .32; }
+    .esc-sair-foco { position: absolute; z-index: 7; top: 10px; right: 12px; display: none; }
+    body.esc-foco .esc-sair-foco { display: inline-flex; }
+
+    /* painel lateral */
+    .esc-atalho { display: grid; grid-template-columns: 92px 1fr 28px; gap: 6px; align-items: start; padding: 6px 0; border-top: 1px solid var(--linha); }
+    .esc-atalho input, .esc-atalho textarea { width: 100%; padding: 6px 8px; font-size: .84rem; }
+    .esc-atalho input { font-family: var(--mono); }
+    .esc-atalho textarea { min-height: 34px; height: 34px; resize: vertical; font-family: var(--sans); }
+    .esc-atalho button { height: 30px; border: 1px solid var(--linha); border-radius: 7px; background: none; color: var(--texto-3); cursor: pointer; }
+    .esc-atalho button:hover { color: var(--errado); border-color: var(--errado); }
+    .esc-miniaturas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .esc-miniaturas div { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid var(--linha); }
+    .esc-miniaturas img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .esc-miniaturas button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #000b; color: #fff; font-size: .7rem; cursor: pointer; }
+    .esc-caixa { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--texto-2); margin: 5px 0; }
+    .esc-faixa { display: grid; grid-template-columns: 1fr 54px; gap: 8px; align-items: center; }
+    .esc-faixa input[type=range] { width: 100%; accent-color: var(--acento); }
+    .esc-faixa output { font: .76rem var(--mono); color: var(--texto-2); text-align: right; }
+    .esc-uso { height: 6px; border-radius: 3px; background: var(--linha); overflow: hidden; margin-top: 6px; }
+    .esc-uso i { display: block; height: 100%; width: 0; background: var(--acento); }
+    .esc-uso.cheio i { background: var(--errado); }
+    .esc-ajuda { margin: 6px 0 0; padding-left: 16px; font-size: .8rem; color: var(--texto-2); }
+    .esc-ajuda code { font-family: var(--mono); font-size: .76rem; color: var(--acento); }
+
+    /* imagem de inspiração ampliada */
+    .esc-luz { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #000c; padding: 30px; }
+    .esc-luz img { max-width: 90vw; max-height: 78vh; border-radius: 10px; box-shadow: 0 20px 60px #000; }
+    .esc-luz div { display: flex; gap: 8px; margin-top: 14px; justify-content: center; }
+
+    @media (max-width: 900px) {
+        .esc-mesa { padding: 110px 8px 60px; }
+        .esc-folha { padding: 34px 22px 60px; }
+        .esc-ferramentas { top: 6px; }
+    }
+    @media print {
+        body * { visibility: hidden !important; }
+        .esc-folha, .esc-folha * { visibility: visible !important; }
+        .esc-folha { position: absolute; left: 0; top: 0; width: 100% !important; box-shadow: none !important; padding: 0 !important; background: #fff !important; color: #000 !important; }
+        .esc-alca, .esc-leg:empty { display: none !important; }
+        .esc-fig.sel { outline: 0; }
+    }
+</style>
+@endpush
+
+@section('lab_palco')
+    <div class="esc-palco" id="esc-palco" style="position:absolute;inset:0" data-fundo="escuro">
+        <div class="esc-orbita" id="esc-orbita" aria-hidden="true"></div>
+        <div class="esc-mesa" id="esc-mesa">
+            <article class="esc-folha" id="esc-folha" data-papel="noite">
+                <div id="esc-texto" class="esc-texto" contenteditable="true" spellcheck="true" lang="pt-BR" role="textbox" aria-multiline="true" aria-label="Seu texto"></div>
+            </article>
+        </div>
+
+        <div class="esc-ferramentas" id="esc-ferramentas" role="toolbar" aria-label="Formatação do texto">
+            <select id="esc-bloco" aria-label="Tipo de parágrafo" title="Tipo de parágrafo">
+                <option value="p">Parágrafo</option>
+                <option value="h1">Título</option>
+                <option value="h2">Subtítulo</option>
+                <option value="h3">Seção</option>
+                <option value="blockquote">Citação</option>
+            </select>
+            <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)"><b>N</b></button>
+            <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+            <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+            <button type="button" data-cmd="strikeThrough" title="Tachado"><s>T</s></button>
+            <span class="esc-sep"></span>
+            <button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda">⇤</button>
+            <button type="button" data-cmd="justifyCenter" title="Centralizar">↔</button>
+            <button type="button" data-cmd="justifyRight" title="Alinhar à direita">⇥</button>
+            <button type="button" data-cmd="justifyFull" title="Justificar">☰</button>
+            <span class="esc-sep"></span>
+            <button type="button" data-cmd="insertUnorderedList" title="Lista">• —</button>
+            <button type="button" data-cmd="insertOrderedList" title="Lista numerada">1.</button>
+            <button type="button" data-cmd="insertHorizontalRule" title="Separador de cena (⁂)">⁂</button>
+            <span class="esc-sep"></span>
+            <button type="button" id="esc-inserir-img" title="Inserir imagem no texto (ou arraste/cole uma imagem)">▣ Imagem</button>
+            <button type="button" data-cmd="undo" title="Desfazer (Ctrl+Z)">↶</button>
+            <button type="button" data-cmd="redo" title="Refazer (Ctrl+Y)">↷</button>
+            <span class="esc-sep"></span>
+            <button type="button" id="esc-bt-foco" title="Modo foco (Ctrl+Shift+F)">◎ Foco</button>
+            <button type="button" id="esc-bt-pausa" title="Pausar ou soltar as imagens de inspiração">❚❚</button>
+            <button type="button" id="esc-bt-baixar" title="Baixar o texto ou imprimir">⤓</button>
+        </div>
+
+        <div class="esc-figbarra" id="esc-figbarra" hidden>
+            <button type="button" data-pos="esq" title="Imagem à esquerda, texto contorna à direita">⇤</button>
+            <button type="button" data-pos="centro" title="Imagem centralizada, texto acima e abaixo">↔</button>
+            <button type="button" data-pos="dir" title="Imagem à direita, texto contorna à esquerda">⇥</button>
+            <span class="esc-sep"></span>
+            <button type="button" data-forma="ret" title="Contorno retangular">▭</button>
+            <button type="button" data-forma="circulo" title="Recorte em círculo (o texto contorna o círculo)">◯</button>
+            <button type="button" data-forma="forma" title="Texto contorna a forma da imagem (PNG com fundo transparente)">✦</button>
+            <span class="esc-sep"></span>
+            <input type="range" id="esc-fig-larg" min="10" max="100" step="1" aria-label="Largura da imagem" title="Largura">
+            <button type="button" id="esc-fig-leg" title="Mostrar ou esconder a legenda">Legenda</button>
+            <button type="button" id="esc-fig-del" title="Remover imagem (Delete)">✕</button>
+        </div>
+
+        <button type="button" class="botao botao-fantasma botao-pequeno esc-sair-foco" id="esc-sair-foco">Sair do foco (Esc)</button>
+
+        <div class="esc-status" id="esc-status" aria-live="polite">
+            <span id="esc-contagem">0 palavras</span>
+            <span class="esc-meta" id="esc-meta" title="Meta de palavras"><i></i></span>
+            <span id="esc-meta-txt">meta 1000</span>
+        </div>
+    </div>
+    <input type="file" id="esc-arq-texto" accept="image/*" multiple hidden>
+    <input type="file" id="esc-arq-insp" accept="image/*" multiple hidden>
+@endsection
+
+@section('lab_painel')
+    <section class="lab-secao">
+        <h3>Mesa de escrita</h3>
+        <div class="lab-linha">
+            <label class="lab-campo">Papel
+                <select id="esc-papel">
+                    <option value="noite">Noite (escuro)</option>
+                    <option value="papel">Papel branco</option>
+                    <option value="sepia">Sépia</option>
+                    <option value="pergaminho">Pergaminho</option>
+                    <option value="caderno">Caderno pautado</option>
+                    <option value="lousa">Lousa</option>
+                </select>
+            </label>
+            <label class="lab-campo">Mesa
+                <select id="esc-fundo">
+                    <option value="escuro">Escura</option>
+                    <option value="madeira">Madeira</option>
+                    <option value="feltro">Feltro verde</option>
+                    <option value="estrelas">Céu estrelado</option>
+                    <option value="claro">Clara</option>
+                </select>
+            </label>
+        </div>
+        <label class="lab-campo">Fonte
+            <select id="esc-fonte">
+                <option value="fraunces">Fraunces (serifada)</option>
+                <option value="georgia">Georgia (livro)</option>
+                <option value="garamond">Garamond / Times</option>
+                <option value="plex">IBM Plex Sans (sem serifa)</option>
+                <option value="maquina">Courier (máquina de escrever)</option>
+                <option value="mono">JetBrains Mono</option>
+            </select>
+        </label>
+        <label class="lab-campo">Tamanho da letra
+            <span class="esc-faixa"><input type="range" id="esc-tamanho" min="14" max="28" step="1"><output id="esc-tamanho-v"></output></span>
+        </label>
+        <label class="lab-campo">Entrelinha
+            <span class="esc-faixa"><input type="range" id="esc-entrelinha" min="1.2" max="2.4" step="0.05"><output id="esc-entrelinha-v"></output></span>
+        </label>
+        <label class="lab-campo">Largura da coluna
+            <span class="esc-faixa"><input type="range" id="esc-largura" min="420" max="1100" step="10"><output id="esc-largura-v"></output></span>
+        </label>
+        <label class="lab-campo">Meta de palavras
+            <input type="number" id="esc-meta-n" min="0" max="500000" step="50" inputmode="numeric">
+        </label>
+        <label class="esc-caixa"><input type="checkbox" id="esc-foco"> Modo foco (esconde o resto e destaca o parágrafo atual)</label>
+        <label class="esc-caixa"><input type="checkbox" id="esc-maquina"> Rolagem de máquina de escrever (linha atual no meio da tela)</label>
+    </section>
+
+    <section class="lab-secao">
+        <h3>Som ambiente</h3>
+        <p>Gerado na hora pelo navegador (Web Audio), sem arquivos de som.</p>
+        <label class="lab-campo">Ambiente
+            <select id="esc-som">
+                <option value="nenhum">Silêncio</option>
+                <option value="chuva">Chuva na janela</option>
+                <option value="lareira">Lareira</option>
+                <option value="ondas">Ondas do mar</option>
+                <option value="vento">Vento</option>
+                <option value="cafe">Cafeteria</option>
+                <option value="marrom">Ruído marrom (concentração)</option>
+            </select>
+        </label>
+        <label class="lab-campo">Volume
+            <span class="esc-faixa"><input type="range" id="esc-volume" min="0" max="1" step="0.01"><output id="esc-volume-v"></output></span>
+        </label>
+        <label class="esc-caixa"><input type="checkbox" id="esc-teclas"> Som de máquina de escrever ao digitar</label>
+    </section>
+
+    <section class="lab-secao">
+        <h3>Imagens de inspiração</h3>
+        <p>Ficam girando devagar ao redor da folha. Clique numa para ampliar; passe o mouse para ela parar. Também dá para arrastar imagens para a mesa (fora da folha).</p>
+        <div class="lab-linha">
+            <button type="button" class="botao botao-pequeno" id="esc-add-insp">Adicionar imagens</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-pausar">Pausar</button>
+        </div>
+        <label class="lab-campo" style="margin-top:8px">Movimento
+            <select id="esc-insp-modo">
+                <option value="orbita">Girar em órbita</option>
+                <option value="flutuar">Flutuar no lugar</option>
+            </select>
+        </label>
+        <label class="lab-campo">Velocidade
+            <span class="esc-faixa"><input type="range" id="esc-insp-vel" min="0.2" max="3" step="0.1"><output id="esc-insp-vel-v"></output></span>
+        </label>
+        <label class="lab-campo">Tamanho
+            <span class="esc-faixa"><input type="range" id="esc-insp-tam" min="60" max="220" step="5"><output id="esc-insp-tam-v"></output></span>
+        </label>
+        <label class="lab-campo">Opacidade
+            <span class="esc-faixa"><input type="range" id="esc-insp-opac" min="0.2" max="1" step="0.05"><output id="esc-insp-opac-v"></output></span>
+        </label>
+        <div class="esc-miniaturas" id="esc-miniaturas"></div>
+    </section>
+
+    <section class="lab-secao">
+        <h3>Expansor de texto</h3>
+        <p>Digite o atalho e depois espaço, Enter ou Tab: ele vira o texto completo.</p>
+        <label class="esc-caixa"><input type="checkbox" id="esc-exp-ativo"> Expansor ligado</label>
+        <label class="esc-caixa"><input type="checkbox" id="esc-exp-imediato"> Expandir na hora (sem esperar o espaço)</label>
+        <div id="esc-atalhos"></div>
+        <div class="lab-linha" style="margin-top:8px">
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-novo-atalho">Novo atalho</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-atalho-selecao" title="Selecione um trecho do texto e crie um atalho com ele">Da seleção</button>
+        </div>
+        <ul class="esc-ajuda">
+            <li><code>{data}</code> data de hoje, <code>{data_extenso}</code>, <code>{hora}</code></li>
+            <li><code>{cursor}</code> onde o cursor fica depois de expandir</li>
+            <li>Os atalhos ficam neste navegador e vão junto quando você salva o projeto.</li>
+        </ul>
+    </section>
+
+    <section class="lab-secao">
+        <h3>Imagens no texto</h3>
+        <ul class="esc-ajuda">
+            <li>▣ Imagem (ou cole/arraste um arquivo) insere onde está o cursor.</li>
+            <li>Arraste a imagem para outro ponto do texto: perto da margem esquerda ou direita o texto contorna; no meio ela fica centralizada.</li>
+            <li>Clique na imagem para alinhar, recortar em círculo, contornar a forma, mudar a largura (ou puxe o canto) e escrever a legenda.</li>
+        </ul>
+    </section>
+
+    <section class="lab-secao">
+        <h3>Exportar</h3>
+        <div class="lab-linha">
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-baixar-txt">Texto (.txt)</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-baixar-html">Página (.html)</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-imprimir">Imprimir / PDF</button>
+        </div>
+        <p class="nota" style="margin-top:8px">O projeto completo (texto, imagens, mesa e atalhos) sai pelo menu ⋯ da barra do topo, em .artifice.json.</p>
+        <p class="pequeno" id="esc-uso-txt" style="margin-top:8px">Tamanho do projeto</p>
+        <div class="esc-uso" id="esc-uso"><i></i></div>
+    </section>
+@endsection

@@ -17,6 +17,8 @@
     var pedido = null;
     var standalone = window.matchMedia('(display-mode: standalone)').matches
         || window.matchMedia('(display-mode: window-controls-overlay)').matches
+        || window.matchMedia('(display-mode: minimal-ui)').matches
+        || window.matchMedia('(display-mode: fullscreen)').matches
         || window.navigator.standalone === true;
     var ua = navigator.userAgent || '';
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -25,6 +27,7 @@
     // atalhos novos; nos antigos a janela não tem barra de endereço nem menus). Conta como app instalado.
     var janelaApp = false;
     try { janelaApp = /[?&]app=windows\b/.test(location.search) || (window.toolbar && window.menubar && !window.toolbar.visible && !window.menubar.visible && !window.opener); } catch (e) { /* ok */ }
+    try { if (janelaApp) sessionStorage.setItem('wf-app', '1'); else if (sessionStorage.getItem('wf-app') === '1') janelaApp = true; } catch (e) { /* ok */ }
     if (janelaApp) standalone = true;
     // o servidor confere este cookie para liberar o download de plugins (App\Support\Plugins::peloApp)
     if (standalone) { try { document.cookie = 'wf_app=1; path=/; max-age=31536000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : ''); } catch (e) { /* ok */ } }

@@ -33,8 +33,8 @@ class Plugins
         ],
         'artifice' => [
             'nome' => 'Artifice',
-            'resumo' => 'Estude com questões reais (ENEM, ENADE, Revalida, POSCOMP) em trilhas com XP, laboratórios interativos e o atlas 3D do corpo.',
-            'detalhe' => 'Sua conta do Work Flower entra direto no Artifice. Quem tem plano pago no Work Flower já tem o Artifice Pro junto.',
+            'resumo' => 'Laboratórios interativos dentro do Work Flower: uma aba de música, outra de elétrica, outra de medicina…',
+            'detalhe' => 'Os laboratórios do Artifice viram abas e blocos do seu Work Flower: atlas 3D, bancadas de mecânica, elétrica e química, física, partitura, programação, cozinha e mesa de escrita. Tudo salvo na sua conta.',
             'icone' => 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5',
             'cor' => '#7c3aed',
             'pronto' => true,
@@ -98,7 +98,9 @@ class Plugins
     /** A requisição veio do app instalado (PWA ou app do Windows)? */
     public static function peloApp(Request $request): bool
     {
-        return $request->cookie(self::COOKIE_APP) === '1' || $request->headers->get('X-WF-App') === '1';
+        // cookie marcado pelo app-instalavel.js, cabeçalho de pedidos do app ou o campo "app" que o mesmo script
+        // preenche nos formulários de baixar plugin (vale mesmo se o navegador do app não guardar o cookie)
+        return $request->cookie(self::COOKIE_APP) === '1' || $request->headers->get('X-WF-App') === '1' || $request->input('app') === '1';
     }
 
     /** Para o menu: [slug => [nome, url, cor]] dos plugins que abrem agora. */

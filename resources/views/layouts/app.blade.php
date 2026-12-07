@@ -825,8 +825,15 @@
     @unless (app()->environment('local') && request()->has('twcdn'))
         <link rel="stylesheet" href="{{ asset('css/tailwind.css') }}?v={{ @filemtime(public_path('css/tailwind.css')) }}">
     @endunless
+    @if (request()->boolean('cartao'))
+    {{-- página de plugin dentro de um cartão do quadro (?cartao=1): só o conteúdo --}}
+    <style>
+        body.wf-em-cartao > header, body.wf-em-cartao > footer, body.wf-em-cartao .wf-faixa-areas, body.wf-em-cartao .cab-pagina, body.wf-em-cartao .wf-titulo-pagina { display: none !important; }
+        body.wf-em-cartao main { padding: .6rem !important; max-width: none !important; }
+    </style>
+    @endif
 </head>
-<body>
+<body class="{{ request()->boolean('cartao') ? 'wf-em-cartao' : '' }}">
 
 @auth
     {{-- Camadas do fundo personalizado (ficam atrás de tudo) --}}

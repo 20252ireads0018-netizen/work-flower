@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PluginController;
 use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
+use App\Http\Controllers\Plugins\ArtificeController as Af;
 use Illuminate\Support\Facades\Route;
 
 // Plugins do Work Flower (App\Support\Plugins). Carregado pelo PluginServiceProvider dentro do grupo "web".
@@ -21,6 +22,18 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::delete('/textos/{id}', [Esc::class, 'apagarTexto'])->middleware('throttle:60,1')->name('texto.apagar');
         Route::post('/computador/codigo', [Esc::class, 'codigoDesktop'])->middleware('throttle:10,1')->name('codigo');
         Route::delete('/computador', [Esc::class, 'desconectar'])->middleware('throttle:10,1')->name('desconectar');
+    });
+
+    // Artifice: laboratórios como abas e blocos internos
+    Route::prefix('artifice')->name('artifice.')->middleware('plugin:artifice')->group(function () {
+        Route::post('/teclas', [Af::class, 'teclas'])->middleware('throttle:30,1')->name('teclas');
+        Route::get('/lab/{area}', [Af::class, 'lab'])->name('lab');
+        Route::get('/lab/{area}/projetos', [Af::class, 'listar'])->middleware('throttle:120,1')->name('listar');
+        Route::post('/lab/{area}/projetos', [Af::class, 'salvar'])->middleware('throttle:60,1')->name('salvar');
+        Route::get('/lab/{area}/projetos/{projeto}', [Af::class, 'abrir'])->whereNumber('projeto')->middleware('throttle:120,1')->name('abrir');
+        Route::delete('/lab/{area}/projetos/{projeto}', [Af::class, 'excluir'])->whereNumber('projeto')->middleware('throttle:60,1')->name('excluir');
+        Route::post('/lab/{area}/projetos/{projeto}/publico', [Af::class, 'publico'])->whereNumber('projeto')->name('publico');
+        Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->middleware('throttle:60,1')->name('preencher');
     });
 
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');

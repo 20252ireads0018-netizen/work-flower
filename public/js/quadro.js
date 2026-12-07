@@ -630,6 +630,7 @@
         ['Trabalho e equipe', ['rh', 'codigo']],
         ['Inteligência artificial', ['claude']],
         ['Integrações', ['notion', 'discord', 'gdrive', 'gmail', 'youtube', 'lembretes', 'textos']],
+        ['Plugins', ['plugin-escritorzinho', 'af-medicina', 'af-engenharia', 'af-eletrica', 'af-quimica', 'af-fisica', 'af-programacao', 'af-musica', 'af-gastronomia', 'af-escrita']],
     ];
     const SETOR_DE = Object.fromEntries(SETORES.flatMap(([s, ids], i) => ids.map(id => [id, i])));
 

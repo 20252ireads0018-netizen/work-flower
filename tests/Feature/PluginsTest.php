@@ -101,21 +101,13 @@ class PluginsTest extends TestCase
         $this->get('/plugins-escritorzinho/windows')->assertRedirect();
     }
 
-    public function test_artifice_abre_no_quadro_com_entrada_assinada(): void
+    public function test_artifice_vira_abas_internas_do_work_flower(): void
     {
-        config(['services.artifice' => ['url' => 'https://websight.com.br/artifice', 'sso_secret' => 'segredo-teste']]);
         $u = $this->gratuito();
         $this->peloApp()->actingAs($u)->post('/plugins/artifice/baixar')->assertRedirect('/plugins/artifice');
-        $html = $this->actingAs($u)->get('/plugins/artifice?ir=' . urlencode('/medicina/laboratorio'))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('#<iframe src="https://websight.com.br/artifice/sso/workflower\?t=[^"]+para=%2Fmedicina%2Flaboratorio#', $html);
-        preg_match('#<iframe src="[^"]*\?t=([A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+)#', html_entity_decode($html), $m);
-        [$corpo, $assin] = explode('.', $m[1]);
-        $this->assertSame(rtrim(strtr(base64_encode(hash_hmac('sha256', $corpo, 'segredo-teste', true)), '+/', '-_'), '='), $assin);
-        $d = json_decode(base64_decode(strtr($corpo, '-_', '+/')), true);
-        $this->assertSame($u->email, $d['e']);
-        $this->assertSame('artifice', $d['app']);
-        // ir= de fora do site é ignorado
-        $this->assertStringContainsString('para=%2Fpainel', $this->actingAs($u)->get('/plugins/artifice?ir=' . urlencode('//mal.com'))->getContent());
+        $html = $this->actingAs($u)->get('/plugins/artifice?area=musica')->assertOk()->getContent();
+        $this->assertStringContainsString(route('plugins.artifice.lab', 'musica'), $html);
+        $this->assertStringNotContainsString('sso/workflower', $html);
     }
 
     public function test_contas_do_artifice_viram_contas_do_work_flower(): void

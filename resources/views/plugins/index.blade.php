@@ -74,6 +74,7 @@
                         @else
                             <form method="POST" action="{{ route('plugins.instalar', $p['slug']) }}">
                                 @csrf
+                                <input type="hidden" name="app" value="" data-wf-app-campo>
                                 <button type="submit" class="btn !py-1 text-sm">Baixar plugin</button>
                             </form>
                         @endif
@@ -83,4 +84,11 @@
         @endforeach
     </div>
 </div>
+<script>
+    // app instalado (PWA ou janela do app do Windows): avisa o servidor junto com o pedido de baixar
+    document.addEventListener('DOMContentLoaded', function () {
+        var noApp = !!(window.wfApp && window.wfApp.instalado);
+        document.querySelectorAll('[data-wf-app-campo]').forEach(function (c) { c.value = noApp ? '1' : ''; });
+    });
+</script>
 @endsection
