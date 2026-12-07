@@ -20,7 +20,7 @@ class EscritaImagensTest extends TestCase
 
         $this->actingAs($u)->get('/areas/diverso')->assertOk()
             ->assertSee('WFEscrita(b, $data)', false)
-            ->assertSee('window.WFEscrita.versao = 4', false)
+            ->assertSee('window.WFEscrita.versao = 5', false)
             ->assertSee('wf-es-arq', false)
             ->assertSee('soltarEm($event, i)', false)
             ->assertSee('alternarFoco()', false);
