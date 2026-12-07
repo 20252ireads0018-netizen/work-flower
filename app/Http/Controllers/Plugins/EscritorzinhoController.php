@@ -239,6 +239,7 @@ PS;
     /** O app troca o código (uso único) por um token do computador. Sem sessão. */
     public function parear(Request $request): JsonResponse
     {
+        abort_unless(Plugins::tabelasProntas(), 503, 'O Work Flower está sendo atualizado. Tente de novo em alguns minutos.');
         $d = $request->validate(['codigo' => ['required', 'string', 'max:20'], 'nome' => ['nullable', 'string', 'max:60']]);
         $uid = Cache::pull('escritorzinho:codigo:' . strtoupper(trim($d['codigo'])));
         $u = $uid ? User::find($uid) : null;
@@ -296,6 +297,7 @@ PS;
 
     private function doToken(Request $request): array
     {
+        abort_unless(Plugins::tabelasProntas(), 503, 'O Work Flower está sendo atualizado. Tente de novo em alguns minutos.');
         $tok = (string) $request->bearerToken();
         abort_if(strlen($tok) < 40, 401, 'Conecte o app de novo.');
         $hash = hash('sha256', $tok);
