@@ -178,6 +178,63 @@ class EscritorzinhoController extends Controller
         return response()->json(['codigo' => $codigo, 'expira_em' => now()->addMinutes(15)->toIso8601String()]);
     }
 
+    /** Endereço do .zip do app para Windows (config services.escritorzinho.zip; .env ESCRITORZINHO_ZIP_URL). */
+    public static function urlZip(): string
+    {
+        return (string) (config('services.escritorzinho.zip')
+            ?: 'https://github.com/20252ireads0018-netizen/work-flower/releases/download/escritorzinho-v2.0.0/Escritorzinho-2.0.0-win.zip');
+    }
+
+    /**
+     * Instalador de um clique para Windows ("Instalar Escritorzinho.cmd", sem administrador): baixa o app (.zip),
+     * põe em %LOCALAPPDATA%\Programs\Escritorzinho, cria os atalhos (Área de Trabalho e Menu Iniciar), deixa um código
+     * de uso único (30 min) para o app se conectar sozinho a esta conta e abre o app.
+     */
+    public function instaladorWindows(Request $request): \Illuminate\Http\Response
+    {
+        $codigo = strtr(strtoupper(Str::random(8)), ['0' => 'X', 'O' => 'Y', '1' => 'Z', 'I' => 'W', 'L' => 'K']);
+        Cache::put('escritorzinho:codigo:' . $codigo, $request->user()->id, now()->addMinutes(30));
+        $zip = str_replace("'", "''", self::urlZip());
+        $ps = <<<PS
+\$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+\$destino = Join-Path \$env:LOCALAPPDATA 'Programs\Escritorzinho'
+\$tmp = Join-Path \$env:TEMP ('escritorzinho-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path \$tmp | Out-Null
+Write-Host '  Baixando o Escritorzinho (cerca de 110 MB)...'
+\$ProgressPreference = 'SilentlyContinue'
+Invoke-WebRequest -UseBasicParsing -Uri '$zip' -OutFile (Join-Path \$tmp 'app.zip')
+Get-Process -Name 'Escritorzinho' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 800
+if (Test-Path -LiteralPath \$destino) { Remove-Item -LiteralPath \$destino -Recurse -Force }
+Write-Host '  Instalando...'
+Expand-Archive -LiteralPath (Join-Path \$tmp 'app.zip') -DestinationPath \$destino -Force
+Remove-Item -LiteralPath \$tmp -Recurse -Force -ErrorAction SilentlyContinue
+\$exe = Join-Path \$destino 'Escritorzinho.exe'
+\$ico = Join-Path \$destino 'resources\icon.ico'
+# a pasta de dados que o app usa (a antiga do Little Writer, se já tiver meta e histórico)
+\$base = \$env:APPDATA
+\$dados = Join-Path \$base 'Escritorzinho'
+foreach (\$n in @('Escritorzinho', 'Little Writer', 'little-writer')) {
+  \$p = Join-Path \$base \$n
+  if ((Test-Path (Join-Path \$p 'stats.json')) -or (Test-Path (Join-Path \$p 'config.json'))) { \$dados = \$p; break }
+}
+New-Item -ItemType Directory -Force -Path \$dados | Out-Null
+[IO.File]::WriteAllText((Join-Path \$dados 'wf-codigo.txt'), '$codigo')
+\$sh = New-Object -ComObject WScript.Shell
+foreach (\$pasta in @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) ''))) {
+  \$l = \$sh.CreateShortcut((Join-Path \$pasta 'Escritorzinho.lnk'))
+  \$l.TargetPath = \$exe; \$l.WorkingDirectory = \$destino; \$l.IconLocation = \$ico; \$l.Description = 'Escritorzinho (Work Flower)'
+  \$l.Save()
+}
+Start-Process -FilePath \$exe
+Write-Host '  Pronto! O Escritorzinho abriu no canto da tela e ja esta conectado a sua conta.'
+Start-Sleep -Seconds 3
+PS;
+
+        return app(\App\Http\Controllers\AppInstalavelController::class)->cmd($ps, 'Instalar o Escritorzinho', 'Instalando o Escritorzinho (Work Flower) neste computador...', 'Instalar Escritorzinho.cmd');
+    }
+
     /** O app troca o código (uso único) por um token do computador. Sem sessão. */
     public function parear(Request $request): JsonResponse
     {

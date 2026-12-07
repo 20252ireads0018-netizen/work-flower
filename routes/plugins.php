@@ -26,7 +26,6 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });
 
-// instalador do Escritorzinho para Windows (config services.escritorzinho.desktop; .env ESCRITORZINHO_DESKTOP_URL)
-Route::get('/plugins-escritorzinho/windows', function () {
-    return redirect()->away(config('services.escritorzinho.desktop') ?: 'https://websight.com.br/little-writer/');
-})->middleware('throttle:30,1')->name('escritorzinho.desktop');
+// instalador de um clique do Escritorzinho para Windows (.cmd que baixa o app e já conecta à conta)
+Route::get('/plugins-escritorzinho/windows', [Esc::class, 'instaladorWindows'])
+    ->middleware(['auth', 'throttle:10,1'])->name('escritorzinho.desktop');

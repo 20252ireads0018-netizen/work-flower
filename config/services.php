@@ -97,6 +97,6 @@ return [
     ],
 
     // plugin Escritorzinho: instalador do app para Windows (Electron)
-    'escritorzinho' => ['desktop' => env('ESCRITORZINHO_DESKTOP_URL')],
+    'escritorzinho' => ['zip' => env('ESCRITORZINHO_ZIP_URL')],
 
 ];

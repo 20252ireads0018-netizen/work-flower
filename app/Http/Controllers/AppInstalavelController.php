@@ -175,7 +175,7 @@ class AppInstalavelController extends Controller
     }
 
     /** .cmd que escreve o PowerShell em base64 num arquivo temporário e roda (o cmd.exe não aceita linhas de 8191+). */
-    private function cmd(string $ps, string $titulo, string $mensagem, string $arquivo): Response
+    public function cmd(string $ps, string $titulo, string $mensagem, string $arquivo): Response
     {
         $pedacos = str_split(base64_encode("\u{FEFF}" . $ps), 900);
 

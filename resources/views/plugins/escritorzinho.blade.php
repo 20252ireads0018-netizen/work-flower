@@ -97,11 +97,12 @@
             <div class="space-y-2">
                 <h2 class="titulo text-lg">Escritorzinho no computador</h2>
                 <p class="texto-2 text-sm">O app para Windows deixa o escritorzinho no canto da tela, sempre visível, e conta o que você digita em <b>qualquer programa</b> (Word, Google Docs, Wattpad…). Ele só conta palavras: nada do que você digita é gravado nem enviado. As palavras de lá somam aqui na sua conta.</p>
-                <a class="btn !py-1.5 text-sm inline-block" href="{{ route('escritorzinho.desktop') }}" id="ez-baixar-pc" data-pixel-download>Baixar para Windows</a>
+                <a class="btn !py-1.5 text-sm inline-block" href="{{ route('escritorzinho.desktop') }}" id="ez-baixar-pc" download>Baixar para Windows</a>
+                <p class="texto-2 text-xs">Baixa <b>Instalar Escritorzinho.cmd</b>: dê dois cliques. Ele instala sem pedir administrador, cria os atalhos e abre o escritorzinho <b>já conectado à sua conta</b>.</p>
             </div>
             <div class="space-y-2">
-                <h3 class="font-semibold">Conectar o app à sua conta</h3>
-                <p class="texto-2 text-sm">No app, abra <b>Ajustes › Conectar ao Work Flower</b> e digite o código abaixo (vale 15 minutos, uma vez).</p>
+                <h3 class="font-semibold">Já tem o app? Conecte com um código</h3>
+                <p class="texto-2 text-sm">No app, abra <b>Ajustes › Work Flower</b> e digite o código abaixo (vale 15 minutos, uma vez).</p>
                 <div class="flex flex-wrap items-center gap-3">
                     <button type="button" class="btn-sec !py-1 text-sm" id="ez-gerar-codigo">Gerar código</button>
                     <span class="ez-codigo" id="ez-codigo" hidden></span>
