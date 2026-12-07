@@ -1971,6 +1971,8 @@
     </style>
     <script src="{{ asset('js/favoritos.js') }}?v={{ @filemtime(public_path('js/favoritos.js')) }}" defer></script>
     <script src="{{ asset('js/flor-aba.js') }}?v={{ @filemtime(public_path('js/flor-aba.js')) }}" defer></script>
+    {{-- abas das áreas deslizam, crescem e encolhem quando a ordem muda (public/js/abas-animar.js) --}}
+    <script src="{{ asset('js/abas-animar.js') }}?v={{ @filemtime(public_path('js/abas-animar.js')) }}" defer></script>
     {{-- textos rápidos: atalho digitado vira o texto salvo em qualquer campo (public/js/expansor.js) --}}
     @if ($usuario)
         <script src="{{ asset('js/expansor.js') }}?v={{ @filemtime(public_path('js/expansor.js')) }}" defer
