@@ -9,7 +9,7 @@
    - Arrastar: por ponteiro (mouse, toque e caneta), pela alça ⠿ de cada cena ou ideia. Soltar uma cena noutro ato/cena
      muda de lugar; soltar uma ideia numa cena a prende nela (soltar em "Ideias soltas" devolve).
    - "Escrever" cria (ou abre) um cartão de Texto na mesma aba com os requisitos da cena no topo: o editor de escrita
-     (escrita.js) cuida do texto e os textos rápidos (expansor.js) funcionam em todos os campos do cartão. */
+     (partials/escrita-js.blade.php) cuida do texto e os textos rápidos (expansor.js) funcionam em todos os campos do cartão. */
 (function () {
     'use strict';
     const Q = window.WFQuadro;

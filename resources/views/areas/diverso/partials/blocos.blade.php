@@ -146,7 +146,7 @@
         <div class="flex flex-col h-full gap-3">
             <div class="flex-1 min-h-0">
 
-                {{-- Texto: editor por blocos (lógica em partials/escrita-js.blade.php; o public/js/escrita.js antigo não é carregado; o conteúdo fica em b.dados.texto como Markdown) --}}
+                {{-- Texto: editor por blocos (lógica em partials/escrita-js.blade.php; o conteúdo fica em b.dados.texto como Markdown) --}}
                 {{-- Pasta: guarda outros cartões (partials/pasta-cartao) --}}
                 <template x-if="b.tipo === 'pasta'">
                     @include('partials.pasta-cartao')
