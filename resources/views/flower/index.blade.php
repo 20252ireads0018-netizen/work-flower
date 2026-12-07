@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('titulo', 'Meu Flower')
-@section('subtitulo', 'Todo o seu workflow numa flor: áreas, abas, pastas, cartões e tarefas. Clique para abrir um ramo; duplo clique leva até o cartão.')
+@section('subtitulo', 'Todo o seu workflow numa flor: áreas, abas, pastas, cartões, tarefas e o que está escrito neles. Clique para abrir um ramo; duplo clique leva até o cartão.')
 
 @section('conteudo')
 <style>
@@ -40,10 +40,14 @@
     .fl-aba .fl-rot{font-weight:600;font-size:13px}
     .fl-tarefa .fl-rot{font-size:11px;fill:color-mix(in srgb, var(--tinta) 80%, var(--tinta-2))}
     .fl-tarefa[data-status="concluida"] .fl-rot{text-decoration:line-through;fill:var(--tinta-2)}
+    /* o que está escrito dentro dos cartões (itens da lista, linhas do texto, da tabela, nós do mapa) */
+    .fl-item .fl-bola{fill:color-mix(in srgb, var(--c) 25%, var(--superficie));stroke-width:1}
+    .fl-item .fl-rot{font-size:10px;font-style:italic;fill:color-mix(in srgb, var(--tinta) 70%, var(--tinta-2))}
+    .fl-item[data-status="concluida"] .fl-rot{text-decoration:line-through;fill:var(--tinta-2)}
     .fl-mais{fill:var(--tinta);font:700 8px 'DM Sans',sans-serif;pointer-events:none}
     .fl-aba .fl-mais{font-size:9px}
 
-    .fl-longe .fl-tarefa .fl-rot,.fl-longe .fl-cartao .fl-rot,.fl-longe .fl-pasta .fl-rot{display:none}
+    .fl-longe .fl-tarefa .fl-rot,.fl-longe .fl-item .fl-rot,.fl-longe .fl-cartao .fl-rot,.fl-longe .fl-pasta .fl-rot{display:none}
     .fl-muito-longe .fl-aba .fl-rot,.fl-muito-longe .fl-mais,.fl-muito-longe .fl-conta{display:none}
     .fl-buscando .fl-no:not(.fl-aceso):not(.fl-pessoa){opacity:.16}
     .fl-buscando .fl-linha:not(.fl-aceso){opacity:.12}

@@ -105,6 +105,8 @@ class FlowerController extends Controller
     private const ABA_TAREFAS = ['corpo' => 'tarefas', 'mente' => 'tarefas', 'carteira' => 'tarefas', 'negocios' => 'tarefas', 'diverso' => 'quadro'];
 
     private const MAX_CARTOES_POR_AREA = 600;
+    /** Quantos itens escritos de cada cartão aparecem na flor (lista, texto, tabela, mapa mental), para não lotar a tela. */
+    private const MAX_PREVIA = 10;
     private const MAX_TAREFAS_POR_AREA = 400;
 
     public function show(): View
@@ -179,6 +181,7 @@ class FlowerController extends Controller
                 'tipo'  => is_string($b['tipo'] ?? null) ? $b['tipo'] : 'texto',
                 'nome'  => $this->texto($b['titulo'] ?? ''),
                 'pasta' => is_string($b['pasta'] ?? null) ? $b['pasta'] : null,
+                'previa' => $this->previa(is_string($b['tipo'] ?? null) ? $b['tipo'] : 'texto', $b['dados'] ?? null),
             ];
             if (count($blocos) >= self::MAX_CARTOES_POR_AREA) break;
             if (! isset($abas[$sec])) $abas[$sec] = ucfirst($sec); // aba que não está mais na lista: o cartão ainda aparece
@@ -186,13 +189,23 @@ class FlowerController extends Controller
 
         $cartao = function (array $b) use ($slug, $no, $link) {
             $tipoNome = self::TIPOS[$b['tipo']] ?? ucfirst($b['tipo']);
+            $lnk = $link($b['id'], $b['sec']);
+            // o que está escrito dentro do cartão (até MAX_PREVIA itens), para a flor mostrar o conteúdo e não só o nome
+            $itens = [];
+            foreach ($b['previa'] ?? [] as $k => [$txt, $feito]) {
+                $itens[] = [
+                    'id' => $no('item', $b['id'] . '.' . $k), 'tipo' => 'item', 'nome' => $txt,
+                    'info' => 'Escrito em ' . ($b['nome'] ?: $tipoNome), 'link' => $lnk,
+                    'status' => $feito ? 'concluida' : null, 'filhos' => [],
+                ];
+            }
             return [
                 'id'    => $no($b['tipo'] === 'pasta' ? 'pasta' : 'cartao', $b['id']),
                 'tipo'  => $b['tipo'] === 'pasta' ? 'pasta' : 'cartao',
                 'nome'  => $b['nome'] ?: $tipoNome,
                 'info'  => $tipoNome,
-                'link'  => $link($b['id'], $b['sec']),
-                'filhos' => [],
+                'link'  => $lnk,
+                'filhos' => $itens,
             ];
         };
 
@@ -278,6 +291,51 @@ class FlowerController extends Controller
             ],
             'filhos'  => $filhosAbas,
         ];
+    }
+
+    /**
+     * Os primeiros itens escritos num cartão: [[texto, feito], ...] (no máximo MAX_PREVIA, cada um com até 80 letras).
+     * Lista: os itens · Texto: as linhas (sem a marcação do Markdown) · Tabela: as linhas · Mapa mental: os nós.
+     */
+    private function previa(string $tipo, $dados): array
+    {
+        if (! is_array($dados)) return [];
+        $curto = fn ($v) => mb_substr(trim(preg_replace('/\s+/u', ' ', is_scalar($v) ? (string) $v : '')), 0, 80);
+        $r = [];
+        $por = function (string $t, bool $feito = false) use (&$r, $curto) {
+            $t = $curto($t);
+            if ($t !== '' && count($r) < self::MAX_PREVIA) $r[] = [$t, $feito];
+        };
+        switch ($tipo) {
+            case 'lista':
+                foreach ((array) ($dados['itens'] ?? []) as $it) {
+                    if (is_array($it)) $por((string) ($it['t'] ?? ''), ! empty($it['f']));
+                    if (count($r) >= self::MAX_PREVIA) break;
+                }
+                break;
+            case 'texto':
+                foreach (preg_split('/\R/u', is_string($dados['texto'] ?? null) ? mb_substr($dados['texto'], 0, 20000) : '') as $l) {
+                    if (preg_match('/^\s*!\[/u', $l)) continue; // imagem no meio do texto
+                    $feito = (bool) preg_match('/^\s*[-*]\s+\[[xX]\]/u', $l);
+                    $l = preg_replace(['/^\s*(#{1,6}|>|[-*+]\s+\[[ xX]\]|[-*+]|\d+[.)]|```\w*)\s*/u', '/(\*\*|__|~~|`)/u', '/\[([^\]]*)\]\([^)]*\)/u'], ['', '', '$1'], $l);
+                    $por($l, $feito);
+                    if (count($r) >= self::MAX_PREVIA) break;
+                }
+                break;
+            case 'tabela':
+                foreach ((array) ($dados['linhas'] ?? []) as $lin) {
+                    if (is_array($lin)) $por(implode(' · ', array_filter(array_map($curto, $lin), 'strlen')));
+                    if (count($r) >= self::MAX_PREVIA) break;
+                }
+                break;
+            case 'mapa':
+                foreach ((array) ($dados['nos'] ?? []) as $n) {
+                    if (is_array($n) && ($n['forma'] ?? '') !== 'raia') $por((string) ($n['t'] ?? ''));
+                    if (count($r) >= self::MAX_PREVIA) break;
+                }
+                break;
+        }
+        return $r;
     }
 
     private static function nomeArea(string $slug): string

@@ -62,7 +62,7 @@
     const RAIO_AREA = 230;
     const PASSO = [0, 0, 210, 200, 175, 160, 150];       // distância entre um nível e o próximo
     const ESPACO = [0, 0, 30, 21, 18, 16, 16];           // arco mínimo entre irmãos, por nível
-    const TAM = { pessoa: 50, area: 36, aba: 13, pasta: 10, cartao: 7.5, tarefa: 5.5 };
+    const TAM = { pessoa: 50, area: 36, aba: 13, pasta: 10, cartao: 7.5, tarefa: 5.5, item: 4.5 };
 
     const visiveis = n => (abertos.has(n.id) ? n.filhos : []);
     let alvo = new Map();     // id -> {a, r}
@@ -130,7 +130,7 @@
             for (let i = 0; i < 6; i++) el('path', { transform: `rotate(${i * 60}) scale(7.2)`, d: 'M0-3.6 L3.4-7.6 L0-11.4 L-3.4-7.6Z' }, flor);
         }
         el('circle', { class: 'fl-bola', r: TAM[n.tipo] || 7 }, g);
-        if (n.tipo === 'tarefa' && n.status === 'concluida') el('path', { class: 'fl-check', d: 'M-2.6 0 L-0.6 2 L2.8 -1.9' }, g);
+        if ((n.tipo === 'tarefa' || n.tipo === 'item') && n.status === 'concluida') el('path', { class: 'fl-check', d: 'M-2.6 0 L-0.6 2 L2.8 -1.9' }, g);
         const t = el('text', { class: 'fl-rot' }, g);
         t.textContent = n.nome.length > 34 ? n.nome.slice(0, 33) + '…' : n.nome;
         if (n.tipo === 'area' || n.tipo === 'pessoa') {
@@ -148,7 +148,7 @@
         return g;
     }
     function rotuloAcessivel(n) {
-        const tipo = { pessoa: 'Você', area: 'Área', aba: 'Aba', pasta: 'Pasta', cartao: 'Cartão', tarefa: 'Tarefa' }[n.tipo] || '';
+        const tipo = { pessoa: 'Você', area: 'Área', aba: 'Aba', pasta: 'Pasta', cartao: 'Cartão', tarefa: 'Tarefa', item: 'Escrito no cartão' }[n.tipo] || '';
         return `${tipo}: ${n.nome}` + (n.filhos.length ? `, ${n.filhos.length} itens dentro` : '');
     }
 
@@ -496,7 +496,7 @@
     function caminho(n) { const c = []; let p = n.pai; while (p && p.tipo !== 'pessoa') { c.unshift(p.nome); p = p.pai; } return c; }
     function contar(n) {
         const r = { aba: 0, pasta: 0, cartao: 0, tarefa: 0, feita: 0 };
-        const v = m => m.filhos.forEach(f => { r[f.tipo] = (r[f.tipo] || 0) + 1; if (f.status === 'concluida') r.feita++; v(f); });
+        const v = m => m.filhos.forEach(f => { r[f.tipo] = (r[f.tipo] || 0) + 1; if (f.tipo === 'tarefa' && f.status === 'concluida') r.feita++; v(f); });
         v(n);
         return r;
     }
@@ -515,11 +515,12 @@
         if (r.pasta) partes.push(plural(r.pasta, 'pasta', 'pastas'));
         if (r.cartao) partes.push(plural(r.cartao, 'cartão', 'cartões'));
         if (r.tarefa) partes.push(plural(r.tarefa, 'tarefa', 'tarefas') + (r.feita ? ` (${r.feita} concluída${r.feita === 1 ? '' : 's'})` : ''));
+        if (r.item) partes.push(plural(r.item, 'item escrito', 'itens escritos'));
         $('.fl-d-info').textContent = [n.tipo === 'pessoa' ? 'Todo o seu workflow' : n.info, partes.join(' · ')].filter(Boolean).join(' — ');
         const abrir = $('.fl-d-abrir');
         abrir.hidden = !n.link;
         if (n.link) abrir.href = n.link;
-        abrir.textContent = { area: 'Abrir a área', aba: 'Abrir a aba', pasta: 'Abrir a pasta', tarefa: 'Ver nas tarefas' }[n.tipo] || 'Abrir o cartão';
+        abrir.textContent = { area: 'Abrir a área', aba: 'Abrir a aba', pasta: 'Abrir a pasta', tarefa: 'Ver nas tarefas', item: 'Abrir o cartão' }[n.tipo] || 'Abrir o cartão';
         const alt = $('.fl-d-alternar');
         alt.hidden = !n.filhos.length || n.tipo === 'pessoa';
         alt.textContent = abertos.has(n.id) ? 'Recolher' : 'Expandir';
