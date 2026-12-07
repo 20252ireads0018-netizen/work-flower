@@ -832,6 +832,8 @@
         body.wf-em-cartao main { padding: .6rem !important; max-width: none !important; }
     </style>
     @endif
+    {{-- tradução da interface (public/js/i18n.js + public/i18n/*.json) --}}
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'wf-em-cartao' : '' }}">
 
@@ -2029,6 +2031,8 @@
                 <a href="{{ $url }}" class="link-prim">{{ $nome }}</a>
             @endforeach
             <button type="button" class="link-prim" onclick="window.wfCookies && wfCookies()">Cookies</button>
+            <label class="inline-flex items-center gap-1"><span aria-hidden="true">🌐</span><span class="sr-only">Idioma</span>
+                <select data-wf-idioma aria-label="Idioma" class="bg-transparent link-prim" style="border:0;font-size:inherit"><option>Português</option></select></label>
         </nav>
         <p class="text-center mt-3">© {{ date('Y') }} Work Flower</p>
     </footer>
