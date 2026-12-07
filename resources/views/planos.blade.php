@@ -36,7 +36,10 @@
     }
     $emBreve   = ['pro', 'premium'];                 // Coming soon
     $promos    = \App\Models\Promocao::vigentes();   // promoções relâmpago valendo agora (/admin/promocoes)
-    $ofertaVit = $vitalicioMeu ? null : \App\Models\Promocao::vitalicioVigente(); // "Pague uma vez, receba para sempre"
+    // "Pague uma vez, receba para sempre" (com prazo por pessoa: some quando o prazo desta conta acaba)
+    $ofertaVit = $vitalicioMeu ? null : (\App\Models\Promocao::temJanela() ? \App\Models\Promocao::vitalicioPara(auth()->user()) : \App\Models\Promocao::vitalicioVigente());
+    $vitPorPessoa = $ofertaVit && \App\Models\Promocao::temJanela() && $ofertaVit->janela_horas;
+    $vitFim = $ofertaVit ? (($vitPorPessoa && auth()->check()) ? $ofertaVit->prazoPara(auth()->user()) : ($vitPorPessoa ? null : $ofertaVit->termina_em)) : null;
     $destaque  = $planos->contains('slug', 'basico') ? 'basico' : null;
 
     // classes escritas por extenso para o Tailwind enxergar
@@ -112,9 +115,13 @@
                 <p class="text-sm mt-1" style="opacity:.88">
                     {{ $ofertaVit->descricao ?: 'Plano ' . Planos::nome($ofertaVit->plano_slug) . ' para sempre: um Pix só, sem mensalidade.' }}
                 </p>
-                <p class="text-xs mt-2 font-semibold" style="color:#fde68a" data-promo-fim="{{ $ofertaVit->termina_em->toIso8601String() }}">
-                    Termina em <span data-promo-falta>{{ $ofertaVit->termina_em->diffForHumans(null, true) }}</span>
-                </p>
+                @if ($vitFim)
+                    <p class="text-xs mt-2 font-semibold" style="color:#fde68a" data-promo-fim="{{ $vitFim->toIso8601String() }}">
+                        {{ $vitPorPessoa ? 'Sua oferta acaba em' : 'Termina em' }} <span data-promo-falta>{{ $vitFim->diffForHumans(null, true) }}</span>
+                    </p>
+                @elseif ($vitPorPessoa)
+                    <p class="text-xs mt-2 font-semibold" style="color:#fde68a">Ao criar a conta, você tem {{ $ofertaVit->janela_horas }} horas para aproveitar.</p>
+                @endif
             </div>
             <div class="text-center shrink-0">
                 @if ($ofertaVit->precoCheio())

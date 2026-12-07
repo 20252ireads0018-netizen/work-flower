@@ -50,6 +50,8 @@ class PromocaoAdminController extends Controller
             'termina_em'  => ['required', 'date_format:Y-m-d\TH:i'],
             'titulo'      => ['nullable', 'string', 'max:80'],
             'descricao'   => ['nullable', 'string', 'max:500'],
+            'janela_horas' => ['nullable', 'integer', 'min:1', 'max:720'],
+            'so_novos'    => ['nullable', 'boolean'],
         ], ['preco_cheio.required_if' => 'Informe o preço cheio do plano vitalício.'],
             ['plano_slug' => 'plano', 'termina_em' => 'fim', 'comeca_em' => 'início', 'preco_cheio' => 'preço cheio']);
 
@@ -86,6 +88,13 @@ class PromocaoAdminController extends Controller
                 'descricao'   => trim((string) ($dados['descricao'] ?? '')) ?: null,
             ];
         }
+        // prazo por pessoa e "só contas novas": só na oferta vitalícia (o preço mensal não confere a pessoa)
+        if (Promocao::temJanela()) {
+            $campos += [
+                'janela_horas' => $vitalicio && ! empty($dados['janela_horas']) ? (int) $dados['janela_horas'] : null,
+                'so_novos'     => $vitalicio && ! empty($dados['so_novos']),
+            ];
+        }
         Promocao::create($campos);
 
         return back()->with('ok', 'Promoção criada: ' . $planos[$dados['plano_slug']]->name . ($vitalicio ? ' vitalício' : '')
@@ -103,6 +112,8 @@ class PromocaoAdminController extends Controller
             'termina_em'  => ['required', 'date_format:Y-m-d\TH:i'],
             'titulo'      => ['nullable', 'string', 'max:80'],
             'descricao'   => ['nullable', 'string', 'max:500'],
+            'janela_horas' => ['nullable', 'integer', 'min:1', 'max:720'],
+            'so_novos'    => ['nullable', 'boolean'],
         ], [], ['termina_em' => 'fim', 'comeca_em' => 'início', 'preco_cheio' => 'preço cheio']);
         $erros = fn (array $e) => back()->withErrors($e, 'editar' . $promocao->id)->withInput();
 
@@ -129,6 +140,10 @@ class PromocaoAdminController extends Controller
         if (Promocao::temVitalicio()) {
             $campos['preco_cheio'] = $promocao->vitalicio ? $normal : null;
             $campos['descricao'] = trim((string) ($dados['descricao'] ?? '')) ?: null;
+        }
+        if (Promocao::temJanela() && $promocao->vitalicio) {
+            $campos['janela_horas'] = ! empty($dados['janela_horas']) ? (int) $dados['janela_horas'] : null;
+            $campos['so_novos'] = ! empty($dados['so_novos']);
         }
         $promocao->forceFill($campos)->save();
 

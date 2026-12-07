@@ -14,17 +14,22 @@ use Illuminate\Support\Facades\Schema;
  * - vitalícia (vitalicio = true, "Pague uma vez, receba para sempre"): o plano é comprado uma vez, pelo preço
  *   promocional, e não expira. preco_cheio é o preço "de" mostrado riscado. Só dá para comprar durante o prazo.
  * Cada pessoa vê o aviso da promoção uma vez, na primeira página que abre depois que ela começou (promocao_vistas).
+ * Prazo por pessoa (janela_horas, ex.: 24): a oferta vale para cada pessoa até X horas depois da primeira vez que ela a
+ * viu (promocao_vistas.vista_em) e aí some de verdade para ela; o contador mostra esse prazo real, não um prazo inventado.
+ * so_novos: só contas criadas depois do início da promoção.
  */
 class Promocao extends Model
 {
     protected $table = 'promocoes';
 
-    protected $fillable = ['plano_slug', 'preco', 'titulo', 'comeca_em', 'termina_em', 'vitalicio', 'preco_cheio', 'descricao'];
+    protected $fillable = ['plano_slug', 'preco', 'titulo', 'comeca_em', 'termina_em', 'vitalicio', 'preco_cheio', 'descricao', 'janela_horas', 'so_novos'];
 
     protected $casts = [
         'preco'        => 'decimal:2',
         'preco_cheio'  => 'decimal:2',
         'vitalicio'    => 'boolean',
+        'so_novos'     => 'boolean',
+        'janela_horas' => 'integer',
         'comeca_em'    => 'datetime',
         'termina_em'   => 'datetime',
         'encerrada_em' => 'datetime',
@@ -44,6 +49,94 @@ class Promocao extends Model
             (bool) $this->comeca_em?->isFuture() => 'Agendada',
             default                             => 'Valendo agora',
         };
+    }
+
+    /** O banco já tem o prazo por pessoa (janela_horas / so_novos)? */
+    public static function temJanela(): bool
+    {
+        static $tem = null;
+
+        return $tem ??= (function () {
+            try {
+                return Schema::hasColumn('promocoes', 'janela_horas');
+            } catch (\Throwable $e) {
+                return false;
+            }
+        })();
+    }
+
+    /** Quando esta pessoa viu a oferta pela primeira vez (null = ainda não viu). */
+    public function vistaEm($usuario): ?\Illuminate\Support\Carbon
+    {
+        if (! $usuario) {
+            return null;
+        }
+        $v = DB::table('promocao_vistas')->where('promocao_id', $this->id)->where('user_id', $usuario->id)->value('vista_em');
+
+        return $v ? \Illuminate\Support\Carbon::parse($v) : null;
+    }
+
+    /** Registra que a pessoa viu a oferta agora (se ainda não tinha visto): é daí que conta o prazo dela. */
+    public function marcarVista($usuario): void
+    {
+        if ($usuario) {
+            DB::table('promocao_vistas')->insertOrIgnore(['promocao_id' => $this->id, 'user_id' => $usuario->id, 'vista_em' => now()]);
+        }
+    }
+
+    /** A conta pode receber esta oferta? (so_novos: só contas criadas depois do início da promoção) */
+    public function aceitaConta($usuario): bool
+    {
+        return ! $this->so_novos || ! $usuario || ($usuario->created_at && $this->comeca_em && $usuario->created_at->gte($this->comeca_em));
+    }
+
+    /**
+     * Até quando a oferta vale para esta pessoa: com janela_horas, X horas depois da primeira vez que ela viu
+     * (sem passar do fim da promoção); sem janela, o fim da promoção. null = ainda não viu (o prazo não começou).
+     */
+    public function prazoPara($usuario): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->janela_horas) {
+            return $this->termina_em;
+        }
+        $vista = $this->vistaEm($usuario);
+        if (! $vista) {
+            return null;
+        }
+        $fim = $vista->copy()->addHours($this->janela_horas);
+
+        return $this->termina_em && $this->termina_em->lt($fim) ? $this->termina_em : $fim;
+    }
+
+    /** A pessoa ainda pode comprar por esta oferta agora? */
+    public function valePara($usuario): bool
+    {
+        if (! $this->vigente() || ! $this->aceitaConta($usuario)) {
+            return false;
+        }
+        if (! $this->janela_horas) {
+            return true;
+        }
+        $prazo = $this->prazoPara($usuario);
+
+        return $prazo !== null && $prazo->isFuture();
+    }
+
+    /**
+     * Oferta vitalícia para esta pessoa (null se não há, se a conta não entra ou se o prazo dela acabou).
+     * Logada: mostrar já conta como "vista" (o prazo de janela_horas começa aqui).
+     */
+    public static function vitalicioPara($usuario): ?self
+    {
+        $p = static::vitalicioVigente();
+        if (! $p || ! $p->aceitaConta($usuario)) {
+            return null;
+        }
+        if ($usuario && $p->janela_horas) {
+            $p->marcarVista($usuario);
+        }
+
+        return ! $usuario || $p->valePara($usuario) ? $p : null;
     }
 
     /** Preço "de" do vitalício (o cheio definido pelo admin), ou null. */
@@ -132,7 +225,7 @@ class Promocao extends Model
                 ->whereNotExists(fn ($q) => $q->from('promocao_vistas')->whereColumn('promocao_vistas.promocao_id', 'promocoes.id')
                     ->where('promocao_vistas.user_id', $usuario->id))
                 ->orderByDesc('vitalicio')->latest('id')->first();
-            if (! $p) {
+            if (! $p || (static::temJanela() && ! $p->aceitaConta($usuario))) {
                 return null;
             }
             // insertOrIgnore: duas abas abertas ao mesmo tempo não dão erro de chave repetida

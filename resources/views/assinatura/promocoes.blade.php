@@ -75,6 +75,18 @@
                 <input name="titulo" class="campo" maxlength="80" value="{{ old('titulo') }}"
                        :placeholder="modalidade === 'vitalicio' ? 'Pague uma vez, receba para sempre' : 'Ex.: Só hoje!'">
             </label>
+            @if (\App\Models\Promocao::temJanela())
+                <label class="text-sm space-y-1" x-show="modalidade === 'vitalicio'" x-cloak>
+                    <span class="texto-2 text-xs">Prazo de cada pessoa, em horas (vazio = só o fim da promoção)</span>
+                    <input name="janela_horas" type="number" min="1" max="720" class="campo" value="{{ old('janela_horas') }}" placeholder="Ex.: 24"
+                           :disabled="modalidade !== 'vitalicio'">
+                    <span class="texto-2 text-xs block">Conta da primeira vez que a pessoa vê a oferta; depois disso ela some de verdade para essa conta.</span>
+                </label>
+                <label class="text-sm flex items-center gap-2" x-show="modalidade === 'vitalicio'" x-cloak>
+                    <input type="checkbox" name="so_novos" value="1" @checked(old('so_novos')) :disabled="modalidade !== 'vitalicio'">
+                    <span>Só para contas novas (criadas depois do início)</span>
+                </label>
+            @endif
             <label class="text-sm space-y-1 sm:col-span-2 lg:col-span-3">
                 <span class="texto-2 text-xs">Texto do aviso (aparece uma vez para cada pessoa ao entrar; opcional)</span>
                 <textarea name="descricao" class="campo" rows="2" maxlength="500" placeholder="Ex.: Todos os recursos do Básico, para sempre, sem mensalidade.">{{ old('descricao') }}</textarea>
@@ -99,6 +111,8 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="tag">{{ $situacao }}</span>
                         @if ($p->vitalicio)<span class="tag" style="background:#7c3aed;color:#fff">Vitalício</span>@endif
+                        @if ($p->janela_horas)<span class="tag">{{ $p->janela_horas }} h por pessoa</span>@endif
+                        @if ($p->so_novos)<span class="tag">só contas novas</span>@endif
                         @if ($p->precoCheio())<s class="texto-2 text-sm">{{ $reais($p->preco_cheio) }}</s>@endif
                         <b>{{ $reais($p->preco) }}{{ $p->vitalicio ? '' : '/mês' }}</b>
                         <span class="texto-2 text-sm">plano {{ \App\Support\Planos::nome($p->plano_slug) }}</span>
@@ -147,6 +161,16 @@
                         <span class="texto-2 text-xs">Chamada</span>
                         <input name="titulo" class="campo" maxlength="80" value="{{ $p->titulo }}">
                     </label>
+                    @if ($p->vitalicio && \App\Models\Promocao::temJanela())
+                        <label class="text-sm space-y-1">
+                            <span class="texto-2 text-xs">Prazo de cada pessoa (horas; vazio = sem prazo por pessoa)</span>
+                            <input name="janela_horas" type="number" min="1" max="720" class="campo" value="{{ $p->janela_horas }}">
+                        </label>
+                        <label class="text-sm flex items-center gap-2">
+                            <input type="checkbox" name="so_novos" value="1" @checked($p->so_novos)>
+                            <span>Só para contas novas</span>
+                        </label>
+                    @endif
                     <label class="text-sm space-y-1 sm:col-span-2 lg:col-span-3">
                         <span class="texto-2 text-xs">Texto do aviso</span>
                         <textarea name="descricao" class="campo" rows="2" maxlength="500">{{ $p->descricao }}</textarea>

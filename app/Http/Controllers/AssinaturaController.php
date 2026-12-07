@@ -75,6 +75,15 @@ class AssinaturaController extends Controller
         if (! $promocao->vitalicio || ! $promocao->vigente()) {
             return redirect($voltar)->with('erro', 'Esta oferta vitalícia não está mais valendo.');
         }
+        // prazo por pessoa (janela_horas) e "só contas novas": a oferta vale de verdade só dentro do prazo desta pessoa
+        if (Promocao::temJanela()) {
+            if (! $promocao->aceitaConta($usuario)) {
+                return redirect($voltar)->with('erro', 'Esta oferta é só para contas novas.');
+            }
+            if ($promocao->janela_horas && ! $promocao->valePara($usuario)) {
+                return redirect($voltar)->with('erro', 'O seu prazo de ' . $promocao->janela_horas . ' horas para esta oferta terminou.');
+            }
+        }
         $plano = DB::table('plans')->where('slug', $promocao->plano_slug)->where('active', 1)->first();
         if (! $plano) {
             return redirect($voltar)->with('erro', 'Plano indisponível para assinatura.');

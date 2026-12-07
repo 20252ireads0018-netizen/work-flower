@@ -5,6 +5,9 @@
     $cheio = $promo->precoCheio() ?? ($vit ? null : (float) (\Illuminate\Support\Facades\DB::table('plans')->where('slug', $promo->plano_slug)->value('price') ?? 0));
     $reais = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $acao = $vit ? route('assinar.vitalicio', $promo) : route('planos');
+    // prazo real desta pessoa (janela_horas: X horas desde que ela viu a oferta) ou o fim da promoção
+    $fimPromo = (\App\Models\Promocao::temJanela() ? $promo->prazoPara(auth()->user()) : null) ?? $promo->termina_em;
+    $porPessoa = \App\Models\Promocao::temJanela() && $promo->janela_horas;
 @endphp
 <div x-data="{ aberto: true }" x-show="aberto" x-cloak class="wf-promo-fundo" role="dialog" aria-modal="true" aria-labelledby="wf-promo-titulo"
      @keydown.escape.window="aberto = false" @click.self="aberto = false">
@@ -18,9 +21,10 @@
             <b>{{ $reais($promo->preco) }}</b><span>{{ $vit ? ' uma vez' : '/mês' }}</span>
         </p>
         @if ($promo->descricao)<p class="wf-promo-texto">{{ $promo->descricao }}</p>@endif
-        <p class="wf-promo-fim" data-promo-aviso-fim="{{ $promo->termina_em->toIso8601String() }}">
-            Termina em <span data-promo-aviso-falta>{{ $promo->termina_em->diffForHumans(null, true) }}</span>
+        <p class="wf-promo-fim" data-promo-aviso-fim="{{ $fimPromo->toIso8601String() }}">
+            {{ $porPessoa ? 'Sua oferta acaba em' : 'Termina em' }} <span data-promo-aviso-falta>{{ $fimPromo->diffForHumans(null, true) }}</span>
         </p>
+        @if ($porPessoa)<p class="wf-promo-plano" style="margin-top:.2rem">Você tem {{ $promo->janela_horas }} horas a partir de agora; depois a oferta some para a sua conta.</p>@endif
         <div class="wf-promo-botoes">
             <a href="{{ $acao }}" class="btn">{{ $vit ? 'Quero para sempre' : 'Ver planos' }}</a>
             <button type="button" class="btn-sec" @click="aberto = false">Agora não</button>
