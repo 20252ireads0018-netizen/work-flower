@@ -1,0 +1,88 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Plugins;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** Plugins do Work Flower: baixar só pelo app, limite do plano gratuito e o Escritorzinho (site + app do computador). */
+class PluginsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function gratuito(): User
+    {
+        // conta antiga (fora do teste grátis), sem plano pago
+        return User::factory()->create(['created_at' => now()->subYear()]);
+    }
+
+    private function peloApp()
+    {
+        return $this->withUnencryptedCookie(Plugins::COOKIE_APP, '1');
+    }
+
+    public function test_catalogo_aparece_e_baixar_exige_o_app(): void
+    {
+        $u = $this->gratuito();
+        $this->actingAs($u)->get('/plugins')->assertOk()->assertSee('Escritorzinho')->assertSee('Em breve');
+
+        $this->actingAs($u)->post('/plugins/escritorzinho/baixar')->assertRedirect('/plugins')->assertSessionHas('erro');
+        $this->assertSame([], Plugins::instalados($u));
+
+        $this->peloApp()->actingAs($u)->post('/plugins/escritorzinho/baixar')->assertRedirect('/plugins/escritorzinho');
+        $this->assertSame(['escritorzinho'], Plugins::instalados($u));
+        $this->actingAs($u)->get('/plugins/escritorzinho')->assertOk()->assertSee('ez-boneco', false);
+        $this->actingAs($u)->get('/painel')->assertSee(route('plugins.abrir', 'escritorzinho'), false);
+    }
+
+    public function test_plano_gratuito_abre_so_dois_plugins(): void
+    {
+        $u = $this->gratuito();
+        foreach (['artifice', 'memoria', 'escritorzinho'] as $i => $p) {
+            DB::table('plugins_usuario')->insert(['user_id' => $u->id, 'plugin' => $p, 'instalado_em' => now()->addMinutes($i)]);
+        }
+        $this->assertSame(['artifice', 'memoria'], Plugins::liberados($u));
+        $this->actingAs($u)->get('/plugins/escritorzinho')->assertRedirect('/plugins');
+    }
+
+    public function test_plugin_que_nao_baixou_nao_abre_e_em_breve_nao_baixa(): void
+    {
+        $u = $this->gratuito();
+        $this->actingAs($u)->get('/plugins/escritorzinho')->assertRedirect('/plugins');
+        $this->peloApp()->actingAs($u)->post('/plugins/artifice/baixar')->assertSessionHas('erro');
+        $this->assertSame([], Plugins::instalados($u));
+    }
+
+    public function test_escritorzinho_conta_palavras_guarda_textos_e_soma_o_computador(): void
+    {
+        $u = $this->gratuito();
+        $hoje = now()->format('Y-m-d');
+        $this->actingAs($u)->postJson('/plugins/escritorzinho/palavras', ['dia' => $hoje, 'n' => 30])->assertOk()->assertJson(['web' => 30]);
+        $this->actingAs($u)->postJson('/plugins/escritorzinho/palavras', ['dia' => '2020-01-01', 'n' => 30])->assertStatus(422);
+
+        $this->actingAs($u)->putJson('/plugins/escritorzinho/textos/abc123def', ['titulo' => 'Capítulo 1', 'texto' => 'Era uma vez três palavras'])
+            ->assertOk()->assertJson(['titulo' => 'Capítulo 1', 'palavras' => 5]);
+        $this->actingAs($u)->getJson('/plugins/escritorzinho/textos/abc123def')->assertJson(['texto' => 'Era uma vez três palavras']);
+
+        $this->actingAs($u)->putJson('/plugins/escritorzinho/cfg', ['goal' => 800, 'look' => ['beret' => '#ff0000', 'view' => 'front', 'mal' => '<x>']])
+            ->assertOk()->assertJson(['goal' => 800, 'look' => ['beret' => '#ff0000', 'view' => 'front']]);
+
+        // app do computador: código de uso único -> token -> sincronia
+        $codigo = $this->actingAs($u)->postJson('/plugins/escritorzinho/computador/codigo')->json('codigo');
+        auth()->logout();
+        $tok = $this->postJson('/api/escritorzinho/parear', ['codigo' => $codigo, 'nome' => 'PC'])->assertOk()->json('token');
+        $this->postJson('/api/escritorzinho/parear', ['codigo' => $codigo])->assertStatus(422);
+        $this->withToken($tok)->postJson('/api/escritorzinho/sincronizar', ['dias' => [$hoje => 200]])->assertOk()->assertJson(['cfg' => ['goal' => 800], 'web' => [$hoje => 30]]);
+        $this->withToken($tok)->postJson('/api/escritorzinho/sincronizar', ['dias' => [$hoje => 150]])->assertOk(); // valor menor não apaga
+        $this->assertSame([$hoje => 200], Plugins::ler($u, 'escritorzinho', 'stats.desktop'));
+        $this->assertContains('escritorzinho', Plugins::instalados($u)); // conectar o app conta como ter o plugin
+
+        $this->withToken(str_repeat('x', 48))->postJson('/api/escritorzinho/sincronizar', [])->assertStatus(401);
+        $this->actingAs($u)->deleteJson('/plugins/escritorzinho/computador')->assertOk();
+        auth()->logout();
+        $this->withToken($tok)->postJson('/api/escritorzinho/sincronizar', [])->assertStatus(401);
+    }
+}

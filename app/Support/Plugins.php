@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Plugins do Work Flower: outros sistemas da Web-Sight dentro do Work Flower, como abas da conta.
+ *
+ * - Catálogo: CATALOGO (pronto = dá para baixar agora; os outros aparecem como "em breve").
+ * - Plano gratuito baixa até LIMITE_GRATIS plugins; planos pagos (e o teste grátis), quantos quiserem. Se a conta
+ *   volta ao gratuito com mais plugins, só os LIMITE_GRATIS mais antigos abrem até ela tirar algum ou assinar.
+ * - Só dá para baixar pelo app instalado (PWA ou o app do Windows): o app-instalavel.js marca o cookie wf_app.
+ * - Os dados de cada plugin ficam em plugin_dados (chave -> JSON), por conta.
+ */
+class Plugins
+{
+    public const LIMITE_GRATIS = 2;
+    public const COOKIE_APP = 'wf_app';
+
+    /** slug => dados do plugin. icone = caminho SVG (viewBox 0 0 24 24). */
+    public const CATALOGO = [
+        'escritorzinho' => [
+            'nome' => 'Escritorzinho',
+            'resumo' => 'Um escritorzinho em pixel art que escreve junto com você e conta suas palavras: meta do dia, dias seguidos e histórico.',
+            'detalhe' => 'Escreva aqui dentro ou baixe a versão para o computador, que fica no canto da tela e conta a digitação em qualquer programa do Windows. A contagem das duas versões soma na sua conta.',
+            'icone' => 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4M4 20l3-1',
+            'cor' => '#e0566b',
+            'pronto' => true,
+            'desktop' => true,
+        ],
+        'artifice' => ['nome' => 'Artifice', 'resumo' => 'Trilhas de questões reais, laboratórios e o atlas 3D do corpo.', 'icone' => 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5', 'cor' => '#7c3aed', 'pronto' => false],
+        'worldbuilder' => ['nome' => 'Worldbuilder', 'resumo' => 'Mundos, mapas, personagens e linhas do tempo das suas histórias.', 'icone' => 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', 'cor' => '#0ea5e9', 'pronto' => false],
+        'memoria' => ['nome' => 'Memória', 'resumo' => 'Cartões de memorização com revisão espaçada.', 'icone' => 'M4 6h12v12H4zM8 3h12v12', 'cor' => '#f59e0b', 'pronto' => false],
+        'agenda' => ['nome' => 'Agenda', 'resumo' => 'Agendamentos online para o seu negócio.', 'icone' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'cor' => '#22c55e', 'pronto' => false],
+        'cobrancas' => ['nome' => 'Cobranças', 'resumo' => 'Cobranças recorrentes dos seus clientes.', 'icone' => 'M3 7h18v10H3zM3 11h18M7 15h3', 'cor' => '#14b8a6', 'pronto' => false],
+        'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro para escrever devagar e com calma.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => false],
+        'simulacoes' => ['nome' => 'Simulações', 'resumo' => 'Simulações de física e matemática para ver e entender.', 'icone' => 'M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 12c0-4 16-4 16 0s-16 4-16 0M8 5c3-3 11 11 8 14S5 8 8 5', 'cor' => '#ec4899', 'pronto' => false],
+    ];
+
+    public static function existe(string $slug): bool
+    {
+        return isset(self::CATALOGO[$slug]);
+    }
+
+    public static function dados(string $slug): array
+    {
+        return ['slug' => $slug] + self::CATALOGO[$slug];
+    }
+
+    public static function tabelasProntas(): bool
+    {
+        static $ok = null;
+
+        return $ok ??= (function () {
+            try {
+                return Schema::hasTable('plugins_usuario') && Schema::hasTable('plugin_dados');
+            } catch (\Throwable $e) {
+                return false;
+            }
+        })();
+    }
+
+    /** Plugins baixados pela conta, do mais antigo ao mais novo (slugs). */
+    public static function instalados($usuario): array
+    {
+        if (! $usuario || ! self::tabelasProntas()) {
+            return [];
+        }
+
+        return DB::table('plugins_usuario')->where('user_id', $usuario->id)->orderBy('instalado_em')->orderBy('id')
+            ->pluck('plugin')->filter(fn ($p) => self::existe($p))->values()->all();
+    }
+
+    /** Sem limite de plugins? (planos pagos e o teste grátis) */
+    public static function ilimitado($usuario): bool
+    {
+        return Planos::slugDe($usuario) !== Planos::PADRAO;
+    }
+
+    /** Plugins que abrem agora: todos, ou só os LIMITE_GRATIS mais antigos no plano gratuito. */
+    public static function liberados($usuario): array
+    {
+        $todos = self::instalados($usuario);
+
+        return self::ilimitado($usuario) ? $todos : array_slice($todos, 0, self::LIMITE_GRATIS);
+    }
+
+    /** A requisição veio do app instalado (PWA ou app do Windows)? */
+    public static function peloApp(Request $request): bool
+    {
+        return $request->cookie(self::COOKIE_APP) === '1' || $request->headers->get('X-WF-App') === '1';
+    }
+
+    /** Para o menu: [slug => [nome, url, cor]] dos plugins que abrem agora. */
+    public static function menu($usuario): array
+    {
+        $r = [];
+        foreach (self::liberados($usuario) as $slug) {
+            $p = self::CATALOGO[$slug];
+            if (! empty($p['pronto'])) {
+                $r[$slug] = ['nome' => $p['nome'], 'url' => route('plugins.abrir', $slug), 'cor' => $p['cor']];
+            }
+        }
+
+        return $r;
+    }
+
+    /** Lê um JSON guardado pelo plugin (ou $padrao). */
+    public static function ler($usuario, string $plugin, string $chave, $padrao = null)
+    {
+        $v = DB::table('plugin_dados')->where('user_id', $usuario->id)->where('plugin', $plugin)->where('chave', $chave)->value('valor');
+        $d = is_string($v) ? json_decode($v, true) : null;
+
+        return $d ?? $padrao;
+    }
+
+    public static function gravar($usuario, string $plugin, string $chave, $valor): void
+    {
+        DB::table('plugin_dados')->updateOrInsert(
+            ['user_id' => $usuario->id, 'plugin' => $plugin, 'chave' => $chave],
+            ['valor' => json_encode($valor, JSON_UNESCAPED_UNICODE), 'updated_at' => now(), 'created_at' => now()]
+        );
+    }
+
+    public static function apagar($usuario, string $plugin, string $chave): void
+    {
+        DB::table('plugin_dados')->where('user_id', $usuario->id)->where('plugin', $plugin)->where('chave', $chave)->delete();
+    }
+}

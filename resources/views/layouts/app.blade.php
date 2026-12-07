@@ -52,6 +52,8 @@
 
     // Áreas do menu de cima: ordem, nomes e quais aparecem são de cada conta (App\Support\AreasConta, engrenagem › Áreas)
     $wfAreasNav = $usuario ? \App\Support\AreasConta::lista($usuario, true) : [];
+    // plugins baixados pela conta (App\Support\Plugins): entram no menu depois de "Meu Flower"
+    $wfPluginsNav = $usuario && \Illuminate\Support\Facades\Route::has('plugins.index') ? rescue(fn () => \App\Support\Plugins::menu($usuario), [], false) : [];
     $wfUrlAqui  = url()->current();
 
     // Workflow compartilhado (ver App\Support\Compartilhar): de quem é a área aberta e se outras pessoas usam
@@ -854,6 +856,10 @@
                     <a href="{{ $a['url'] }}" class="nav-link {{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
                 @endforeach
                 @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="nav-link {{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
+                @foreach ($wfPluginsNav as $slugP => $pl)
+                    <a href="{{ $pl['url'] }}" class="nav-link {{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
+                @endforeach
+                @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="nav-link {{ request()->routeIs('plugins.index') ? 'ativo' : '' }}" title="Plugins: outros apps dentro do Work Flower">＋ Plugins</a>@endif
             </nav>
 
             <div class="flex items-center gap-2 shrink-0">
@@ -999,6 +1005,10 @@
                 <a href="{{ $a['url'] }}" class="{{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
             @endforeach
             @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="{{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
+            @foreach ($wfPluginsNav as $slugP => $pl)
+                <a href="{{ $pl['url'] }}" class="{{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
+            @endforeach
+            @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="{{ request()->routeIs('plugins.index') ? 'ativo' : '' }}">＋ Plugins</a>@endif
         </nav>
 
         {{-- Celular e app: as abas das áreas sempre à vista, numa faixa que rola para o lado (antes só existiam no menu ☰) --}}
@@ -1008,6 +1018,10 @@
                 <a href="{{ $a['url'] }}" class="{{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
             @endforeach
             @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="{{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
+            @foreach ($wfPluginsNav as $slugP => $pl)
+                <a href="{{ $pl['url'] }}" class="{{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
+            @endforeach
+            @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="{{ request()->routeIs('plugins.index') ? 'ativo' : '' }}">＋ Plugins</a>@endif
         </nav>
     </header>
 

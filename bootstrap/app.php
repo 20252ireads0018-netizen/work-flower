@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // WAF: recusa POST/PUT/PATCH/DELETE com assinaturas óbvias de SQL injection/XSS (isenta o JSON dos quadros)
         $middleware->web(append: [\App\Http\Middleware\FiltroAtaques::class]);
 
+        // marcado pelo navegador (public/js/app-instalavel.js) quando o Work Flower está aberto como app instalado
+        $middleware->encryptCookies(except: ['wf_app']);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

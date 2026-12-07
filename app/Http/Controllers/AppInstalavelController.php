@@ -110,7 +110,7 @@ class AppInstalavelController extends Controller
      */
     public function instaladorWindows(): Response
     {
-        $ps = $this->scriptWindows(route('painel'), asset('icons/work-flower.ico'));
+        $ps = $this->scriptWindows(route('painel', ['app' => 'windows']), asset('icons/work-flower.ico'));
         $codificado = base64_encode(mb_convert_encoding($ps, 'UTF-16LE', 'UTF-8'));
 
         $cmd = implode("\r\n", [
@@ -145,7 +145,7 @@ class AppInstalavelController extends Controller
     public function instaladorWindowsCompleto(\Illuminate\Http\Request $request): Response
     {
         $codigo = \App\Http\Controllers\Api\AgenteCodigoController::gerar($request->user()->id);
-        $ps = $this->scriptWindows(route('painel'), asset('icons/work-flower.ico'), $this->scriptAgente(rtrim(url('/'), '/'), $codigo));
+        $ps = $this->scriptWindows(route('painel', ['app' => 'windows']), asset('icons/work-flower.ico'), $this->scriptAgente(rtrim(url('/'), '/'), $codigo));
 
         return $this->cmd($ps, 'Instalar o Work Flower (app + textos rapidos)', 'Instalando o Work Flower e os textos rapidos neste computador...', 'Instalar Work Flower.cmd');
     }

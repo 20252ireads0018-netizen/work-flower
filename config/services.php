@@ -96,5 +96,7 @@ return [
         'pixel' => env('META_PIXEL_ID', '1115433257784212'),
     ],
 
-];
+    // plugin Escritorzinho: instalador do app para Windows (Electron)
+    'escritorzinho' => ['desktop' => env('ESCRITORZINHO_DESKTOP_URL')],
 
+];

@@ -21,6 +21,14 @@
     var ua = navigator.userAgent || '';
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+    // App do Windows: os atalhos abrem o painel em janela própria (modo app do Chrome/Edge, ?app=windows nos
+    // atalhos novos; nos antigos a janela não tem barra de endereço nem menus). Conta como app instalado.
+    var janelaApp = false;
+    try { janelaApp = /[?&]app=windows\b/.test(location.search) || (window.toolbar && window.menubar && !window.toolbar.visible && !window.menubar.visible && !window.opener); } catch (e) { /* ok */ }
+    if (janelaApp) standalone = true;
+    // o servidor confere este cookie para liberar o download de plugins (App\Support\Plugins::peloApp)
+    if (standalone) { try { document.cookie = 'wf_app=1; path=/; max-age=31536000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : ''); } catch (e) { /* ok */ } }
+
     var app = window.wfApp = {
         instalado: standalone,
         ios: ios && !standalone,
