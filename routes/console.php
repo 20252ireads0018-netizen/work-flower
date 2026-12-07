@@ -22,3 +22,6 @@ Schedule::command('emails:sincronizar')->everyFifteenMinutes()->withoutOverlappi
 // sequência de ativação por e-mail para quem se cadastra (App\Support\Ativacao)
 // hora cheia: o cron do cPanel roda o schedule:run a cada 15 minutos (:00, :15, :30, :45), não a cada minuto
 Schedule::command('emails:ativacao')->hourly()->withoutOverlapping(30);
+
+// contas dos sites que viraram plugins (Artifice) viram contas do Work Flower com o mesmo e-mail; idempotente
+Schedule::command('plugins:migrar-contas')->hourly()->withoutOverlapping(30);

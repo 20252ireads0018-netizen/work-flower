@@ -100,6 +100,11 @@ return [
     'escritorzinho' => ['zip' => env('ESCRITORZINHO_ZIP_URL')],
 
     // plugin Artifice: o site (mesmo domínio) mostrado na aba; ARTIFICE_SSO_SECRET igual ao WORKFLOWER_SSO_SECRET do Artifice
-    'artifice' => ['url' => env('ARTIFICE_URL', 'https://websight.com.br/artifice'), 'sso_secret' => env('ARTIFICE_SSO_SECRET')],
+    // ARTIFICE_SQLITE: banco do Artifice no servidor, lido pelo plugins:migrar-contas (contas de lá viram contas daqui)
+    'artifice' => [
+        'url' => env('ARTIFICE_URL', 'https://websight.com.br/artifice'),
+        'sso_secret' => env('ARTIFICE_SSO_SECRET'),
+        'sqlite' => env('ARTIFICE_SQLITE', dirname(base_path(), 2) . '/artifice/database/database.sqlite'),
+    ],
 
 ];

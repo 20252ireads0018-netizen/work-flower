@@ -117,4 +117,27 @@ class PluginsTest extends TestCase
         // ir= de fora do site é ignorado
         $this->assertStringContainsString('para=%2Fpainel', $this->actingAs($u)->get('/plugins/artifice?ir=' . urlencode('//mal.com'))->getContent());
     }
+
+    public function test_contas_do_artifice_viram_contas_do_work_flower(): void
+    {
+        $arq = tempnam(sys_get_temp_dir(), 'art') . '.sqlite';
+        $pdo = new \PDO('sqlite:' . $arq);
+        $pdo->exec('create table users (name text, email text, password text, email_verified_at text, created_at text)');
+        $hash = bcrypt('senha-do-artifice');
+        $pdo->exec("insert into users values ('Ana', 'ANA@exemplo.com', '$hash', null, '2026-11-20 10:00:00')");
+        $ja = User::factory()->create(['email' => 'bia@exemplo.com']);
+        $pdo->exec("insert into users values ('Bia', 'bia@exemplo.com', 'x', null, null)");
+        config(['services.artifice.sqlite' => $arq]);
+
+        $this->artisan('plugins:migrar-contas')->assertSuccessful();
+        $this->artisan('plugins:migrar-contas')->assertSuccessful(); // de novo: não duplica
+
+        $ana = User::where('email', 'ana@exemplo.com')->sole();
+        $this->assertSame('Ana', $ana->name);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('senha-do-artifice', $ana->password));
+        $this->assertSame(['artifice'], Plugins::instalados($ana));
+        $this->assertSame(['artifice'], Plugins::instalados($ja));
+        $this->assertSame(1, User::where('email', 'bia@exemplo.com')->count());
+        @unlink($arq);
+    }
 }
