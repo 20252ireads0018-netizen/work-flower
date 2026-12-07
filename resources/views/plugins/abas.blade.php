@@ -10,7 +10,7 @@
     .pa-abas a.ativa { color: var(--tinta); border-color: {{ $cfg['cor'] }}; box-shadow: inset 0 -2px 0 {{ $cfg['cor'] }}; }
     .pa-moldura { width: 100%; height: calc(100vh - 12rem); min-height: 520px; border: 1px solid var(--linha); border-radius: 1rem; background: #07080c; }
 </style>
-@if (count($cfg['abas']) > 1)
+@if (count($cfg['abas']) > 1 && empty($cfg['menu_proprio']))
     <nav class="pa-abas" aria-label="{{ $cfg['titulo'] }}">
         @foreach ($cfg['abas'] as $k => [$nome])
             <a href="{{ route('plugins.abrir', ['plugin' => $plugin, 'aba' => $k]) }}" class="{{ $k === $ativa ? 'ativa' : '' }}">{{ $nome }}</a>

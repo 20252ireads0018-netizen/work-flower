@@ -28,6 +28,18 @@ class AbasController extends Controller
                     'matematica' => ['Matemática', '/plugin-simulacoes/matematica/index.html'],
                 ],
             ],
+            'memoria' => [
+                'titulo' => 'Memória',
+                'subtitulo' => 'Treine a memória com trechos de livros em domínio público, revisão espaçada e exercícios baseados em estudos. Tudo salvo na sua conta.',
+                'cor' => '#2f6f73',
+                'menu_proprio' => true, // a página já tem o menu Painel · Textos · Exercícios · Revisar
+                'abas' => [
+                    'painel' => ['Painel', 'plugins.memoria.painel'],
+                    'textos' => ['Textos', 'plugins.memoria.textos'],
+                    'exercicios' => ['Exercícios', 'plugins.memoria.coringas'],
+                    'revisar' => ['Revisar', 'plugins.memoria.revisar'],
+                ],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Mesa de Escrita',
                 'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
@@ -45,7 +57,9 @@ class AbasController extends Controller
             return route('plugins.mesa-escrita.lab', 'escrita');
         }
 
-        return url(self::abas()[$plugin]['abas'][$aba][1]);
+        $alvo = self::abas()[$plugin]['abas'][$aba][1];
+
+        return str_starts_with($alvo, 'plugins.') ? route($alvo) : url($alvo);
     }
 
     public function pagina(Request $request): View

@@ -40,7 +40,7 @@ class Plugins
             'pronto' => true,
         ],
         'worldbuilder' => ['nome' => 'Worldbuilder', 'resumo' => 'Mundos, mapas, personagens e linhas do tempo das suas histórias.', 'icone' => 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', 'cor' => '#0ea5e9', 'pronto' => false],
-        'memoria' => ['nome' => 'Memória', 'resumo' => 'Cartões de memorização com revisão espaçada.', 'icone' => 'M4 6h12v12H4zM8 3h12v12', 'cor' => '#f59e0b', 'pronto' => false],
+        'memoria' => ['nome' => 'Memória', 'resumo' => 'Treino de memória com trechos de clássicos, revisão espaçada e exercícios (dígitos, n-back, palácio da memória…), como abas e blocos.', 'icone' => 'M4 6h12v12H4zM8 3h12v12', 'cor' => '#f59e0b', 'pronto' => true],
         'agenda' => ['nome' => 'Agenda', 'resumo' => 'Agendamentos online para o seu negócio.', 'icone' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'cor' => '#22c55e', 'pronto' => false],
         'cobrancas' => ['nome' => 'Cobranças', 'resumo' => 'Cobranças recorrentes dos seus clientes.', 'icone' => 'M3 7h18v10H3zM3 11h18M7 15h3', 'cor' => '#14b8a6', 'pronto' => false],
         'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro, imagens no meio do texto e capítulos, como aba e bloco do Work Flower.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => true],

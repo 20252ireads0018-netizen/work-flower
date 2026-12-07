@@ -14,6 +14,7 @@ class PluginController extends Controller
     /** Controlador de cada plugin pronto (método pagina). */
     private const PAGINAS = [
         'artifice' => \App\Http\Controllers\Plugins\ArtificeController::class,
+        'memoria' => \App\Http\Controllers\Plugins\AbasController::class,
         'simulacoes' => \App\Http\Controllers\Plugins\AbasController::class,
         'mesa-escrita' => \App\Http\Controllers\Plugins\AbasController::class,
         'escritorzinho' => \App\Http\Controllers\Plugins\EscritorzinhoController::class,

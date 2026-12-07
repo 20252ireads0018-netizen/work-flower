@@ -3,6 +3,7 @@
 use App\Http\Controllers\PluginController;
 use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
 use App\Http\Controllers\Plugins\ArtificeController as Af;
+use App\Http\Controllers\Plugins\MemoriaController as Mem;
 use Illuminate\Support\Facades\Route;
 
 // Plugins do Work Flower (App\Support\Plugins). Carregado pelo PluginServiceProvider dentro do grupo "web".
@@ -45,6 +46,20 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::delete('/lab/{area}/projetos/{projeto}', [Af::class, 'excluir'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('excluir');
         Route::post('/lab/{area}/projetos/{projeto}/publico', [Af::class, 'publico'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('publico');
         Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->defaults('wfPlugin', 'mesa-escrita')->name('preencher');
+    });
+
+    // Memória: treino de memória (textos com revisão espaçada e exercícios)
+    Route::prefix('memoria')->name('memoria.')->middleware('plugin:memoria')->group(function () {
+        Route::get('/painel', [Mem::class, 'painel'])->name('painel');
+        Route::get('/textos', [Mem::class, 'textos'])->name('textos');
+        Route::get('/textos/{slug}', [Mem::class, 'texto'])->name('texto');
+        Route::post('/textos/{slug}/responder', [Mem::class, 'responder'])->middleware('throttle:30,1')->name('texto.responder');
+        Route::get('/exercicios', [Mem::class, 'coringas'])->name('coringas');
+        Route::get('/exercicios/{slug}', [Mem::class, 'coringa'])->name('coringa');
+        Route::post('/exercicios/{slug}/resultado', [Mem::class, 'resultado'])->middleware('throttle:30,1')->name('coringa.resultado');
+        Route::get('/revisar', [Mem::class, 'revisar'])->name('revisar');
+        Route::get('/ciencia', [Mem::class, 'ciencia'])->name('ciencia');
+        Route::get('/fontes', [Mem::class, 'fontes'])->name('fontes');
     });
 
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
