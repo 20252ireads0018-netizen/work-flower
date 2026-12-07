@@ -4,6 +4,7 @@ use App\Http\Controllers\PluginController;
 use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
 use App\Http\Controllers\Plugins\ArtificeController as Af;
 use App\Http\Controllers\Plugins\MemoriaController as Mem;
+use App\Http\Controllers\Plugins\DocumentosController as Docs;
 use App\Http\Controllers\Plugins\Agenda\AgendaController as AgAgenda;
 use App\Http\Controllers\Plugins\Agenda\ClienteController as AgCliente;
 use App\Http\Controllers\Plugins\Agenda\ConfigController as AgConfig;
@@ -168,6 +169,17 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::delete('/items/{item}', [WbApi::class, 'destroyItem'])->whereNumber('item')->name('items.destroy');
         });
     });
+
+    // Canto de Escrita e Pixel: documentos guardados na conta (DocumentosController)
+    foreach (['inspiracao', 'pixel'] as $pl) {
+        Route::prefix($pl)->name($pl . '.')->middleware('plugin:' . $pl)->group(function () use ($pl) {
+            Route::get('/app', [Docs::class, 'app'])->defaults('wfPlugin', $pl)->name('app');
+            Route::get('/docs', [Docs::class, 'listar'])->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('listar');
+            Route::post('/docs', [Docs::class, 'salvar'])->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('salvar');
+            Route::get('/docs/{doc}', [Docs::class, 'abrir'])->whereNumber('doc')->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('abrir');
+            Route::delete('/docs/{doc}', [Docs::class, 'excluir'])->whereNumber('doc')->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('excluir');
+        });
+    }
 
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });

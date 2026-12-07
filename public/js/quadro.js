@@ -630,7 +630,7 @@
         ['Trabalho e equipe', ['rh', 'codigo']],
         ['Inteligência artificial', ['claude']],
         ['Integrações', ['notion', 'discord', 'gdrive', 'gmail', 'youtube', 'lembretes', 'textos']],
-        ['Plugins', ['plugin-escritorzinho', 'plugin-wb-mundos', 'plugin-cb-painel', 'plugin-cb-lista', 'plugin-cb-clientes', 'plugin-cb-inadimplencia', 'plugin-ag-agenda', 'plugin-ag-clientes', 'plugin-ag-relatorio', 'plugin-mem-painel', 'plugin-mem-textos', 'plugin-mem-exercicios', 'plugin-mem-revisar', 'plugin-mesa-escrita', 'plugin-sim-2d', 'plugin-sim-3d', 'plugin-sim-espaco', 'plugin-sim-matematica', 'af-medicina', 'af-engenharia', 'af-eletrica', 'af-quimica', 'af-fisica', 'af-programacao', 'af-musica', 'af-gastronomia', 'af-escrita']],
+        ['Plugins', ['plugin-escritorzinho', 'plugin-inspiracao', 'plugin-pixel', 'plugin-wb-mundos', 'plugin-cb-painel', 'plugin-cb-lista', 'plugin-cb-clientes', 'plugin-cb-inadimplencia', 'plugin-ag-agenda', 'plugin-ag-clientes', 'plugin-ag-relatorio', 'plugin-mem-painel', 'plugin-mem-textos', 'plugin-mem-exercicios', 'plugin-mem-revisar', 'plugin-mesa-escrita', 'plugin-sim-2d', 'plugin-sim-3d', 'plugin-sim-espaco', 'plugin-sim-matematica', 'af-medicina', 'af-engenharia', 'af-eletrica', 'af-quimica', 'af-fisica', 'af-programacao', 'af-musica', 'af-gastronomia', 'af-escrita']],
     ];
     const SETOR_DE = Object.fromEntries(SETORES.flatMap(([s, ids], i) => ids.map(id => [id, i])));
 

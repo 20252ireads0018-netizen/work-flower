@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers\Plugins;
+
+use App\Http\Controllers\Controller;
+use App\Support\Plugins;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+/**
+ * Base dos plugins que guardam "documentos" na conta (plugin_dados): Canto de Escrita (inspiracao) e Pixel (pixel).
+ *   docs        [{id, titulo, updated_at, resumo}]   lista
+ *   doc.<id>    {titulo, dados}
+ * Rotas: /plugins/{plugin}/app (página), /plugins/{plugin}/docs (JSON).
+ */
+class DocumentosController extends Controller
+{
+    public const PLUGINS = [
+        'inspiracao' => ['view' => 'plugins.inspiracao.app', 'max' => 400_000, 'teto' => 500],
+        'pixel' => ['view' => 'plugins.pixel.app', 'max' => 2_500_000, 'teto' => 300],
+    ];
+
+    private function pl(Request $r): string
+    {
+        $p = (string) ($r->route()?->defaults['wfPlugin'] ?? '');
+        abort_unless(isset(self::PLUGINS[$p]), 404);
+
+        return $p;
+    }
+
+    public function app(Request $request): View
+    {
+        $p = $this->pl($request);
+
+        return view(self::PLUGINS[$p]['view'], [
+            'urlDocs' => url('plugins/' . $p . '/docs'),
+            'cartao' => $request->boolean('cartao'),
+            'docInicial' => $request->query('doc'),
+        ]);
+    }
+
+    public function listar(Request $request): JsonResponse
+    {
+        $p = $this->pl($request);
+
+        return response()->json(collect(Plugins::ler($request->user(), $p, 'docs', []))->sortByDesc('updated_at')->values());
+    }
+
+    public function abrir(Request $request, int $doc): JsonResponse
+    {
+        $p = $this->pl($request);
+        $d = Plugins::ler($request->user(), $p, 'doc.' . $doc);
+        abort_unless($d, 404);
+
+        return response()->json(['id' => $doc] + $d);
+    }
+
+    public function salvar(Request $request): JsonResponse
+    {
+        $p = $this->pl($request);
+        $cfg = self::PLUGINS[$p];
+        $v = $request->validate([
+            'id' => ['nullable', 'integer'],
+            'titulo' => ['nullable', 'string', 'max:120'],
+            'resumo' => ['nullable', 'string', 'max:200'],
+            'dados' => ['present', 'array'],
+        ]);
+        abort_if(strlen((string) json_encode($v['dados'])) > $cfg['max'], 413, 'Arquivo grande demais para guardar.');
+        $u = $request->user();
+        $lista = Plugins::ler($u, $p, 'docs', []);
+        $id = (int) ($v['id'] ?? 0);
+        if ($id) {
+            abort_unless(Plugins::ler($u, $p, 'doc.' . $id), 404);
+        } else {
+            abort_if(count($lista) >= $cfg['teto'], 422, 'Limite de ' . $cfg['teto'] . ' arquivos neste plugin.');
+            $id = (int) (collect($lista)->max('id') ?? 0) + 1;
+        }
+        $titulo = Str::limit(trim(strip_tags($v['titulo'] ?? '')) ?: 'Sem título', 120, '');
+        Plugins::gravar($u, $p, 'doc.' . $id, ['titulo' => $titulo, 'dados' => $v['dados']]);
+        $agora = now()->toIso8601String();
+        $lista = array_values(array_filter($lista, fn ($d) => (int) $d['id'] !== $id));
+        $lista[] = ['id' => $id, 'titulo' => $titulo, 'resumo' => Str::limit(strip_tags($v['resumo'] ?? ''), 200, '…'), 'updated_at' => $agora];
+        Plugins::gravar($u, $p, 'docs', $lista);
+
+        return response()->json(['id' => $id, 'titulo' => $titulo, 'updated_at' => $agora]);
+    }
+
+    public function excluir(Request $request, int $doc)
+    {
+        $p = $this->pl($request);
+        $u = $request->user();
+        Plugins::apagar($u, $p, 'doc.' . $doc);
+        Plugins::gravar($u, $p, 'docs', array_values(array_filter(Plugins::ler($u, $p, 'docs', []), fn ($d) => (int) $d['id'] !== $doc)));
+
+        return response()->noContent();
+    }
+}

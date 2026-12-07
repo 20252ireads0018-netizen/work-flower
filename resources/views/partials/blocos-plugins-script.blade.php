@@ -35,6 +35,12 @@
         if (in_array('worldbuilder', $lib, true)) {
             $wfPl[] = ['id' => 'plugin-wb-mundos', 'nome' => 'Worldbuilder · Meus mundos', 'titulo' => 'Worldbuilder', 'cor' => '#0ea5e9', 'w' => 820, 'h' => 580, 'src' => route('plugins.worldbuilder.index', [], false)];
         }
+        if (in_array('inspiracao', $lib, true)) {
+            $wfPl[] = ['id' => 'plugin-inspiracao', 'nome' => 'Canto de Escrita', 'cor' => '#8b5cf6', 'w' => 720, 'h' => 560, 'src' => route('plugins.inspiracao.app', [], false)];
+        }
+        if (in_array('pixel', $lib, true)) {
+            $wfPl[] = ['id' => 'plugin-pixel', 'nome' => 'Pixel', 'cor' => '#f97316', 'w' => 860, 'h' => 600, 'src' => route('plugins.pixel.app', [], false)];
+        }
         if (in_array('escritorzinho', $lib, true)) {
             $wfPl[] = ['id' => 'plugin-escritorzinho', 'nome' => 'Escritorzinho', 'cor' => '#e0566b', 'w' => 460, 'h' => 520, 'src' => route('plugins.abrir', 'escritorzinho', false)];
         }

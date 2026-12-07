@@ -1,0 +1,344 @@
+{{-- Plugin "Pixel": pixel art com camadas e animação quadro a quadro (papel-cebola, prévia em loop, PNG e folha de sprites).
+     Cada camada de cada quadro é guardada como PNG (data URL) dentro do documento (DocumentosController, plugin "pixel"). --}}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="robots" content="noindex">
+<title>Pixel · Work Flower</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --fundo:#0c0d10; --painel:#14161b; --linha:#262a33; --tinta:#e8ecf1; --tinta2:#8c97a6; --cor:#f97316; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--tinta); font: 14px 'DM Sans', system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  button, input, select { font: inherit; color: inherit; }
+  .btn { background: var(--painel); border: 1px solid var(--linha); border-radius: .5rem; padding: .3rem .6rem; cursor: pointer; }
+  .btn:hover { border-color: var(--cor); } .btn.on { background: var(--cor); border-color: var(--cor); color: #111; }
+  .campo { background: var(--painel); border: 1px solid var(--linha); border-radius: .5rem; padding: .3rem .5rem; }
+  header { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .45rem .6rem; border-bottom: 1px solid var(--linha); }
+  header .sep { width: 1px; height: 1.4rem; background: var(--linha); margin: 0 .2rem; }
+  main { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 15rem; min-height: 0; }
+  @media (max-width: 760px) { main { grid-template-columns: 3rem 1fr; } aside.dir { display: none; } }
+  .ferr { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border-right: 1px solid var(--linha); }
+  .ferr .btn { padding: .35rem 0; font-size: 1.05rem; }
+  .palco { position: relative; overflow: auto; display: grid; place-items: center; background:
+     repeating-conic-gradient(#191b21 0 25%, #121318 0 50%) 0 0 / 22px 22px; }
+  #tela { image-rendering: pixelated; cursor: crosshair; box-shadow: 0 0 0 1px var(--linha), 0 10px 40px #0008; touch-action: none; }
+  aside.dir { border-left: 1px solid var(--linha); padding: .6rem; overflow: auto; display: flex; flex-direction: column; gap: .8rem; }
+  h3 { margin: 0 0 .35rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta2); }
+  .paleta { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .paleta button { aspect-ratio: 1; border: 1px solid #0006; border-radius: 3px; cursor: pointer; padding: 0; }
+  .paleta button.on { outline: 2px solid #fff; outline-offset: 1px; }
+  .camada { display: flex; align-items: center; gap: .3rem; padding: .25rem .35rem; border-radius: .4rem; cursor: pointer; border: 1px solid transparent; }
+  .camada.on { border-color: var(--cor); background: var(--painel); }
+  .camada input[type=text] { flex: 1; min-width: 0; background: none; border: 0; padding: 0; }
+  .camada button { background: none; border: 0; cursor: pointer; padding: 0 .15rem; color: var(--tinta2); }
+  footer { border-top: 1px solid var(--linha); padding: .45rem .6rem; display: flex; gap: .5rem; align-items: center; overflow-x: auto; }
+  .quadros { display: flex; gap: .35rem; }
+  .quadros canvas { width: 46px; height: 46px; image-rendering: pixelated; background: #1c1f26; border: 2px solid var(--linha); border-radius: .35rem; cursor: pointer; }
+  .quadros canvas.on { border-color: var(--cor); }
+  #previa { width: 64px; height: 64px; image-rendering: pixelated; background: #1c1f26; border-radius: .35rem; border: 1px solid var(--linha); }
+  .pequeno { font-size: .78rem; color: var(--tinta2); }
+  #aviso { position: fixed; bottom: 5rem; left: 50%; transform: translateX(-50%); background: var(--cor); color: #111; padding: .4rem .85rem; border-radius: .55rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #aviso.ver { opacity: 1; }
+  input[type=range] { accent-color: var(--cor); }
+</style>
+</head>
+<body>
+<header>
+  <input id="titulo" class="campo" placeholder="Nome do desenho" maxlength="120" style="flex:1;min-width:8rem">
+  <select id="lista" class="campo" style="max-width:11rem"><option value="">Meus desenhos…</option></select>
+  <button class="btn" id="novo" type="button">Novo</button>
+  <button class="btn" id="salvar" type="button" title="Ctrl+S" style="background:var(--cor);color:#111;border-color:var(--cor)">Salvar</button>
+  <span class="sep"></span>
+  <button class="btn" id="desfazer" type="button" title="Ctrl+Z">↶</button>
+  <button class="btn" id="refazer" type="button" title="Ctrl+Y">↷</button>
+  <span class="sep"></span>
+  <label class="pequeno">Zoom <input type="range" id="zoom" min="2" max="40" value="16" style="width:6rem"></label>
+  <label class="pequeno"><input type="checkbox" id="grade" checked> grade</label>
+  <label class="pequeno"><input type="checkbox" id="cebola" checked> papel-cebola</label>
+  <span class="sep"></span>
+  <button class="btn" id="expPng" type="button" title="Quadro atual em PNG, ampliado">PNG</button>
+  <button class="btn" id="expFolha" type="button" title="Todos os quadros lado a lado">Folha de sprites</button>
+  <button class="btn" id="excluir" type="button" hidden>Excluir</button>
+</header>
+<main>
+  <nav class="ferr" aria-label="Ferramentas">
+    <button class="btn on" data-f="lapis" title="Lápis (B)">✏️</button>
+    <button class="btn" data-f="borracha" title="Borracha (E)">🧽</button>
+    <button class="btn" data-f="balde" title="Balde (G)">🪣</button>
+    <button class="btn" data-f="conta" title="Conta-gotas (I)">💧</button>
+    <button class="btn" data-f="linha" title="Linha (L)">╱</button>
+    <button class="btn" data-f="ret" title="Retângulo (R)">▭</button>
+    <button class="btn" id="espelho" title="Espelho horizontal (M)">⇋</button>
+  </nav>
+  <div class="palco" id="palco"><canvas id="tela"></canvas></div>
+  <aside class="dir">
+    <section>
+      <h3>Cor</h3>
+      <div style="display:flex;gap:.4rem;align-items:center;margin-bottom:.4rem"><input type="color" id="cor" value="#f97316" style="width:2.4rem;height:2rem;border:0;background:none;padding:0">
+        <span class="pequeno" id="corHex">#f97316</span></div>
+      <div class="paleta" id="paleta"></div>
+    </section>
+    <section>
+      <h3>Camadas</h3>
+      <div id="camadas"></div>
+      <div style="display:flex;gap:.3rem;margin-top:.35rem"><button class="btn" id="addCamada" type="button">+ Camada</button><button class="btn" id="opac" type="button" title="Opacidade da camada">◐</button></div>
+    </section>
+    <section>
+      <h3>Tamanho</h3>
+      <div style="display:flex;gap:.3rem;align-items:center"><input id="larg" type="number" min="4" max="256" value="32" class="campo" style="width:4.2rem">×<input id="alt" type="number" min="4" max="256" value="32" class="campo" style="width:4.2rem"><button class="btn" id="redim" type="button">Aplicar</button></div>
+      <p class="pequeno" style="margin:.3rem 0 0">Mudar o tamanho mantém o desenho no canto de cima.</p>
+    </section>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="tocar" type="button">▶</button>
+  <label class="pequeno">FPS <input id="fps" type="number" min="1" max="30" value="8" class="campo" style="width:3.5rem"></label>
+  <canvas id="previa" title="Prévia da animação"></canvas>
+  <div class="quadros" id="quadros"></div>
+  <button class="btn" id="addQuadro" type="button" title="Quadro novo vazio">+</button>
+  <button class="btn" id="dupQuadro" type="button" title="Duplicar o quadro atual">⧉</button>
+  <button class="btn" id="delQuadro" type="button" title="Apagar o quadro atual">🗑</button>
+</footer>
+<div id="aviso"></div>
+<script>
+(function () {
+  'use strict';
+  const URL_DOCS = @json($urlDocs);
+  const CSRF = document.querySelector('meta[name=csrf-token]').content;
+  const $ = (id) => document.getElementById(id);
+  const PALETA = ['#000000','#1d2b53','#7e2553','#008751','#ab5236','#5f574f','#c2c3c7','#fff1e8','#ff004d','#ffa300','#ffec27','#00e436','#29adff','#83769c','#ff77a8','#ffccaa',
+                  '#291814','#111d35','#422136','#125359','#742f29','#49333b','#a28879','#f3ef7d','#be1250','#ff6c24','#a8e72e','#00b543','#065ab5','#754665','#ff6e59','#ff9d81'];
+  const tela = $('tela'), cx = tela.getContext('2d');
+  let W = 32, H = 32, zoom = 16, ferr = 'lapis', cor = '#f97316', espelho = false;
+  // doc: camadas [{nome, visivel, opac}], quadros [[ImageData por camada]]
+  let camadas = [{ nome: 'Camada 1', visivel: true, opac: 1 }], quadros = [[new ImageData(W, H)]], qAtual = 0, cAtual = 0;
+  let atual = null, alterado = false, hist = [], futuro = [];
+
+  const aviso = (m) => { const a = $('aviso'); a.textContent = m; a.classList.add('ver'); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('ver'), 2200); };
+  const api = async (u, o = {}) => {
+    const r = await fetch(u, { credentials: 'same-origin', ...o, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, ...(o.headers || {}) } });
+    if (r.status === 204) return null;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || 'Não deu certo agora.');
+    return j;
+  };
+  const hexRgba = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 255];
+  const img = () => quadros[qAtual][cAtual];
+
+  /* ---------- desenho ---------- */
+  const off = document.createElement('canvas'), ox = off.getContext('2d');
+  function compor(q, alvo, ctx2, escala, cebola) {
+    ctx2.imageSmoothingEnabled = false;
+    ctx2.clearRect(0, 0, alvo.width, alvo.height);
+    off.width = W; off.height = H;
+    const pintar = (qi, alfa) => {
+      camadas.forEach((c, i) => {
+        if (!c.visivel) return;
+        ox.putImageData(quadros[qi][i], 0, 0);
+        ctx2.globalAlpha = c.opac * alfa;
+        ctx2.drawImage(off, 0, 0, W * escala, H * escala);
+      });
+    };
+    if (cebola && q > 0) pintar(q - 1, .25);
+    pintar(q, 1);
+    ctx2.globalAlpha = 1;
+  }
+  function render() {
+    tela.width = W * zoom; tela.height = H * zoom;
+    compor(qAtual, tela, cx, zoom, $('cebola').checked);
+    if ($('grade').checked && zoom >= 6) {
+      cx.strokeStyle = 'rgba(255,255,255,.07)'; cx.lineWidth = 1; cx.beginPath();
+      for (let x = 0; x <= W; x++) { cx.moveTo(x * zoom + .5, 0); cx.lineTo(x * zoom + .5, H * zoom); }
+      for (let y = 0; y <= H; y++) { cx.moveTo(0, y * zoom + .5); cx.lineTo(W * zoom, y * zoom + .5); }
+      cx.stroke();
+    }
+    if (previa) desenharPrevia(qAtual);
+  }
+  function pixel(x, y, rgba) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const d = img().data, i = (y * W + x) * 4;
+    d[i] = rgba[0]; d[i + 1] = rgba[1]; d[i + 2] = rgba[2]; d[i + 3] = rgba[3];
+    if (espelho) { const j = (y * W + (W - 1 - x)) * 4; d[j] = rgba[0]; d[j + 1] = rgba[1]; d[j + 2] = rgba[2]; d[j + 3] = rgba[3]; }
+  }
+  function linha(x0, y0, x1, y1, rgba) {
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+    for (;;) { pixel(x0, y0, rgba); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  }
+  function balde(x, y, rgba) {
+    const d = img().data, i0 = (y * W + x) * 4, alvo = [d[i0], d[i0 + 1], d[i0 + 2], d[i0 + 3]];
+    if (alvo.every((v, k) => v === rgba[k])) return;
+    const pilha = [[x, y]];
+    while (pilha.length) {
+      const [px, py] = pilha.pop(); if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const i = (py * W + px) * 4; if (d[i] !== alvo[0] || d[i + 1] !== alvo[1] || d[i + 2] !== alvo[2] || d[i + 3] !== alvo[3]) continue;
+      d[i] = rgba[0]; d[i + 1] = rgba[1]; d[i + 2] = rgba[2]; d[i + 3] = rgba[3];
+      pilha.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
+    }
+  }
+  /* ---------- histórico (só do quadro/camada mexidos) ---------- */
+  function guardar() { hist.push({ q: qAtual, c: cAtual, d: new ImageData(new Uint8ClampedArray(img().data), W, H) }); if (hist.length > 80) hist.shift(); futuro = []; alterado = true; }
+  function voltar(de, para) {
+    const s = de.pop(); if (!s || !quadros[s.q] || !quadros[s.q][s.c]) return;
+    para.push({ q: s.q, c: s.c, d: new ImageData(new Uint8ClampedArray(quadros[s.q][s.c].data), W, H) });
+    quadros[s.q][s.c] = s.d; qAtual = s.q; cAtual = s.c; alterado = true; tudo();
+  }
+  $('desfazer').onclick = () => voltar(hist, futuro); $('refazer').onclick = () => voltar(futuro, hist);
+
+  /* ---------- ponteiro ---------- */
+  let inicio = null, ultimo = null, copia = null;
+  const pos = (e) => { const r = tela.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)]; };
+  tela.addEventListener('pointerdown', (e) => {
+    tela.setPointerCapture(e.pointerId);
+    const [x, y] = pos(e), rgba = ferr === 'borracha' || e.button === 2 ? [0, 0, 0, 0] : hexRgba(cor);
+    if (ferr === 'conta') { const d = img().data, i = (y * W + x) * 4; if (d[i + 3]) escolherCor('#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')); return; }
+    guardar();
+    if (ferr === 'balde') { balde(x, y, rgba); tudo(); return; }
+    inicio = [x, y]; ultimo = [x, y];
+    if (ferr === 'linha' || ferr === 'ret') { copia = new Uint8ClampedArray(img().data); return; }
+    pixel(x, y, rgba); render();
+  });
+  tela.addEventListener('pointermove', (e) => {
+    if (!inicio) return;
+    const [x, y] = pos(e), rgba = ferr === 'borracha' || (e.buttons & 2) ? [0, 0, 0, 0] : hexRgba(cor);
+    if (ferr === 'linha' || ferr === 'ret') {
+      img().data.set(copia);
+      if (ferr === 'linha') linha(inicio[0], inicio[1], x, y, rgba);
+      else { const [a, b] = inicio; linha(a, b, x, b, rgba); linha(x, b, x, y, rgba); linha(x, y, a, y, rgba); linha(a, y, a, b, rgba); }
+    } else { linha(ultimo[0], ultimo[1], x, y, rgba); ultimo = [x, y]; }
+    render();
+  });
+  tela.addEventListener('pointerup', () => { if (inicio) { inicio = null; copia = null; miniaturas(); } });
+  tela.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  /* ---------- ferramentas e cores ---------- */
+  document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { ferr = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); });
+  $('espelho').onclick = () => { espelho = !espelho; $('espelho').classList.toggle('on', espelho); };
+  function escolherCor(h) { cor = h; $('cor').value = h; $('corHex').textContent = h; document.querySelectorAll('#paleta button').forEach((b) => b.classList.toggle('on', b.dataset.c === h)); }
+  PALETA.forEach((h) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = h; b.dataset.c = h; b.title = h; b.onclick = () => escolherCor(h); $('paleta').appendChild(b); });
+  $('cor').oninput = () => escolherCor($('cor').value);
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input[type=text], input:not([type]), input[type=number]')) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); salvar(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? $('refazer').click() : $('desfazer').click(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('refazer').click(); return; }
+    const m = { b: 'lapis', e: 'borracha', g: 'balde', i: 'conta', l: 'linha', r: 'ret' }[k];
+    if (m) document.querySelector('[data-f="' + m + '"]').click();
+    if (k === 'm') $('espelho').click();
+    if (k === ',' ) irQuadro(qAtual - 1); if (k === '.') irQuadro(qAtual + 1);
+  });
+
+  /* ---------- camadas ---------- */
+  function listaCamadas() {
+    const el = $('camadas'); el.innerHTML = '';
+    camadas.map((c, i) => [c, i]).reverse().forEach(([c, i]) => {
+      const d = document.createElement('div'); d.className = 'camada' + (i === cAtual ? ' on' : '');
+      d.innerHTML = '<button type="button" title="Mostrar/esconder">' + (c.visivel ? '👁' : '◌') + '</button><input type="text" maxlength="30"><button type="button" title="Subir">↑</button><button type="button" title="Descer">↓</button><button type="button" title="Apagar">✕</button>';
+      const [olho, nome, sobe, desce, apaga] = d.children;
+      nome.value = c.nome; nome.oninput = () => { c.nome = nome.value; alterado = true; };
+      d.onclick = (e) => { if (e.target === d || e.target === nome) { cAtual = i; listaCamadas(); } };
+      olho.onclick = () => { c.visivel = !c.visivel; alterado = true; tudo(); };
+      sobe.onclick = () => mover(i, i + 1); desce.onclick = () => mover(i, i - 1);
+      apaga.onclick = () => { if (camadas.length === 1) return aviso('Precisa de pelo menos uma camada.'); if (!confirm('Apagar a camada “' + c.nome + '” em todos os quadros?')) return; camadas.splice(i, 1); quadros.forEach((q) => q.splice(i, 1)); cAtual = Math.min(cAtual, camadas.length - 1); hist = []; futuro = []; alterado = true; tudo(); };
+      el.appendChild(d);
+    });
+  }
+  function mover(i, j) {
+    if (j < 0 || j >= camadas.length) return;
+    [camadas[i], camadas[j]] = [camadas[j], camadas[i]]; quadros.forEach((q) => { [q[i], q[j]] = [q[j], q[i]]; });
+    if (cAtual === i) cAtual = j; else if (cAtual === j) cAtual = i; hist = []; futuro = []; alterado = true; tudo();
+  }
+  $('addCamada').onclick = () => { camadas.push({ nome: 'Camada ' + (camadas.length + 1), visivel: true, opac: 1 }); quadros.forEach((q) => q.push(new ImageData(W, H))); cAtual = camadas.length - 1; alterado = true; tudo(); };
+  $('opac').onclick = () => { const v = prompt('Opacidade da camada (0 a 100)', Math.round(camadas[cAtual].opac * 100)); if (v === null) return; camadas[cAtual].opac = Math.max(0, Math.min(100, +v || 0)) / 100; alterado = true; tudo(); };
+
+  /* ---------- quadros e animação ---------- */
+  function miniaturas() {
+    const el = $('quadros'); el.innerHTML = '';
+    quadros.forEach((_, qi) => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; c.className = qi === qAtual ? 'on' : ''; c.title = 'Quadro ' + (qi + 1);
+      compor(qi, c, c.getContext('2d'), 1, false); c.onclick = () => irQuadro(qi); el.appendChild(c);
+    });
+  }
+  function irQuadro(q) { if (q < 0 || q >= quadros.length) return; qAtual = q; tudo(); }
+  $('addQuadro').onclick = () => { quadros.splice(qAtual + 1, 0, camadas.map(() => new ImageData(W, H))); qAtual++; alterado = true; tudo(); };
+  $('dupQuadro').onclick = () => { quadros.splice(qAtual + 1, 0, quadros[qAtual].map((d) => new ImageData(new Uint8ClampedArray(d.data), W, H))); qAtual++; alterado = true; tudo(); };
+  $('delQuadro').onclick = () => { if (quadros.length === 1) return aviso('Precisa de pelo menos um quadro.'); quadros.splice(qAtual, 1); qAtual = Math.max(0, qAtual - 1); hist = []; futuro = []; alterado = true; tudo(); };
+  const previa = $('previa'), pcx = previa.getContext('2d');
+  function desenharPrevia(q) { previa.width = W; previa.height = H; compor(q, previa, pcx, 1, false); }
+  let tocando = 0, pq = 0;
+  $('tocar').onclick = () => {
+    if (tocando) { clearInterval(tocando); tocando = 0; $('tocar').textContent = '▶'; desenharPrevia(qAtual); return; }
+    $('tocar').textContent = '⏸';
+    tocando = setInterval(() => { pq = (pq + 1) % quadros.length; desenharPrevia(pq); }, 1000 / Math.max(1, +$('fps').value || 8));
+  };
+  $('fps').onchange = () => { alterado = true; if (tocando) { $('tocar').click(); $('tocar').click(); } };
+
+  /* ---------- tamanho, zoom ---------- */
+  function ajustarZoom() { const p = $('palco'); zoom = Math.max(2, Math.min(40, Math.floor(Math.min((p.clientWidth - 40) / W, (p.clientHeight - 40) / H)))); $('zoom').value = zoom; }
+  $('zoom').oninput = () => { zoom = +$('zoom').value; render(); };
+  $('grade').onchange = render; $('cebola').onchange = render;
+  $('redim').onclick = () => {
+    const nw = Math.max(4, Math.min(256, +$('larg').value || 32)), nh = Math.max(4, Math.min(256, +$('alt').value || 32));
+    if (nw === W && nh === H) return;
+    quadros = quadros.map((q) => q.map((d) => { off.width = W; off.height = H; ox.putImageData(d, 0, 0); const n = document.createElement('canvas'); n.width = nw; n.height = nh; const nx = n.getContext('2d'); nx.drawImage(off, 0, 0); return nx.getImageData(0, 0, nw, nh); }));
+    W = nw; H = nh; hist = []; futuro = []; alterado = true; ajustarZoom(); tudo();
+  };
+  function tudo() { $('larg').value = W; $('alt').value = H; render(); listaCamadas(); miniaturas(); desenharPrevia(qAtual); }
+
+  /* ---------- exportar ---------- */
+  function baixar(canvas, nome) { canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }); }
+  const nomeArq = () => ($('titulo').value.trim() || 'pixel').replace(/[^\w\- ]+/g, '').slice(0, 40) || 'pixel';
+  $('expPng').onclick = () => { const e = Math.max(1, Math.round(512 / Math.max(W, H))), c = document.createElement('canvas'); c.width = W * e; c.height = H * e; compor(qAtual, c, c.getContext('2d'), e, false); baixar(c, nomeArq() + '.png'); };
+  $('expFolha').onclick = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * quadros.length; c.height = H; quadros.forEach((_, qi) => { const t = document.createElement('canvas'); t.width = W; t.height = H; compor(qi, t, t.getContext('2d'), 1, false); x.drawImage(t, qi * W, 0); }); baixar(c, nomeArq() + '-folha-' + quadros.length + 'x' + W + 'x' + H + '.png'); };
+
+  /* ---------- salvar e abrir (cada camada de cada quadro vira um PNG) ---------- */
+  const paraPng = (d) => { off.width = W; off.height = H; ox.clearRect(0, 0, W, H); ox.putImageData(d, 0, 0); return off.toDataURL('image/png'); };
+  const dePng = (url) => new Promise((ok) => { const im = new Image(); im.onload = () => { off.width = W; off.height = H; ox.clearRect(0, 0, W, H); ox.drawImage(im, 0, 0); ok(ox.getImageData(0, 0, W, H)); }; im.onerror = () => ok(new ImageData(W, H)); im.src = url; });
+  async function listar() {
+    try {
+      const l = await api(URL_DOCS); const s = $('lista');
+      s.innerHTML = '<option value="">Meus desenhos…</option>' + l.map((d) => '<option value="' + d.id + '">' + String(d.titulo).replace(/[<>&"]/g, '') + '</option>').join('');
+      s.value = atual ? String(atual) : '';
+    } catch (e) { /* lista vazia */ }
+  }
+  function avisarCartao() { if (window.parent === window) return; const b = new URL(location.href).searchParams.get('bloco'); if (b) window.parent.postMessage({ wfPlugin: 'pixel', bloco: b, projeto: atual }, location.origin); }
+  async function salvar() {
+    try {
+      const dados = { w: W, h: H, fps: +$('fps').value || 8, camadas, quadros: quadros.map((q) => q.map(paraPng)) };
+      const r = await api(URL_DOCS, { method: 'POST', body: JSON.stringify({ id: atual, titulo: $('titulo').value || 'Desenho', resumo: W + '×' + H + ', ' + quadros.length + ' quadro(s)', dados }) });
+      atual = r.id; $('titulo').value = r.titulo; alterado = false; $('excluir').hidden = false; aviso('Desenho salvo.'); listar(); avisarCartao();
+    } catch (e) { aviso(e.message); }
+  }
+  async function abrir(id) {
+    if (alterado && !confirm('Descartar as alterações não salvas?')) { $('lista').value = atual ? String(atual) : ''; return; }
+    try {
+      const d = await api(URL_DOCS + '/' + id), x = d.dados;
+      W = x.w; H = x.h; camadas = x.camadas; $('fps').value = x.fps || 8;
+      quadros = []; for (const q of x.quadros) { const l = []; for (const u of q) l.push(await dePng(u)); quadros.push(l); }
+      atual = d.id; $('titulo').value = d.titulo; qAtual = 0; cAtual = camadas.length - 1; hist = []; futuro = []; alterado = false; $('excluir').hidden = false;
+      ajustarZoom(); tudo(); listar(); avisarCartao();
+    } catch (e) { aviso(e.message); }
+  }
+  $('salvar').onclick = salvar;
+  $('lista').onchange = () => $('lista').value && abrir(+$('lista').value);
+  $('novo').onclick = () => {
+    if (alterado && !confirm('Descartar as alterações não salvas?')) return;
+    W = H = 32; camadas = [{ nome: 'Camada 1', visivel: true, opac: 1 }]; quadros = [[new ImageData(W, H)]]; qAtual = cAtual = 0;
+    atual = null; $('titulo').value = ''; hist = []; futuro = []; alterado = false; $('excluir').hidden = true; ajustarZoom(); tudo(); listar();
+  };
+  $('excluir').onclick = async () => { if (!atual || !confirm('Excluir este desenho? Não dá para desfazer.')) return; await api(URL_DOCS + '/' + atual, { method: 'DELETE' }); alterado = false; $('novo').click(); aviso('Desenho excluído.'); };
+  window.addEventListener('resize', () => { ajustarZoom(); render(); });
+
+  escolherCor(cor); ajustarZoom(); tudo(); listar();
+  const inicial = new URL(location.href).searchParams.get('projeto') || @json($docInicial);
+  if (inicial) abrir(+inicial);
+})();
+</script>
+</body>
+</html>

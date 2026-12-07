@@ -73,6 +73,18 @@ class AbasController extends Controller
                     'explorar' => ['Explorar', 'plugins.worldbuilder.explorar'],
                 ],
             ],
+            'inspiracao' => [
+                'titulo' => 'Canto de Escrita',
+                'subtitulo' => 'Escreva com som ambiente e inspirações sorteadas. Os textos ficam salvos na sua conta.',
+                'cor' => '#8b5cf6',
+                'abas' => ['escrever' => ['Escrever', 'plugins.inspiracao.app']],
+            ],
+            'pixel' => [
+                'titulo' => 'Pixel',
+                'subtitulo' => 'Pixel art com camadas e animação. Os desenhos ficam salvos na sua conta.',
+                'cor' => '#f97316',
+                'abas' => ['desenhar' => ['Desenhar', 'plugins.pixel.app']],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Mesa de Escrita',
                 'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',

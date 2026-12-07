@@ -44,6 +44,8 @@ class Plugins
         'agenda' => ['nome' => 'Agenda', 'resumo' => 'Agendamentos online do seu negócio: página pública de reserva, agenda da equipe, clientes e relatório, como abas e blocos.', 'icone' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'cor' => '#22c55e', 'pronto' => true],
         'cobrancas' => ['nome' => 'Cobranças', 'resumo' => 'Cobranças recorrentes dos seus clientes com Pix, lembretes e relatórios de inadimplência, como abas e blocos.', 'icone' => 'M3 7h18v10H3zM3 11h18M7 15h3', 'cor' => '#14b8a6', 'pronto' => true],
         'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro, imagens no meio do texto e capítulos, como aba e bloco do Work Flower.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => true],
+        'inspiracao' => ['nome' => 'Canto de Escrita', 'resumo' => 'Escreva com sons ambiente (chuva, café, lareira, floresta, ondas), inspirações sorteadas e meta de palavras, como aba e bloco.', 'icone' => 'M4 19h16M6 15l8-8 3 3-8 8H6v-3zM15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z', 'cor' => '#8b5cf6', 'pronto' => true],
+        'pixel' => ['nome' => 'Pixel', 'resumo' => 'Pixel art com camadas e animação quadro a quadro: papel-cebola, prévia em loop e exportação em PNG e folha de sprites.', 'icone' => 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM17 17h3v3h-3z', 'cor' => '#f97316', 'pronto' => true],
         'simulacoes' => ['nome' => 'Simulações', 'resumo' => 'Simulações de física 2D e 3D, do espaço e de matemática, como abas e blocos do Work Flower.', 'icone' => 'M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 12c0-4 16-4 16 0s-16 4-16 0M8 5c3-3 11 11 8 14S5 8 8 5', 'cor' => '#ec4899', 'pronto' => true],
     ];
 
