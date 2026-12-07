@@ -99,4 +99,7 @@ return [
     // plugin Escritorzinho: instalador do app para Windows (Electron)
     'escritorzinho' => ['zip' => env('ESCRITORZINHO_ZIP_URL')],
 
+    // plugin Artifice: o site (mesmo domínio) mostrado na aba; ARTIFICE_SSO_SECRET igual ao WORKFLOWER_SSO_SECRET do Artifice
+    'artifice' => ['url' => env('ARTIFICE_URL', 'https://websight.com.br/artifice'), 'sso_secret' => env('ARTIFICE_SSO_SECRET')],
+
 ];

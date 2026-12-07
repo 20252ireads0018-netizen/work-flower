@@ -52,7 +52,7 @@ class PluginsTest extends TestCase
     {
         $u = $this->gratuito();
         $this->actingAs($u)->get('/plugins/escritorzinho')->assertRedirect('/plugins');
-        $this->peloApp()->actingAs($u)->post('/plugins/artifice/baixar')->assertSessionHas('erro');
+        $this->peloApp()->actingAs($u)->post('/plugins/memoria/baixar')->assertSessionHas('erro');
         $this->assertSame([], Plugins::instalados($u));
     }
 
@@ -99,5 +99,22 @@ class PluginsTest extends TestCase
         auth()->logout();
         $this->postJson('/api/escritorzinho/parear', ['codigo' => $c[1]])->assertOk()->assertJsonStructure(['token']);
         $this->get('/plugins-escritorzinho/windows')->assertRedirect();
+    }
+
+    public function test_artifice_abre_no_quadro_com_entrada_assinada(): void
+    {
+        config(['services.artifice' => ['url' => 'https://websight.com.br/artifice', 'sso_secret' => 'segredo-teste']]);
+        $u = $this->gratuito();
+        $this->peloApp()->actingAs($u)->post('/plugins/artifice/baixar')->assertRedirect('/plugins/artifice');
+        $html = $this->actingAs($u)->get('/plugins/artifice?ir=' . urlencode('/medicina/laboratorio'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<iframe src="https://websight.com.br/artifice/sso/workflower\?t=[^"]+para=%2Fmedicina%2Flaboratorio#', $html);
+        preg_match('#<iframe src="[^"]*\?t=([A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+)#', html_entity_decode($html), $m);
+        [$corpo, $assin] = explode('.', $m[1]);
+        $this->assertSame(rtrim(strtr(base64_encode(hash_hmac('sha256', $corpo, 'segredo-teste', true)), '+/', '-_'), '='), $assin);
+        $d = json_decode(base64_decode(strtr($corpo, '-_', '+/')), true);
+        $this->assertSame($u->email, $d['e']);
+        $this->assertSame('artifice', $d['app']);
+        // ir= de fora do site é ignorado
+        $this->assertStringContainsString('para=%2Fpainel', $this->actingAs($u)->get('/plugins/artifice?ir=' . urlencode('//mal.com'))->getContent());
     }
 }

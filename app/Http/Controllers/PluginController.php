@@ -16,6 +16,9 @@ class PluginController extends Controller
         'escritorzinho' => \App\Http\Controllers\Plugins\EscritorzinhoController::class,
     ];
 
+    /** Plugins que são outros sites da Web-Sight mostrados dentro da aba (Plugins\EmbutidoController). */
+    private const EMBUTIDOS = ['artifice'];
+
     public function index(Request $request): View
     {
         $u = $request->user();
@@ -81,6 +84,9 @@ class PluginController extends Controller
             return redirect()->route('plugins.index')->with('erro', 'Seu plano gratuito abre ' . Plugins::LIMITE_GRATIS . ' plugins. Tire um dos outros ou assine um plano para usar este.');
         }
 
+        if (in_array($plugin, self::EMBUTIDOS, true)) {
+            return \App\Http\Controllers\Plugins\EmbutidoController::para($plugin)->pagina($request);
+        }
         $classe = self::PAGINAS[$plugin] ?? null;
         abort_unless($classe, 404);
 
