@@ -175,7 +175,7 @@ class World extends Model
 
     public function caminhoCapa(): string
     {
-        return 'capas/' . $this->id . '.jpg';
+        return 'worldbuilder/capas/' . $this->id . '.jpg';
     }
 
     public function urlCapa(): ?string

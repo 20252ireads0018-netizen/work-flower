@@ -1,0 +1,4 @@
+# Site antigo: tudo vai para o index.php, que redireciona para o plugin no Work Flower
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]

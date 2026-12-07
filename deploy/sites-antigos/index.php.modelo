@@ -1,0 +1,40 @@
+<?php
+// Site antigo: agora é um plugin do Work Flower. Redireciona cada endereço para o equivalente
+// (backup do site antigo em ~/backups/sites-antigos-2026-12-07.zip; o app Laravel antigo continua em ~/<site>).
+$base = 'https://websight.com.br/work-flower';
+$plugin = '__PLUGIN__';
+$prefixo = '/__PASTA__';
+$caminho = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if (strncmp($caminho, $prefixo, strlen($prefixo)) === 0) {
+    $caminho = substr($caminho, strlen($prefixo));
+}
+$caminho = '/' . trim($caminho, '/');
+$query = isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '';
+$destino = $base . '/plugins/' . $plugin;
+$regras = [
+    'memoria' => [
+        '#^/(textos(/[\w-]+)?|exercicios(/[\w-]+)?|revisar|painel|ciencia|fontes)$#' => fn ($m) => "$base/plugins/memoria$m[0]",
+    ],
+    'agenda' => [
+        '#^/e/([\w-]+)(/.*)?$#' => fn ($m) => "$base/agendar/$m[1]" . ($m[2] ?? ''),
+        '#^/painel(/.*)?$#' => fn ($m) => "$base/plugins/agenda/painel",
+    ],
+    'cobrancas' => [
+        '#^/c/([\w-]+)(/recibo)?$#' => fn ($m) => "$base/pagar/$m[1]" . ($m[2] ?? ''),
+    ],
+    'worldbuilder' => [
+        '#^/mundos/(\d+)/(ver|capa)$#' => fn ($m) => "$base/plugins/worldbuilder/mundos/$m[1]/$m[2]",
+        '#^/mundos(/\d+)?$#' => fn ($m) => "$base/plugins/worldbuilder/mundos" . ($m[1] ?? ''),
+        '#^/explorar$#' => fn ($m) => "$base/plugins/worldbuilder/explorar",
+    ],
+    'mesa-escrita' => [],
+];
+foreach ($regras[$plugin] ?? [] as $re => $fn) {
+    if (preg_match($re, $caminho, $m)) {
+        $destino = $fn($m);
+        break;
+    }
+}
+header('Location: ' . $destino . $query, true, ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 301 : 303);
+header('Cache-Control: no-store');
+echo 'Este endereço agora fica no Work Flower: <a href="' . htmlspecialchars($destino) . '">' . htmlspecialchars($destino) . '</a>';
