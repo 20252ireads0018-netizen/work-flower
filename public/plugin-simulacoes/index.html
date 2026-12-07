@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulações Satisfatórias · Web-Sight</title>
+<meta name="description" content="Crie e grave vídeos de simulações físicas satisfatórias com som em cada batida: anéis para escapar, hexágono girando, bolas que se multiplicam, pêndulos, caixa de Galton e mais. Ajuste todos os parâmetros. Pronto para Reels, TikTok e Shorts.">
+<link rel="icon" href="../favicon-32.png"><meta name="theme-color" content="#08090d">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08090d;color:#e6e7eb;font:14px/1.4 system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:310px;padding:1rem;border-right:1px solid #1d212b;display:flex;flex-direction:column;gap:.65rem;overflow:auto;max-height:100vh}
+h1{font-size:1.1rem;margin:0}h1 small{display:block;color:#8a8f9c;font-weight:400;font-size:.75rem;margin-top:.2rem}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#ff8597;margin:.4rem 0 0}
+label{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:#a9adb8}
+label .v{float:right;color:#e6e7eb;font-variant-numeric:tabular-nums}
+select,input{background:#12151c;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.45rem;font:inherit}
+input[type=range]{padding:0;accent-color:#ff5d73}input[type=color]{padding:2px;height:34px;width:100%}
+.l{display:flex;gap:.5rem;flex-wrap:wrap}button{background:#1a1e27;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.55rem .8rem;cursor:pointer;font:inherit}
+button:hover{border-color:#ff5d73}button.p{background:#ff5d73;border-color:#ff5d73;color:#fff}button.rec{background:#c81e3a;border-color:#c81e3a;color:#fff}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem}
+#desc{font-size:.78rem;color:#8a8f9c;margin:0}
+main{flex:1;display:grid;place-items:center;padding:1rem}canvas{max-height:calc(100vh - 2rem);max-width:100%;border-radius:12px;background:#000;aspect-ratio:9/16}
+#st{font-size:.8rem;color:#8a8f9c;margin:0}a{color:#8fb3ff}
+@media(max-width:760px){body{flex-direction:column}aside{width:auto;border:0;max-height:none}}
+</style></head><body>
+<aside>
+<nav style="display:flex;gap:.4rem"><a href="./" style="flex:1;text-align:center;padding:.45rem;border-radius:8px;background:#ff5d73;color:#fff;text-decoration:none">2D</a><a href="3d/" style="flex:1;text-align:center;padding:.45rem;border-radius:8px;border:1px solid #2a2f3b;color:#e6e7eb;text-decoration:none">3D</a><a href="espaco/" style="flex:1;text-align:center;padding:.45rem;border-radius:8px;border:1px solid #2a2f3b;color:#e6e7eb;text-decoration:none">Espaço</a><a href="matematica/" style="flex:1;text-align:center;padding:.45rem;border-radius:8px;border:1px solid #2a2f3b;color:#e6e7eb;text-decoration:none">Matemática</a></nav>
+<h1>Simulações Satisfatórias<small>Física + som em cada batida. Ajuste, grave e poste.</small></h1>
+<label>Simulação<select id="tipo"></select></label>
+<p id="desc"></p>
+<h2>Parâmetros da simulação</h2>
+<div id="params" class="grade"></div>
+<h2>Visual e som</h2>
+<div class="grade">
+<label>Cores<select id="cor"><option value="arco">Arco-íris</option><option value="neon">Neon</option><option value="fogo">Fogo</option><option value="gelo">Gelo</option><option value="pastel">Pastel</option><option value="mono">Uma cor</option></select></label>
+<label>Cor única<input id="corUnica" type="color" value="#ff5d73"></label>
+<label>Fundo<input id="fundo" type="color" value="#000000"></label>
+<label>Contorno<input id="linha" type="color" value="#ffffff"></label>
+<label>Rastro <span class="v" id="v_rastro"></span><input id="rastro" type="range" min="0" max="0.95" step="0.05" value="0"></label>
+<label>Velocidade <span class="v" id="v_vel"></span><input id="vel" type="range" min="0.25" max="3" step="0.05" value="1"></label>
+<label>Timbre<select id="timbre"><option value="triangle">Suave</option><option value="sine">Sino</option><option value="square">8 bits</option><option value="sawtooth">Serrote</option></select></label>
+<label>Escala<select id="escala"><option value="penta">Pentatônica</option><option value="maior">Maior</option><option value="menor">Menor</option><option value="cromatica">Cromática</option><option value="melodia">Melodia (Brilha, brilha)</option></select></label>
+<label>Volume <span class="v" id="v_volume"></span><input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+<label>Tom base <span class="v" id="v_base"></span><input id="base" type="range" min="-12" max="12" step="1" value="0"></label>
+</div>
+<label>Texto no vídeo <input id="txt" maxlength="60" placeholder="Ex.: Quantas bolas no final?"></label>
+<label><span><input id="mostraCont" type="checkbox" checked style="width:auto;vertical-align:middle"> Mostrar contador</span></label>
+<label>Duração da gravação (s) <input id="dur" type="number" min="5" max="180" value="30"></label>
+<div class="l"><button class="p" id="ini">Reiniciar</button><button id="som">Som: ligado</button><button id="padrao">Valores padrão</button></div>
+<div class="l"><button class="rec" id="grav">● Gravar vídeo</button><button id="link">Copiar link com ajustes</button></div>
+<p id="st">Pronto. A gravação sai em WebM 1080×1920 com o som.</p>
+<p style="font-size:.75rem;color:#6b7080;margin:0">Feito pela <a href="#" onclick="return false">Web-Sight</a></p>
+</aside>
+<main><canvas id="c" width="1080" height="1920"></canvas></main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=1080,H=1920,$=id=>document.getElementById(id),TAU=Math.PI*2;
+let A=null,dest=null,master=null,somOn=true,bolas=[],S={},t=0,cont=0,P={},parts=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+/* ---------- som ---------- */
+function audio(){if(!A){A=new(window.AudioContext||window.webkitAudioContext)();dest=A.createMediaStreamDestination();master=A.createGain();master.connect(A.destination);master.connect(dest)}master.gain.value=+$('volume').value;return A}
+let ultSom=0,mel=0;
+const ESCALAS={penta:[0,2,4,7,9],maior:[0,2,4,5,7,9,11],menor:[0,2,3,5,7,8,10],cromatica:[0,1,2,3,4,5,6,7,8,9,10,11]};
+const MELODIA=[0,0,7,7,9,9,7,5,5,4,4,2,2,0,7,7,5,5,4,4,2,7,7,5,5,4,4,2,0,0,7,7,9,9,7,5,5,4,4,2,2,0];
+function nota(i){const b=+$('base').value,e=$('escala').value;if(e=='melodia'){const s=MELODIA[mel++%MELODIA.length];return 261.6*Math.pow(2,(s+b)/12)}const E=ESCALAS[e],n=E.length,o=Math.floor(i/n)%3;return 261.6*Math.pow(2,(E[i%n]+12*o+b)/12)}
+function tom(f,v=.15){if(!somOn||!A)return;const n=A.currentTime;if(n-ultSom<.012)return;ultSom=n;const o=A.createOscillator(),g=A.createGain();o.type=$('timbre').value;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+.22);o.connect(g);g.connect(master);o.start(n);o.stop(n+.25)}
+/* ---------- cores ---------- */
+function cor(i){const k=$('cor').value,h=(i*23+t*.2)%360;return k=='arco'?'hsl('+h+',90%,60%)':k=='neon'?'hsl('+[300,180,120][i%3]+',100%,60%)':k=='fogo'?'hsl('+(10+i%40)+',100%,'+(50+i%20)+'%)':k=='gelo'?'hsl('+(190+i%30)+',90%,'+(60+i%25)+'%)':k=='pastel'?'hsl('+((i*47)%360)+',70%,78%)':$('corUnica').value}
+/* ---------- física comum ---------- */
+function bola(px,py,vx,vy,r){if(bolas.length>=(P.limite||3000))return null;const b={x:px,y:py,vx,vy,r:r??P.tam??18,i:cont++};bolas.push(b);return b}
+function mover(b,dt){b.vy+=(P.g??0)*.12*dt;b.x+=b.vx*dt;b.y+=b.vy*dt}
+function circulo(b,cx,cy,R,e=1){const dx=b.x-cx,dy=b.y-cy,d=Math.hypot(dx,dy)||1;if(d+b.r>R){const nx=dx/d,ny=dy/d,dot=b.vx*nx+b.vy*ny;if(dot>0){b.vx-=(1+e)*dot*nx;b.vy-=(1+e)*dot*ny}b.x=cx+nx*(R-b.r);b.y=cy+ny*(R-b.r);return true}return false}
+function capVel(b,m){const s=Math.hypot(b.vx,b.vy);if(s>m){b.vx*=m/s;b.vy*=m/s}}
+function estourar(px,py,n,cc){for(let k=0;k<n;k++){const a=rnd(0,TAU),s=rnd(2,12);parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,v:40,c:cc})}}
+const ang=(a)=>((a%TAU)+TAU)%TAU;
+/* ---------- simulações ---------- */
+const N=(id,nome,min,max,step,val)=>({id,nome,min,max,step,val});
+const G=N('g','Gravidade',0,3,0.05,1),TAM=(v=18)=>N('tam','Tamanho da bola',4,60,1,v),RAIO=N('raio','Raio da arena',200,520,10,440),LIM=N('limite','Limite de bolas',10,3000,10,1500);
+const SIMS={
+katana:{nome:'Lâmina que duplica cada bola que corta',desc:'Uma lâmina gira no centro; cada bola cortada ganha cópias.',p:[G,RAIO,TAM(),N('rot','Giro da lâmina',0,4,0.1,1),N('filhos','Cópias por corte',1,5,1,1),LIM],
+ init(){S.ang=0;bola(S.cx,S.cy-200,7,0)},
+ passo(dt){for(const b of [...bolas]){mover(b,dt);if(circulo(b,S.cx,S.cy,P.raio))tom(nota(b.i));const lx=Math.cos(S.ang),ly=Math.sin(S.ang),rx=b.x-S.cx,ry=b.y-S.cy;if(Math.abs(rx*ly-ry*lx)<b.r&&Math.abs(rx*lx+ry*ly)<P.raio&&!b.cd){b.cd=30;for(let k=0;k<P.filhos;k++){const n=bola(b.x,b.y,-b.vx+rnd(-1.5,1.5),b.vy-2);if(n)n.cd=30}tom(nota(bolas.length)*2,.1)}if(b.cd)b.cd-=dt}S.ang+=.012*P.rot*dt},
+ desenhar(){arena();x.strokeStyle='#dfe7ff';x.lineWidth=10;x.beginPath();x.moveTo(S.cx-Math.cos(S.ang)*P.raio,S.cy-Math.sin(S.ang)*P.raio);x.lineTo(S.cx+Math.cos(S.ang)*P.raio,S.cy+Math.sin(S.ang)*P.raio);x.stroke()}},
+planta:{nome:'Boca que transforma cada bola em várias',desc:'Toda bola que cai na boca vira novas bolas.',p:[G,RAIO,TAM(),N('filhos','Bolas novas por mordida',1,6,1,2),N('boca','Tamanho da boca',30,140,5,70),LIM],
+ init(){S.boca=0;bola(S.cx-200,S.cy,6,-4)},
+ passo(dt){const px=S.cx,py=S.cy+P.raio-P.boca+10;for(const b of [...bolas]){mover(b,dt);if(circulo(b,S.cx,S.cy,P.raio))tom(nota(b.i));if(Math.hypot(b.x-px,b.y-py)<P.boca&&!b.cd){b.cd=40;for(let j=0;j<P.filhos;j++){const n=bola(px,py-P.boca-20,rnd(-7,7),-10-rnd(0,4));if(n)n.cd=40}S.boca=12;tom(140,.25)}if(b.cd)b.cd-=dt}if(S.boca)S.boca--},
+ desenhar(){arena();const px=S.cx,py=S.cy+P.raio-P.boca+10,ab=S.boca?.9:.4;x.fillStyle='#3fbf5a';x.beginPath();x.arc(px,py,P.boca,-Math.PI/2+ab,Math.PI*1.5-ab);x.lineTo(px,py);x.fill()}},
+triangulo:{nome:'Cada bola que escapa vira mais',desc:'Círculo girando com uma abertura; quem escapa volta multiplicado ao centro.',p:[G,RAIO,TAM(),N('abertura','Abertura (graus)',5,120,1,20),N('rot','Giro do círculo',0,4,0.1,1),N('filhos','Bolas por fuga',1,6,1,3),LIM],
+ init(){S.rot=0;bola(S.cx,S.cy,5,3)},
+ passo(dt){const gap=P.abertura*Math.PI/180;S.rot+=.01*P.rot*dt;for(const b of [...bolas]){mover(b,dt);const dx=b.x-S.cx,dy=b.y-S.cy,d=Math.hypot(dx,dy);if(d+b.r>P.raio&&d<P.raio+40&&ang(Math.atan2(dy,dx)-S.rot)>gap&&!b.fora){circulo(b,S.cx,S.cy,P.raio);tom(nota(b.i))}if(d>P.raio+60&&!b.fora){b.fora=1;for(let j=0;j<P.filhos;j++)bola(S.cx,S.cy,rnd(-6,6),rnd(-6,6));tom(nota(bolas.length)*2,.12)}}bolas=bolas.filter(b=>b.y<H+100)},
+ desenhar(){const gap=P.abertura*Math.PI/180;x.strokeStyle=$('linha').value;x.lineWidth=8;x.beginPath();x.arc(S.cx,S.cy,P.raio,S.rot+gap,S.rot+TAU);x.stroke()}},
+quadrado:{nome:'Quadrados que se dividem ao encher',desc:'Cada quadrado que leva batidas suficientes se divide em quatro.',p:[G,TAM(14),N('batidas','Batidas para dividir',1,20,1,6),N('min','Menor quadrado',20,200,5,40),N('lado','Quadrado inicial',300,1000,10,600),LIM],
+ init(){S.q=[{x:S.cx-P.lado/2,y:S.cy-P.lado/2,s:P.lado,n:0}];bola(S.cx,S.cy,8,5)},
+ passo(dt){for(const b of bolas){mover(b,dt);for(const q of S.q){if(b.x>q.x&&b.x<q.x+q.s&&b.y>q.y&&b.y<q.y+q.s){let h=0;if(b.x-b.r<q.x){b.x=q.x+b.r;b.vx=Math.abs(b.vx);h=1}if(b.x+b.r>q.x+q.s){b.x=q.x+q.s-b.r;b.vx=-Math.abs(b.vx);h=1}if(b.y-b.r<q.y){b.y=q.y+b.r;b.vy=Math.abs(b.vy);h=1}if(b.y+b.r>q.y+q.s){b.y=q.y+q.s-b.r;b.vy=-Math.abs(b.vy)*.98;h=1}if(h){q.n++;tom(nota(q.n));if(q.n>=P.batidas&&q.s/2>=P.min)q.div=1}}}}
+  const nv=[];S.q=S.q.filter(q=>{if(!q.div)return true;const s=q.s/2;for(const[dx,dy]of[[0,0],[s,0],[0,s],[s,s]])nv.push({x:q.x+dx,y:q.y+dy,s,n:0});bola(q.x+s,q.y+s,rnd(-5,5),-6,Math.max(4,Math.min(P.tam,s/4)));return false});S.q.push(...nv)},
+ desenhar(){S.q.forEach((q,i)=>{x.strokeStyle=cor(i);x.lineWidth=4;x.strokeRect(q.x,q.y,q.s,q.s)})}},
+encolhe:{nome:'Quadrado que encolhe a cada batida',desc:'O quadrado de fora diminui a cada batida até prender a bola.',p:[G,TAM(30),N('lado','Lado inicial',400,1000,10,900),N('passo','Encolhe por batida',1,30,1,8),N('vel0','Velocidade inicial',2,30,1,12)],
+ init(){S.l=P.lado;S.fim=0;const a=rnd(0,TAU);bola(S.cx,S.cy,Math.cos(a)*P.vel0,Math.sin(a)*P.vel0)},
+ passo(dt){const b=bolas[0];if(!b)return;if(S.fim){if(++S.fim>150)reiniciar();return}mover(b,dt);const h=S.l/2;let bat=0;if(b.x-b.r<S.cx-h){b.x=S.cx-h+b.r;b.vx=Math.abs(b.vx);bat=1}if(b.x+b.r>S.cx+h){b.x=S.cx+h-b.r;b.vx=-Math.abs(b.vx);bat=1}if(b.y-b.r<S.cy-h){b.y=S.cy-h+b.r;b.vy=Math.abs(b.vy);bat=1}if(b.y+b.r>S.cy+h){b.y=S.cy+h-b.r;b.vy=-Math.abs(b.vy);bat=1}if(bat){S.l=Math.max(b.r*2+2,S.l-P.passo);S.bat=(S.bat||0)+1;tom(nota(S.bat));if(S.l<=b.r*2+2){S.fim=1;estourar(b.x,b.y,40,cor(0))}}},
+ desenhar(){x.strokeStyle=$('linha').value;x.lineWidth=8;x.strokeRect(S.cx-S.l/2,S.cy-S.l/2,S.l,S.l)},contador:()=>String(S.bat||0)},
+ponto:{nome:'Centenas de bolas no mesmo ponto',desc:'Bolas em círculo são atraídas para um único ponto.',p:[RAIO,TAM(9),N('n','Quantidade',20,1500,10,400),N('forca','Atração',0.05,1.5,0.05,0.35),N('alvoY','Altura do alvo',-400,400,10,120)],
+ init(){for(let i=0;i<P.n;i++){const a=i/P.n*TAU;bola(S.cx+Math.cos(a)*P.raio,S.cy+Math.sin(a)*P.raio,0,0)}S.alvo={x:S.cx,y:S.cy+P.alvoY}},
+ passo(dt){const al=S.alvo;for(const b of bolas){const dx=al.x-b.x,dy=al.y-b.y,d=Math.hypot(dx,dy);if(t>40&&!b.ok){b.vx+=dx/d*P.forca*dt;b.vy+=dy/d*P.forca*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(d<16){b.ok=1;b.vx=b.vy=0;tom(nota(b.i),.06)}}}},
+ desenhar(){x.fillStyle=$('linha').value;x.beginPath();x.arc(S.alvo.x,S.alvo.y,10,0,TAU);x.fill()}},
+anel:{nome:'Uma bola que limpa o anel inteiro',desc:'Cada batida quebra um bloco do anel e acelera a bola.',p:[G,RAIO,TAM(22),N('blocos','Blocos no anel',12,360,4,90),N('acel','Aceleração por batida',1,1.08,0.005,1.01)],
+ init(){S.bl=[];for(let i=0;i<P.blocos;i++)S.bl.push({a:i/P.blocos*TAU,vivo:1});bola(S.cx,S.cy,9,6)},
+ passo(dt){for(const b of bolas){mover(b,dt);if(circulo(b,S.cx,S.cy,P.raio)){const a=Math.atan2(b.y-S.cy,b.x-S.cx);let m=null,md=9;for(const bl of S.bl){if(!bl.vivo)continue;const df=Math.abs(((a-bl.a+Math.PI*3)%TAU)-Math.PI);if(df<md){md=df;m=bl}}if(m&&md<TAU/P.blocos*1.5){m.vivo=0;b.vx*=P.acel;b.vy*=P.acel;capVel(b,60)}tom(nota(S.bl.filter(z=>!z.vivo).length))}}},
+ desenhar(){const w=TAU/P.blocos*.35;S.bl.forEach((bl,i)=>{if(!bl.vivo)return;x.strokeStyle=cor(i*3);x.lineWidth=26;x.beginPath();x.arc(S.cx,S.cy,P.raio+14,bl.a-w,bl.a+w);x.stroke()})},contador:()=>String(S.bl.filter(z=>z.vivo).length)},
+crescer:{nome:'Bola que cresce a cada batida',desc:'A cada batida a bola fica maior, até encher o círculo.',p:[G,RAIO,TAM(16),N('cresce','Cresce por batida',0.5,20,0.5,4),N('vel0','Velocidade inicial',2,25,1,10)],
+ init(){S.fim=0;S.bat=0;bola(S.cx,S.cy-150,P.vel0,0)},
+ passo(dt){const b=bolas[0];if(!b)return;if(S.fim){if(++S.fim>150)reiniciar();return}mover(b,dt);if(circulo(b,S.cx,S.cy,P.raio)){b.r+=P.cresce;S.bat++;tom(nota(S.bat));if(b.r>=P.raio*.97){b.r=P.raio;b.x=S.cx;b.y=S.cy;S.fim=1;estourar(S.cx,S.cy,60,cor(1))}}},
+ desenhar(){arena()},contador:()=>String(S.bat)},
+fios:{nome:'Cada batida deixa um fio na bola',desc:'Cada ponto de batida fica ligado à bola por uma linha; a bola acelera.',p:[G,RAIO,TAM(20),N('acel','Aceleração por batida',1,1.06,0.005,1.015),N('max','Máximo de fios',10,600,10,200),N('espessura','Espessura do fio',1,8,1,2)],
+ init(){S.h=[];bola(S.cx+100,S.cy-200,6,0)},
+ passo(dt){const b=bolas[0];mover(b,dt);if(circulo(b,S.cx,S.cy,P.raio)){S.h.push({x:b.x,y:b.y,i:S.h.length});if(S.h.length>P.max)S.h.shift();b.vx*=P.acel;b.vy*=P.acel;capVel(b,55);tom(nota(S.h.length))}},
+ desenhar(){arena();const b=bolas[0];x.lineWidth=P.espessura;for(const p of S.h){x.strokeStyle=cor(p.i);x.beginPath();x.moveTo(p.x,p.y);x.lineTo(b.x,b.y);x.stroke()}},contador:()=>String(S.h.length)},
+aneis:{nome:'Será que a bola escapa dos anéis?',desc:'Anéis com uma abertura giram em sentidos alternados; cada fuga quebra um anel.',p:[G,TAM(14),N('n','Quantidade de anéis',3,40,1,12),N('raioMin','Anel menor',60,300,10,110),N('raioMax','Anel maior',300,520,10,500),N('abertura','Abertura (graus)',8,120,1,35),N('rot','Giro dos anéis',0,4,0.1,1),N('alterna','Sentidos alternados (1 = sim)',0,1,1,1),N('acel','Aceleração por batida',1,1.03,0.002,1.004)],
+ init(){S.r=[];for(let i=0;i<P.n;i++){const R=P.raioMin+(P.raioMax-P.raioMin)*(P.n>1?i/(P.n-1):0);S.r.push({R,a:rnd(0,TAU),w:(.006+.004*Math.sin(i*1.7))*(P.alterna&&i%2?-1:1),vivo:1})}S.que=0;S.fim=0;bola(S.cx,S.cy,rnd(-4,4),-3)},
+ passo(dt){const b=bolas[0];if(!b)return;if(S.fim){if(++S.fim>150)reiniciar();}for(const r of S.r)r.a+=r.w*P.rot*dt;mover(b,dt);const gap=P.abertura*Math.PI/180;const r=S.r.find(z=>z.vivo);if(!r){if(!S.fim)S.fim=1;return}const dx=b.x-S.cx,dy=b.y-S.cy,d=Math.hypot(dx,dy);
+  if(d-b.r>r.R){r.vivo=0;S.que++;estourar(b.x,b.y,30,cor(S.r.indexOf(r)*4));tom(nota(S.que)*2,.25);tom(nota(S.que+2)*2,.2);return}
+  if(d+b.r>r.R&&d<r.R+b.r){const a=ang(Math.atan2(dy,dx)-r.a);const passa=a<gap&&Math.abs(Math.sin(a/2)*d)>-1&&(a*r.R>b.r*.6&&(gap-a)*r.R>b.r*.6);if(!passa){circulo(b,S.cx,S.cy,r.R);b.vx*=P.acel;b.vy*=P.acel;capVel(b,40);tom(nota(b.i+S.que+(t>>3)%5))}}},
+ desenhar(){const gap=P.abertura*Math.PI/180;S.r.forEach((r,i)=>{if(!r.vivo)return;x.strokeStyle=cor(i*4);x.lineWidth=7;x.beginPath();x.arc(S.cx,S.cy,r.R,r.a+gap,r.a+TAU);x.stroke()})},contador:()=>S.r.filter(z=>z.vivo).length+' anéis'},
+poligono:{nome:'Bolas dentro de um hexágono girando',desc:'Polígono girando com bolas quicando; mude lados, giro e elasticidade.',p:[G,TAM(24),N('lados','Lados',3,12,1,6),N('raio','Tamanho',200,520,10,440),N('rot','Giro',-4,4,0.1,1),N('n','Bolas',1,30,1,1),N('e','Elasticidade',0.3,1.1,0.05,0.9)],
+ init(){S.a=0;for(let i=0;i<P.n;i++)bola(S.cx+rnd(-80,80),S.cy+rnd(-80,80),rnd(-6,6),rnd(-6,6))},
+ passo(dt){const w=.01*P.rot;S.a+=w*dt;const n=P.lados,R=P.raio,V=[];for(let k=0;k<n;k++){const a=S.a+k/n*TAU;V.push([S.cx+Math.cos(a)*R,S.cy+Math.sin(a)*R])}
+  for(const b of bolas){mover(b,dt);for(let k=0;k<n;k++){const p=V[k],q=V[(k+1)%n],ex=q[0]-p[0],ey=q[1]-p[1],L=Math.hypot(ex,ey);let nx=-ey/L,ny=ex/L;if((S.cx-p[0])*nx+(S.cy-p[1])*ny<0){nx=-nx;ny=-ny}const d=(b.x-p[0])*nx+(b.y-p[1])*ny;if(d<b.r){b.x+=(b.r-d)*nx;b.y+=(b.r-d)*ny;const wx=-w*(b.y-S.cy),wy=w*(b.x-S.cx),rx=b.vx-wx,ry=b.vy-wy,dot=rx*nx+ry*ny;if(dot<0){b.vx=rx-(1+P.e)*dot*nx+wx;b.vy=ry-(1+P.e)*dot*ny+wy;if(-dot>1.5)tom(nota(b.i*2+(t>>4)%7))}}}capVel(b,50)}
+  for(let i=0;i<bolas.length;i++)for(let j=i+1;j<bolas.length;j++)colidir(bolas[i],bolas[j])},
+ desenhar(){x.strokeStyle=$('linha').value;x.lineWidth=8;x.beginPath();for(let k=0;k<=P.lados;k++){const a=S.a+k/P.lados*TAU;x[k?'lineTo':'moveTo'](S.cx+Math.cos(a)*P.raio,S.cy+Math.sin(a)*P.raio)}x.stroke()}},
+escapa:{nome:'Qual bola escapa primeiro?',desc:'Várias bolas num círculo com um furo; a primeira a sair vence.',p:[G,RAIO,TAM(22),N('n','Bolas na corrida',2,12,1,4),N('furo','Tamanho do furo (graus)',5,60,1,14),N('rot','Giro do furo',0,4,0.1,0.6)],
+ init(){S.a=-Math.PI/2;S.venc=null;S.fim=0;for(let i=0;i<P.n;i++){const a=i/P.n*TAU;bola(S.cx+Math.cos(a)*120,S.cy+Math.sin(a)*120,rnd(-9,9),rnd(-9,9)).time=i}},
+ passo(dt){if(S.fim){if(++S.fim>180)reiniciar();return}S.a+=.01*P.rot*dt;const gap=P.furo*Math.PI/180;for(const b of bolas){mover(b,dt);const dx=b.x-S.cx,dy=b.y-S.cy,d=Math.hypot(dx,dy);if(d>P.raio+b.r&&ang(Math.atan2(dy,dx)-S.a)<=gap*1.5){S.venc=b;S.fim=1;estourar(b.x,b.y,60,cor(b.time*5));tom(523,.3);tom(659,.3);return}if(d+b.r>P.raio&&ang(Math.atan2(dy,dx)-S.a)>gap){circulo(b,S.cx,S.cy,P.raio);tom(nota(b.time*2+(t>>4)%5))}}for(let i=0;i<bolas.length;i++)for(let j=i+1;j<bolas.length;j++)colidir(bolas[i],bolas[j])},
+ desenhar(){const gap=P.furo*Math.PI/180;x.strokeStyle=$('linha').value;x.lineWidth=8;x.beginPath();x.arc(S.cx,S.cy,P.raio,S.a+gap,S.a+TAU);x.stroke();if(S.venc){x.fillStyle=cor(S.venc.time*5);x.font='bold 70px system-ui';x.textAlign='center';x.fillText('Bola '+(S.venc.time+1)+' venceu!',W/2,S.cy+P.raio+170)}},
+ corBola:b=>cor(b.time*5),contador:()=>''},
+pendulos:{nome:'Onda de pêndulos',desc:'Pêndulos com períodos um pouco diferentes formam ondas e voltam a se alinhar.',p:[N('n','Pêndulos',5,40,1,18),N('k','Oscilações do 1º por ciclo',5,60,1,20),N('ciclo','Ciclo completo (s)',10,120,1,40),N('amp','Amplitude (graus)',5,60,1,25),TAM(22)],
+ init(){S.s=new Array(P.n).fill(0)},
+ passo(dt){},
+ desenhar(){const T=t/60*+$('vel').value,top=330,amp=P.amp*Math.PI/180;for(let i=0;i<P.n;i++){const f=(P.k+i)/P.ciclo,th=amp*Math.cos(TAU*f*T),L=1050*Math.pow((P.k)/(P.k+i),2),px=S.cx+Math.sin(th)*L,py=top+Math.cos(th)*L;const s=Math.sign(Math.sin(TAU*f*T));if(s!=S.s[i]){S.s[i]=s;tom(nota(i),.08)}x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.beginPath();x.moveTo(S.cx,top);x.lineTo(px,py);x.stroke();x.fillStyle=cor(i*4);x.beginPath();x.arc(px,py,P.tam,0,TAU);x.fill()}x.fillStyle=$('linha').value;x.fillRect(S.cx-300,top-8,600,8)},contador:()=>''},
+galton:{nome:'Caixa de Galton (Plinko)',desc:'Bolas caem por pinos e formam a curva normal nas colunas.',p:[N('linhas','Linhas de pinos',4,18,1,12),N('esp','Espaço entre pinos',40,90,1,64),TAM(10),N('intervalo','Bolas por segundo',1,30,1,8),N('g','Gravidade',0.3,3,0.05,1),N('e','Quique nos pinos',0.1,0.9,0.05,0.4)],
+ init(){S.pin=[];S.top=420;for(let j=0;j<P.linhas;j++)for(let k=0;k<=j+2;k++)S.pin.push({x:S.cx+(k-(j+2)/2)*P.esp,y:S.top+j*P.esp*.87});S.nb=P.linhas+3;S.bin=new Array(S.nb).fill(0);S.fundo=S.top+P.linhas*P.esp*.87+30;S.acc=0},
+ passo(dt){S.acc+=P.intervalo/60*dt;while(S.acc>=1){S.acc--;bola(S.cx+rnd(-3,3),S.top-140,rnd(-.3,.3),0)}const pr=6;for(const b of bolas){mover(b,dt);b.vx*=Math.pow(.95,dt);if(b.y>S.top-20&&b.y<S.fundo){const lim=(b.y-S.top)*.575+P.esp*1.1,dx=b.x-S.cx;if(Math.abs(dx)>lim){b.x=S.cx+Math.sign(dx)*lim;b.vx=-Math.sign(dx)*Math.abs(b.vx)*.5}}for(const p of S.pin){const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy),m=b.r+pr;if(d<m&&d>0){const nx=dx/d,ny=dy/d,dot=b.vx*nx+b.vy*ny;b.x=p.x+nx*m;b.y=p.y+ny*m;if(dot<0){b.vx-=(1+P.e)*dot*nx;b.vy-=(1+P.e)*dot*ny;b.vx+=rnd(-.2,.2);if(!b.som||t-b.som>6){b.som=t;tom(nota(Math.round((p.y-S.top)/P.esp)),.05)}}}}if(b.y>S.fundo){const k=Math.max(0,Math.min(S.nb-1,Math.round((b.x-S.cx)/P.esp+(S.nb-1)/2)));S.bin[k]++;b.morta=1}}bolas=bolas.filter(b=>!b.morta)},
+ desenhar(){x.fillStyle=$('linha').value;for(const p of S.pin){x.beginPath();x.arc(p.x,p.y,6,0,TAU);x.fill()}const larg=P.esp,base=H-200,maxH=base-S.fundo-40,mx=Math.max(1,...S.bin),esc=Math.min(P.tam*2,maxH/mx);S.bin.forEach((n,k)=>{const xx=S.cx+(k-(S.nb-1)/2)*larg;x.fillStyle=cor(k*5);x.fillRect(xx-larg/2+4,base-n*esc,larg-8,n*esc);x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=2;x.beginPath();x.moveTo(xx-larg/2,S.fundo);x.lineTo(xx-larg/2,base);x.stroke()})},contador:()=>String(S.bin.reduce((a,b)=>a+b,0))},
+pong:{nome:'Guerra de cores (Pong Wars)',desc:'Duas bolas pintam o território da outra; o placar mostra quem domina.',p:[N('grade','Quadradinhos por lado',8,50,1,24),N('vel0','Velocidade das bolas',2,30,1,12),N('tam','Tamanho da bola',6,40,1,16),N('lado','Tamanho do campo',500,1000,10,960)],
+ init(){const n=P.grade;S.n=n;S.cel=P.lado/n;S.x0=S.cx-P.lado/2;S.y0=S.cy-P.lado/2;S.g=[];for(let i=0;i<n;i++){S.g.push([]);for(let j=0;j<n;j++)S.g[i].push(i<n/2?0:1)}bola(S.x0+P.lado*.25,S.cy,P.vel0,-P.vel0*.8).time=1;bola(S.x0+P.lado*.75,S.cy,-P.vel0,P.vel0*.8).time=0},
+ passo(dt){for(const b of bolas){const k=b.time;for(let s=0;s<2;s++){const nx=b.x+(s?0:b.vx*dt+Math.sign(b.vx)*b.r),ny=b.y+(s?b.vy*dt+Math.sign(b.vy)*b.r:0),i=Math.floor((nx-S.x0)/S.cel),j=Math.floor((ny-S.y0)/S.cel);if(i>=0&&j>=0&&i<S.n&&j<S.n&&S.g[i][j]==k){S.g[i][j]=1-k;if(s)b.vy=-b.vy;else b.vx=-b.vx;tom(nota(k*3+i%5),.08)}}b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x-b.r<S.x0||b.x+b.r>S.x0+P.lado){b.vx=-b.vx;b.x=Math.max(S.x0+b.r,Math.min(S.x0+P.lado-b.r,b.x))}if(b.y-b.r<S.y0||b.y+b.r>S.y0+P.lado){b.vy=-b.vy;b.y=Math.max(S.y0+b.r,Math.min(S.y0+P.lado-b.r,b.y))}b.vx+=rnd(-.02,.02);b.vy+=rnd(-.02,.02)}},
+ desenhar(){const cA=cor(0),cB=cor(7);for(let i=0;i<S.n;i++)for(let j=0;j<S.n;j++){x.fillStyle=S.g[i][j]?cB:cA;x.fillRect(S.x0+i*S.cel,S.y0+j*S.cel,S.cel+1,S.cel+1)}},
+ corBola:b=>b.time?cor(7):cor(0),contador(){let a=0;for(const l of S.g)for(const v of l)a+=v==0;return a+' × '+(S.n*S.n-a)}},
+duplo:{nome:'Caos: pêndulos duplos',desc:'Dezenas de pêndulos duplos quase iguais começam juntos e se separam.',p:[N('n','Pêndulos',1,200,1,60),N('dif','Diferença inicial (×0,0001 rad)',1,200,1,10),N('ang','Ângulo inicial (graus)',30,180,1,120),N('L','Comprimento (px)',150,420,10,300),N('g','Gravidade',0.2,3,0.05,1),TAM(14)],
+ init(){S.p=[];const a=P.ang*Math.PI/180;for(let i=0;i<P.n;i++)S.p.push({a1:a+i*P.dif*1e-4,a2:a,w1:0,w2:0,i})},
+ passo(dt){const g=9.81*P.g;for(let s=0;s<8;s++){const h=.0025*dt;for(const q of S.p){const{a1,a2,w1,w2}=q,d=a1-a2,den=3-Math.cos(2*d);const e1=(-3*g*Math.sin(a1)-g*Math.sin(a1-2*a2)-2*Math.sin(d)*(w2*w2+w1*w1*Math.cos(d)))/den,e2=(2*Math.sin(d)*(2*w1*w1+2*g*Math.cos(a1)+w2*w2*Math.cos(d)))/den;q.w1+=e1*h;q.w2+=e2*h;q.a1+=q.w1*h;q.a2+=q.w2*h}}if(t%20==0)tom(nota((t/20)%15),.05)},
+ desenhar(){const oy=S.cy-250;for(const q of S.p){const x1=S.cx+Math.sin(q.a1)*P.L,y1=oy+Math.cos(q.a1)*P.L,x2=x1+Math.sin(q.a2)*P.L,y2=y1+Math.cos(q.a2)*P.L;x.strokeStyle=cor(q.i*3);x.globalAlpha=.6;x.lineWidth=3;x.beginPath();x.moveTo(S.cx,oy);x.lineTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.globalAlpha=1;x.fillStyle=cor(q.i*3);x.beginPath();x.arc(x2,y2,P.tam,0,TAU);x.fill()}},contador:()=>''}
+};
+function colidir(a,b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=a.r+b.r;if(d<m&&d>0){const nx=dx/d,ny=dy/d,o=(m-d)/2;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){a.vx+=rv*nx;a.vy+=rv*ny;b.vx-=rv*nx;b.vy-=rv*ny}}}
+function arena(){x.strokeStyle=$('linha').value;x.lineWidth=8;x.beginPath();x.arc(S.cx,S.cy,P.raio,0,TAU);x.stroke()}
+/* ---------- interface ---------- */
+const GLOB=['cor','corUnica','fundo','linha','rastro','vel','timbre','escala','volume','base','txt','dur'];
+for(const k in SIMS){const o=document.createElement('option');o.value=k;o.textContent=SIMS[k].nome;$('tipo').appendChild(o)}
+function montarParams(vals){const s=SIMS[$('tipo').value];$('desc').textContent=s.desc;const box=$('params');box.innerHTML='';P={};for(const p of s.p){const v=vals&&vals[p.id]!=null?+vals[p.id]:p.val;P[p.id]=v;const l=document.createElement('label');l.innerHTML=p.nome+' <span class="v"></span>';const i=document.createElement('input');i.type='range';i.min=p.min;i.max=p.max;i.step=p.step;i.value=v;const sp=l.querySelector('.v');sp.textContent=v;i.oninput=()=>{P[p.id]=+i.value;sp.textContent=i.value};i.onchange=()=>reiniciar();l.appendChild(i);box.appendChild(l)}}
+function reiniciar(){bolas=[];parts=[];cont=0;t=0;mel=0;S={cx:W/2,cy:H/2};SIMS[$('tipo').value].init()}
+function passo(){const s=SIMS[$('tipo').value],v=+$('vel').value;t++;const sub=Math.ceil(v);for(let k=0;k<sub;k++)s.passo(v/sub);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.3;p.v--}parts=parts.filter(p=>p.v>0)}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+(n>>8&255)+','+(n&255)+','+a+')'}
+function desenhar(){const s=SIMS[$('tipo').value];x.fillStyle=hexA($('fundo').value,1-+$('rastro').value);x.fillRect(0,0,W,H);s.desenhar();for(const b of bolas){x.fillStyle=s.corBola?s.corBola(b):cor(b.i);x.beginPath();x.arc(b.x,b.y,b.r,0,TAU);x.fill()}for(const p of parts){x.globalAlpha=p.v/40;x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,6,0,TAU);x.fill()}x.globalAlpha=1;
+ x.fillStyle=$('linha').value;x.textAlign='center';if($('mostraCont').checked){const ct=s.contador?s.contador():String(bolas.length);if(ct){x.font='bold 64px system-ui';x.fillText(ct,W/2,230)}}const tx=$('txt').value.trim();if(tx){x.font='600 52px system-ui';x.fillText(tx,W/2,140)}x.font='32px system-ui';x.globalAlpha=.45;x.fillText('websight.com.br/simulacoes',W/2,H-70);x.globalAlpha=1}
+function loop(){passo();desenhar();requestAnimationFrame(loop)}
+['rastro','vel','volume','base'].forEach(id=>{const f=()=>{$('v_'+id).textContent=$(id).value;if(id=='volume'&&master)master.gain.value=+$('volume').value};$(id).addEventListener('input',f);f()});
+$('ini').onclick=()=>{audio();reiniciar()};$('tipo').onchange=()=>{audio();montarParams();reiniciar()};
+$('padrao').onclick=()=>{montarParams();reiniciar()};
+$('som').onclick=e=>{somOn=!somOn;e.target.textContent='Som: '+(somOn?'ligado':'desligado')};
+c.onclick=()=>{audio();if(A.state=='suspended')A.resume()};
+$('link').onclick=()=>{const q=new URLSearchParams({sim:$('tipo').value});for(const k in P)q.set(k,P[k]);for(const k of GLOB)q.set('_'+k,$(k).value);const u=location.origin+location.pathname+'#'+q;navigator.clipboard.writeText(u).then(()=>$('st').textContent='Link copiado: abre esta simulação com os mesmos ajustes.',()=>prompt('Copie o link:',u))};
+$('grav').onclick=()=>{audio();reiniciar();const st=new MediaStream([...c.captureStream(60).getVideoTracks(),...dest.stream.getAudioTracks()]);
+ const tipo=['video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';const r=new MediaRecorder(st,{mimeType:tipo,videoBitsPerSecond:12e6});const p=[];r.ondataavailable=e=>p.push(e.data);
+ r.onstop=()=>{const u=URL.createObjectURL(new Blob(p,{type:'video/webm'}));const a=document.createElement('a');a.href=u;a.download='simulacao-'+$('tipo').value+'-'+Date.now()+'.webm';a.click();$('st').textContent='Vídeo baixado. Dica: converta para MP4 no CapCut ou poste direto.';$('grav').disabled=false};
+ const s=Math.max(5,Math.min(180,+$('dur').value||30));r.start();$('grav').disabled=true;let f=s;$('st').textContent='Gravando… '+f+'s';const iv=setInterval(()=>{f--;$('st').textContent='Gravando… '+f+'s';if(f<=0){clearInterval(iv);r.stop()}},1000)};
+(function(){const q=new URLSearchParams(location.hash.slice(1));if(q.get('sim')&&SIMS[q.get('sim')])$('tipo').value=q.get('sim');const v={};for(const[k,val]of q)if(k[0]=='_'){if($(k.slice(1)))$(k.slice(1)).value=val}else if(k!='sim')v[k]=val;['rastro','vel','volume','base'].forEach(id=>$('v_'+id).textContent=$(id).value);montarParams(v)})();
+reiniciar();loop();
+</script></body></html>

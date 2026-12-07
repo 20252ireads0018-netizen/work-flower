@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers\Plugins;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * Plugins que viram abas do Work Flower a partir de páginas próprias (Simulações e Mesa de Escrita).
+ * A página fica numa moldura da mesma origem dentro do layout do Work Flower; os cartões do quadro usam
+ * as mesmas páginas ("+ Bloco" › Plugins, js/blocos-plugins.js).
+ */
+class AbasController extends Controller
+{
+    /** slug => [titulo, subtitulo, abas: [chave => [nome, url relativa]]] */
+    public static function abas(): array
+    {
+        return [
+            'simulacoes' => [
+                'titulo' => 'Simulações',
+                'subtitulo' => 'Simulações de física e matemática dentro do Work Flower. Para pôr uma num quadro: “+ Bloco” › Plugins. O botão de link guarda os ajustes no cartão.',
+                'cor' => '#ec4899',
+                'abas' => [
+                    '2d' => ['Física 2D', '/plugin-simulacoes/index.html'],
+                    '3d' => ['Física 3D', '/plugin-simulacoes/3d/index.html'],
+                    'espaco' => ['Espaço', '/plugin-simulacoes/espaco/index.html'],
+                    'matematica' => ['Matemática', '/plugin-simulacoes/matematica/index.html'],
+                ],
+            ],
+            'mesa-escrita' => [
+                'titulo' => 'Mesa de Escrita',
+                'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
+                'cor' => '#a16207',
+                'abas' => [
+                    'mesa' => ['Mesa', null],
+                ],
+            ],
+        ];
+    }
+
+    public static function urlAba(string $plugin, string $aba): string
+    {
+        if ($plugin === 'mesa-escrita') {
+            return route('plugins.mesa-escrita.lab', 'escrita');
+        }
+
+        return url(self::abas()[$plugin]['abas'][$aba][1]);
+    }
+
+    public function pagina(Request $request): View
+    {
+        $plugin = (string) $request->route('plugin');
+        $cfg = self::abas()[$plugin] ?? abort(404);
+        $ativa = array_key_exists((string) $request->query('aba'), $cfg['abas']) ? $request->query('aba') : array_key_first($cfg['abas']);
+
+        return view('plugins.abas', ['plugin' => $plugin, 'cfg' => $cfg, 'ativa' => $ativa, 'src' => self::urlAba($plugin, $ativa)]);
+    }
+}

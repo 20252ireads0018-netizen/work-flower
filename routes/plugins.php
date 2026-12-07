@@ -36,6 +36,17 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->middleware('throttle:60,1')->name('preencher');
     });
 
+    // Mesa de Escrita: o mesmo motor (área escrita) com a pena-tinteiro; dados à parte
+    Route::prefix('mesa-escrita')->name('mesa-escrita.')->middleware('plugin:mesa-escrita')->group(function () {
+        Route::get('/lab/{area}', [Af::class, 'lab'])->defaults('wfPlugin', 'mesa-escrita')->name('lab');
+        Route::get('/lab/{area}/projetos', [Af::class, 'listar'])->defaults('wfPlugin', 'mesa-escrita')->middleware('throttle:120,1')->name('listar');
+        Route::post('/lab/{area}/projetos', [Af::class, 'salvar'])->defaults('wfPlugin', 'mesa-escrita')->middleware('throttle:60,1')->name('salvar');
+        Route::get('/lab/{area}/projetos/{projeto}', [Af::class, 'abrir'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('abrir');
+        Route::delete('/lab/{area}/projetos/{projeto}', [Af::class, 'excluir'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('excluir');
+        Route::post('/lab/{area}/projetos/{projeto}/publico', [Af::class, 'publico'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('publico');
+        Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->defaults('wfPlugin', 'mesa-escrita')->name('preencher');
+    });
+
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });
 

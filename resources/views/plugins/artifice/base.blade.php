@@ -35,13 +35,16 @@
         @yield('conteudo')
     </main>
     @stack('scripts')
+    @if ($pena ?? false)
+        <script src="{{ asset('plugin-artifice/js/pena.js') }}?v={{ @filemtime(public_path('plugin-artifice/js/pena.js')) }}" defer></script>
+    @endif
     <script>
         // cartão do quadro do Work Flower: avisa a página de fora qual laboratório está aberto (para reabrir o mesmo)
         (function () {
             if (window.parent === window) return;
             const avisar = () => {
                 const p = new URL(location.href).searchParams.get('projeto');
-                window.parent.postMessage({ wfPlugin: 'artifice', bloco: @json(request('bloco')), projeto: p ? Number(p) : null }, location.origin);
+                window.parent.postMessage({ wfPlugin: @json(($pena ?? false) ? 'mesa-escrita' : 'artifice'), bloco: @json(request('bloco')), projeto: p ? Number(p) : null }, location.origin);
             };
             for (const k of ['replaceState', 'pushState']) {
                 const orig = history[k];

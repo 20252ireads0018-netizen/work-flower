@@ -1,4 +1,5 @@
 @extends('plugins.artifice.base')
+@php($rp = $rp ?? 'plugins.artifice.')
 @section('titulo', $area['ferramenta'])
 @section('classe_main', 'lab-main')
 @section('classe_body', 'modo-lab')
@@ -20,16 +21,16 @@
 @section('conteudo')
 <div class="lab" id="lab"
      data-area="{{ $slug }}"
-     data-listar="{{ route('plugins.artifice.listar', $slug) }}"
-     data-salvar="{{ route('plugins.artifice.salvar', $slug) }}"
-     data-base="{{ url('plugins/artifice/lab/'.$slug.'/projetos') }}"
-     data-todos="{{ route('plugins.abrir', 'artifice') }}"
-     data-galeria="{{ route('plugins.abrir', 'artifice') }}"
-     data-preencher="{{ route('plugins.artifice.preencher', $slug) }}"
+     data-listar="{{ route($rp.'listar', $slug) }}"
+     data-salvar="{{ route($rp.'salvar', $slug) }}"
+     data-base="{{ url(str_replace('.', '/', $rp).'lab/'.$slug.'/projetos') }}"
+     data-todos="{{ route('plugins.abrir', ($pena ?? false) ? 'mesa-escrita' : 'artifice') }}"
+     data-galeria="{{ route('plugins.abrir', ($pena ?? false) ? 'mesa-escrita' : 'artifice') }}"
+     data-preencher="{{ route($rp.'preencher', $slug) }}"
      data-publica="{{ url('/plugins/artifice/__') }}"
      >
     <div class="lab-barra">
-        <a href="{{ route('plugins.abrir', 'artifice') }}" target="_top" class="lab-voltar" title="Voltar para o Artifice">←</a>
+        <a href="{{ route('plugins.abrir', ($pena ?? false) ? 'mesa-escrita' : 'artifice') }}" target="_top" class="lab-voltar" title="Voltar para o Artifice">←</a>
         <button type="button" class="botao-aprender" aria-pressed="false" title="Explica termos e fórmulas, reduz o texto e mostra tutoriais ao passar o mouse"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4 2 9l10 5 10-5-10-5Z M6 11v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Aprendizado</span></button>
         <div class="lab-titulo">
             <span class="mono pequeno"><span class="acento">{{ $area['glifo'] }}</span> laboratório · {{ mb_strtolower($area['nome']) }}</span>

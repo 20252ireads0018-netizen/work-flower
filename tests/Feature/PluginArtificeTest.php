@@ -11,10 +11,10 @@ class PluginArtificeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function comPlugin(): User
+    private function comPlugin(string $plugin = 'artifice'): User
     {
         $u = User::factory()->create(['created_at' => now()->subYear()]);
-        $this->withUnencryptedCookie(Plugins::COOKIE_APP, '1')->actingAs($u)->post('/plugins/artifice/baixar');
+        $this->withUnencryptedCookie(Plugins::COOKIE_APP, '1')->actingAs($u)->post('/plugins/' . $plugin . '/baixar');
 
         return $u;
     }
@@ -50,5 +50,24 @@ class PluginArtificeTest extends TestCase
         // outra conta não vê
         $outro = $this->comPlugin();
         $this->actingAs($outro)->getJson("/plugins/artifice/lab/musica/projetos/$id")->assertNotFound();
+    }
+
+    public function test_mesa_de_escrita_tem_dados_proprios_e_so_a_area_escrita(): void
+    {
+        $u = $this->comPlugin('mesa-escrita');
+        $this->actingAs($u)->get('/plugins/mesa-escrita')->assertOk()->assertSee('/plugins/mesa-escrita/lab/escrita', false);
+        $this->get('/plugins/mesa-escrita/lab/escrita')->assertOk()->assertSee('plugin-artifice/js/pena.js', false)->assertSee('/plugins/mesa-escrita/lab/escrita/projetos', false);
+        $this->get('/plugins/mesa-escrita/lab/musica')->assertNotFound();
+        $this->postJson('/plugins/mesa-escrita/lab/escrita/projetos', ['titulo' => 'Carta', 'dados' => ['t' => 1]])->assertOk();
+        $this->getJson('/plugins/mesa-escrita/lab/escrita/projetos')->assertJsonPath('0.titulo', 'Carta');
+        // o Artifice não está baixado nesta conta
+        $this->getJson('/plugins/artifice/lab/escrita/projetos')->assertStatus(403);
+    }
+
+    public function test_simulacoes_em_abas(): void
+    {
+        $u = $this->comPlugin('simulacoes');
+        $this->actingAs($u)->get('/plugins/simulacoes?aba=espaco')->assertOk()->assertSee('/plugin-simulacoes/espaco/index.html', false)->assertSee('Matemática');
+        $this->assertFileExists(public_path('plugin-simulacoes/3d/lib/three.module.min.js'));
     }
 }

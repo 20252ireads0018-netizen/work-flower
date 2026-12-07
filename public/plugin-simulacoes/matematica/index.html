@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matemática Visual: algoritmos de ordenação, fractais e estatística · Web-Sight</title>
+<meta name="description" content="Veja algoritmos de ordenação remontando uma pintura peça por peça, corridas entre Bubble, Quick e Merge Sort, zoom no conjunto de Mandelbrot, conjuntos de Julia, jogo do caos, samambaia de Barnsley, π por Monte Carlo e passeios aleatórios. Ajuste, ouça e grave em vídeo.">
+<link rel="icon" href="../../favicon-32.png"><meta name="theme-color" content="#08090d">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08090d;color:#e6e7eb;font:14px/1.4 system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:320px;padding:1rem;border-right:1px solid #1d212b;display:flex;flex-direction:column;gap:.65rem;overflow:auto;max-height:100vh}
+h1{font-size:1.1rem;margin:0}h1 small{display:block;color:#8a8f9c;font-weight:400;font-size:.75rem;margin-top:.2rem}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#ff8597;margin:.4rem 0 0}
+label{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:#a9adb8}
+label .v{float:right;color:#e6e7eb;font-variant-numeric:tabular-nums}
+select,input{background:#12151c;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.45rem;font:inherit}
+input[type=range]{padding:0;accent-color:#ff5d73}
+.l{display:flex;gap:.5rem;flex-wrap:wrap}button{background:#1a1e27;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.55rem .8rem;cursor:pointer;font:inherit}
+button:hover{border-color:#ff5d73}button.p{background:#ff5d73;border-color:#ff5d73;color:#fff}button.rec{background:#c81e3a;border-color:#c81e3a;color:#fff}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem}
+#desc{font-size:.78rem;color:#8a8f9c;margin:0}
+main{flex:1;display:grid;place-items:center;padding:1rem}canvas{max-height:calc(100vh - 2rem);max-width:100%;border-radius:12px;background:#000;aspect-ratio:9/16}
+#st{font-size:.8rem;color:#8a8f9c;margin:0}a{color:#8fb3ff}
+nav a{flex:1;text-align:center;padding:.45rem;border-radius:8px;border:1px solid #2a2f3b;color:#e6e7eb;text-decoration:none}nav a.on{background:#ff5d73;border-color:#ff5d73;color:#fff}
+@media(max-width:760px){body{flex-direction:column}aside{width:auto;border:0;max-height:none}}
+</style></head><body>
+<aside>
+<nav style="display:flex;gap:.4rem"><a href="../">2D</a><a href="../3d/">3D</a><a href="../espaco/">Espaço</a><a href="./" class="on">Matemática</a></nav>
+<h1>Matemática Visual<small>Algoritmos de ordenação, fractais e estatística, com som.</small></h1>
+<label>Simulação<select id="tipo"></select></label>
+<p id="desc"></p>
+<h2>Parâmetros</h2>
+<div id="params" class="grade"></div>
+<div id="foto" style="display:none"><label>Sua foto (opcional)<input id="arq" type="file" accept="image/*"></label></div>
+<h2>Visual e som</h2>
+<div class="grade">
+<label>Velocidade <span class="v" id="v_vel"></span><input id="vel" type="range" min="0.1" max="4" step="0.05" value="1"></label>
+<label>Volume <span class="v" id="v_volume"></span><input id="volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+<label>Timbre<select id="timbre"><option value="triangle">Suave</option><option value="sine">Sino</option><option value="square">8 bits</option><option value="sawtooth">Serrote</option></select></label>
+<label>Semente<input id="seed" type="number" value="7"></label>
+</div>
+<label>Texto no vídeo <input id="txt" maxlength="60" placeholder="Ex.: Qual algoritmo termina primeiro?"></label>
+<label><span><input id="mostraCont" type="checkbox" checked style="width:auto;vertical-align:middle"> Mostrar contadores</span></label>
+<label>Duração da gravação (s) <input id="dur" type="number" min="5" max="180" value="40"></label>
+<div class="l"><button class="p" id="ini">Reiniciar</button><button id="som">Som: ligado</button><button id="padrao">Valores padrão</button></div>
+<div class="l"><button class="rec" id="grav">● Gravar vídeo</button><button id="link">Copiar link com ajustes</button></div>
+<p id="st">Pronto. A gravação sai em WebM 1080×1920 com o som.</p>
+<p style="font-size:.75rem;color:#6b7080;margin:0">As pinturas são geradas por código aqui mesmo (obras originais). Feito pela <a href="#" onclick="return false">Web-Sight</a></p>
+</aside>
+<main><canvas id="c" width="1080" height="1920"></canvas></main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=1080,H=1920,$=id=>document.getElementById(id),TAU=Math.PI*2;
+let P={},S={},T=0,somOn=true,A=null,master=null,dest=null,fotoUser=null;
+/* aleatório com semente */
+let _s=1;const semear=v=>{_s=(v>>>0)||1};const R=()=>{_s=(_s*1664525+1013904223)%4294967296;return _s/4294967296};const ri=n=>Math.floor(R()*n);
+/* ---------- som ---------- */
+window.EV=null;
+function audio(){if(!A){A=new(window.AudioContext||window.webkitAudioContext)();dest=A.createMediaStreamDestination();master=A.createGain();master.connect(A.destination);master.connect(dest)}master.gain.value=+$('volume').value;return A}
+let ultSom=-1;
+function tom(f,v=.12){if(!somOn)return;if(window.EV){if(T-ultSom<.025)return;ultSom=T;EV.push([T,f,v]);return}if(!A)return;const n=A.currentTime;if(n-ultSom<.025)return;ultSom=n;const o=A.createOscillator(),g=A.createGain();o.type=$('timbre').value;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+.2);o.connect(g);g.connect(master);o.start(n);o.stop(n+.22)}
+const freqDe=u=>180+u*900;
+/* ---------- pinturas geradas por código ---------- */
+function pintura(nome,w,h){
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');semear(+$('seed').value*31+nome.length);
+ if(nome=='foto'&&fotoUser){const s=Math.max(w/fotoUser.width,h/fotoUser.height);g.drawImage(fotoUser,(w-fotoUser.width*s)/2,(h-fotoUser.height*s)/2,fotoUser.width*s,fotoUser.height*s);return cv}
+ if(nome=='arco'){for(let i=0;i<w;i++){g.fillStyle='hsl('+(i/w*330)+',85%,55%)';g.fillRect(i,0,1,h)}return cv}
+ if(nome=='porDoSol'||nome=='foto'){
+  let gr=g.createLinearGradient(0,0,0,h*.62);gr.addColorStop(0,'#1b1446');gr.addColorStop(.45,'#b8386a');gr.addColorStop(.8,'#ff8a3d');gr.addColorStop(1,'#ffd36b');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='#fff3b0';g.beginPath();g.arc(w*.5,h*.5,w*.17,0,TAU);g.fill();
+  for(let k=0;k<4;k++){g.fillStyle=['#5b2a5e','#3f2152','#2a1840','#170e2b'][k];g.beginPath();g.moveTo(0,h);let y0=h*(.42+k*.06);for(let i=0;i<=24;i++){g.lineTo(i/24*w,y0+Math.sin(i*.9+k*2)*h*.03+(R()-.5)*h*.04)}g.lineTo(w,h);g.fill()}
+  gr=g.createLinearGradient(0,h*.68,0,h);gr.addColorStop(0,'#ff9a52');gr.addColorStop(1,'#1a1035');g.fillStyle=gr;g.fillRect(0,h*.68,w,h*.32);
+  g.fillStyle='rgba(255,240,180,.55)';for(let i=0;i<40;i++){const y=h*.69+i*h*.0075,lw=w*.3*(1-i/45);g.fillRect(w*.5-lw/2+(R()-.5)*20,y,lw,h*.003)}
+  return cv}
+ if(nome=='espiral'){ // céu noturno em redemoinhos (obra original)
+  g.fillStyle='#0d1b4c';g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const cx=w*(.3+.4*(i%2)),cy=h*.28,a=R()*TAU*3,r=R()*w*.45,px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r*.7;g.strokeStyle='hsla('+(205+R()*40)+',80%,'+(35+R()*40)+'%,.75)';g.lineWidth=2+R()*4;g.beginPath();g.arc(cx,cy,Math.hypot(px-cx,py-cy),a,a+.35);g.stroke()}
+  for(let i=0;i<9;i++){const px=R()*w,py=R()*h*.5,r=8+R()*18;const rg=g.createRadialGradient(px,py,0,px,py,r*3);rg.addColorStop(0,'#fff7c2');rg.addColorStop(.35,'#ffd54a');rg.addColorStop(1,'rgba(255,213,74,0)');g.fillStyle=rg;g.beginPath();g.arc(px,py,r*3,0,TAU);g.fill()}
+  g.fillStyle='#ffe066';g.beginPath();g.arc(w*.82,h*.12,w*.08,0,TAU);g.fill();
+  g.fillStyle='#142a52';g.beginPath();g.moveTo(0,h);for(let i=0;i<=20;i++)g.lineTo(i/20*w,h*.62+Math.sin(i*.7)*h*.03);g.lineTo(w,h);g.fill();
+  for(let i=0;i<14;i++){const bx=w*(.3+i*.045),by=h*(.66+R()*.04),bw=w*.04,bh=h*.03;g.fillStyle='#24345e';g.fillRect(bx,by,bw,bh);g.fillStyle='#ffd166';g.fillRect(bx+bw*.3,by+bh*.35,bw*.25,bh*.3)}
+  g.fillStyle='#0b1220';g.beginPath();g.moveTo(w*.08,h);g.bezierCurveTo(w*.02,h*.6,w*.2,h*.35,w*.13,h*.15);g.bezierCurveTo(w*.24,h*.4,w*.22,h*.7,w*.3,h);g.fill();
+  return cv}
+ if(nome=='flores'){
+  let gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#9fd3ff');gr.addColorStop(.45,'#d8f0ff');gr.addColorStop(.5,'#4f9a4a');gr.addColorStop(1,'#1f5a2a');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  for(let i=0;i<220;i++){const y=h*.5+Math.pow(R(),.7)*h*.5,px=R()*w,s=(4+y/h*22)*(w/540),hue=[350,30,50,280,0,320][ri(6)];g.strokeStyle='#2e6b2a';g.lineWidth=s*.15;g.beginPath();g.moveTo(px,y);g.lineTo(px,y+s*2);g.stroke();for(let k=0;k<6;k++){const a=k/6*TAU;g.fillStyle='hsl('+hue+',85%,'+(55+R()*15)+'%)';g.beginPath();g.ellipse(px+Math.cos(a)*s*.6,y+Math.sin(a)*s*.6,s*.5,s*.3,a,0,TAU);g.fill()}g.fillStyle='#ffd23f';g.beginPath();g.arc(px,y,s*.32,0,TAU);g.fill()}
+  return cv}
+ if(nome=='abstrato'){
+  g.fillStyle='#f1e6cf';g.fillRect(0,0,w,h);
+  for(let i=0;i<16;i++){const px=R()*w,py=R()*h,r=w*(.04+R()*.16);g.fillStyle='hsl('+ri(360)+',70%,'+(45+R()*20)+'%)';g.beginPath();g.arc(px,py,r,0,TAU);g.fill();g.strokeStyle='#1a1a1a';g.lineWidth=3;g.beginPath();g.arc(px,py,r*.6,0,TAU);g.stroke()}
+  for(let i=0;i<18;i++){g.strokeStyle=['#1a1a1a','#c0392b','#2c3e91'][ri(3)];g.lineWidth=2+R()*8;g.beginPath();g.moveTo(R()*w,R()*h);g.lineTo(R()*w,R()*h);g.stroke()}
+  for(let i=0;i<7;i++){g.fillStyle='hsla('+ri(360)+',80%,50%,.8)';g.save();g.translate(R()*w,R()*h);g.rotate(R()*TAU);g.fillRect(-w*.12,-w*.03,w*.24,w*.06);g.restore()}
+  return cv}
+ return cv}
+/* ---------- algoritmos de ordenação (geradores: cada yield = 1 operação) ---------- */
+function mk(a){return{a,c:0,w:0,h:[],v:0,fim:false}}
+function sw(K,i,j){const a=K.a,t=a[i];a[i]=a[j];a[j]=t;K.w+=2;K.h=[i,j];K.v=a[j]}
+function* cmpY(K,i,j){K.c++;K.h=[i,j];yield}
+const ALG={
+ bubble:{nome:'Bubble Sort',f:function*(K){const a=K.a,n=a.length;for(let e=n-1;e>0;e--){let t=false;for(let i=0;i<e;i++){yield*cmpY(K,i,i+1);if(a[i]>a[i+1]){sw(K,i,i+1);t=true;yield}}if(!t)break}}},
+ cocktail:{nome:'Cocktail Shaker',f:function*(K){const a=K.a;let lo=0,hi=a.length-1,t=true;while(t){t=false;for(let i=lo;i<hi;i++){yield*cmpY(K,i,i+1);if(a[i]>a[i+1]){sw(K,i,i+1);t=true;yield}}hi--;for(let i=hi;i>lo;i--){yield*cmpY(K,i-1,i);if(a[i-1]>a[i]){sw(K,i-1,i);t=true;yield}}lo++}}},
+ insertion:{nome:'Insertion Sort',f:function*(K){const a=K.a;for(let i=1;i<a.length;i++){let j=i;while(j>0){yield*cmpY(K,j-1,j);if(a[j-1]>a[j]){sw(K,j-1,j);yield;j--}else break}}}},
+ selection:{nome:'Selection Sort',f:function*(K){const a=K.a,n=a.length;for(let i=0;i<n-1;i++){let m=i;for(let j=i+1;j<n;j++){yield*cmpY(K,m,j);if(a[j]<a[m])m=j}if(m!=i){sw(K,i,m);yield}}}},
+ gnome:{nome:'Gnome Sort',f:function*(K){const a=K.a;let i=1;while(i<a.length){if(i==0){i=1;continue}yield*cmpY(K,i-1,i);if(a[i-1]>a[i]){sw(K,i-1,i);yield;i--}else i++}}},
+ shell:{nome:'Shell Sort',f:function*(K){const a=K.a,n=a.length,gaps=[701,301,132,57,23,10,4,1].filter(g=>g<n);for(const g of gaps)for(let i=g;i<n;i++){let j=i;while(j>=g){yield*cmpY(K,j-g,j);if(a[j-g]>a[j]){sw(K,j-g,j);yield;j-=g}else break}}}},
+ comb:{nome:'Comb Sort',f:function*(K){const a=K.a,n=a.length;let g=n,ok=false;while(!ok){g=Math.floor(g/1.3);if(g<=1){g=1;ok=true}for(let i=0;i+g<n;i++){yield*cmpY(K,i,i+g);if(a[i]>a[i+g]){sw(K,i,i+g);ok=false;yield}}}}},
+ merge:{nome:'Merge Sort',f:function*(K){const a=K.a,n=a.length,aux=a.slice();for(let w=1;w<n;w*=2)for(let lo=0;lo<n-w;lo+=2*w){const mid=lo+w,hi=Math.min(lo+2*w,n);for(let k=lo;k<hi;k++)aux[k]=a[k];let i=lo,j=mid;for(let k=lo;k<hi;k++){if(i<mid&&j<hi){K.c++;K.h=[i,j];yield}if(i>=mid)a[k]=aux[j++];else if(j>=hi)a[k]=aux[i++];else if(aux[j]<aux[i])a[k]=aux[j++];else a[k]=aux[i++];K.w++;K.h=[k];K.v=a[k];yield}}}},
+ quick:{nome:'Quick Sort',f:function*(K){const a=K.a;const pilha=[[0,a.length-1]];while(pilha.length){const[lo,hi]=pilha.pop();if(lo>=hi)continue;const p=a[hi];let i=lo;for(let j=lo;j<hi;j++){K.c++;K.h=[j,hi];yield;if(a[j]<p){if(i!=j){sw(K,i,j);yield}i++}}if(i!=hi){sw(K,i,hi);yield}pilha.push([i+1,hi],[lo,i-1])}}},
+ heap:{nome:'Heap Sort',f:function*(K){const a=K.a,n=a.length;function* desce(i,m){while(true){let l=2*i+1,r=l+1,g=i;if(l<m){yield*cmpY(K,l,g);if(a[l]>a[g])g=l}if(r<m){yield*cmpY(K,r,g);if(a[r]>a[g])g=r}if(g==i)return;sw(K,i,g);yield;i=g}}for(let i=(n>>1)-1;i>=0;i--)yield*desce(i,n);for(let m=n-1;m>0;m--){sw(K,0,m);yield;yield*desce(0,m)}}},
+ radix:{nome:'Radix Sort (LSD)',f:function*(K){const a=K.a,n=a.length,B=4;let mx=Math.max(...a),e=1;while(Math.floor(mx/e)>0){const cnt=new Array(B).fill(0),out=new Array(n);for(let i=0;i<n;i++){cnt[Math.floor(a[i]/e)%B]++;K.h=[i];yield}for(let k=1;k<B;k++)cnt[k]+=cnt[k-1];for(let i=n-1;i>=0;i--)out[--cnt[Math.floor(a[i]/e)%B]]=a[i];for(let i=0;i<n;i++){a[i]=out[i];K.w++;K.h=[i];K.v=a[i];yield}e*=B}}},
+ oddeven:{nome:'Odd-Even Sort',f:function*(K){const a=K.a,n=a.length;let ok=false;while(!ok){ok=true;for(let s=0;s<2;s++)for(let i=s;i<n-1;i+=2){yield*cmpY(K,i,i+1);if(a[i]>a[i+1]){sw(K,i,i+1);ok=false;yield}}}}}
+};
+const ALGOP=Object.entries(ALG).map(([k,v])=>[k,v.nome]);
+function embaralhar(n){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=ri(i+1),t=a[i];a[i]=a[j];a[j]=t}return a}
+/* ---------- utilidades de desenho ---------- */
+function texto(s,px,py,tam,cor='#fff',al='center',peso=700){x.font=peso+' '+tam+'px system-ui,sans-serif';x.textAlign=al;x.textBaseline='middle';x.lineWidth=tam*.18;x.strokeStyle='rgba(0,0,0,.75)';x.strokeText(s,px,py);x.fillStyle=cor;x.fillText(s,px,py)}
+const fmt=n=>n.toLocaleString('en-US');
+function topo(cont){const t=$('txt').value;if(t)texto(t,W/2,110,58);if(cont&&$('mostraCont').checked)texto(cont,W/2,t?190:120,52,'#ffd166')}
+function rodape(){texto('websight.com.br/simulacoes',W/2,H-70,32,'rgba(255,255,255,.75)','center',500)}
+const pal=(u,k)=>{u=Math.max(0,Math.min(1,u));if(k=='gelo')return[20+u*200,60+u*190,120+u*135];if(k=='fogo')return[Math.min(255,u*3*255),Math.max(0,Math.min(255,(u*3-1)*255)),Math.max(0,(u*3-2)*255)];const h=(u*360*1.5+200)%360;return hsl(h,.85,.55*Math.min(1,u*6))};
+function hsl(h,s,l){const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return[f(0)*255,f(8)*255,f(4)*255]}
+/* ---------- simulações ---------- */
+const N=(id,nome,min,max,step,val)=>({id,nome,min,max,step,val}),SEL=(id,nome,ops,val)=>({id,nome,ops,val});
+const PINT=[['porDoSol','Pôr do sol'],['espiral','Noite em redemoinhos'],['flores','Campo de flores'],['abstrato','Abstrato'],['arco','Arco-íris'],['foto','Sua foto']];
+const SIMS={
+ ordena:{grupo:'Ordenação',nome:'Algoritmo remontando uma pintura',desc:'A pintura é cortada em peças e embaralhada. O algoritmo escolhido ordena as peças até a imagem voltar. Cada comparação e cada troca é uma operação; todos andam no mesmo ritmo.',
+  params:[SEL('alg','Algoritmo',ALGOP,'quick'),SEL('pint','Pintura',PINT,'porDoSol'),SEL('modo','Peças',[['grade','Grade de quadrados'],['faixas','Faixas verticais'],['linhas','Pixels de cada linha']],'grade'),N('col','Colunas',4,120,1,16),N('lin','Linhas (grade)',4,40,1,24),N('ops','Operações por quadro',1,400,1,6)],
+  ini(){S.p=[painel(P.alg,0,0,W,H)]},passo(){S.p.forEach(passoPainel)},desenhar(){x.fillStyle='#000';x.fillRect(0,0,W,H);S.p.forEach(desenhaPainel);const k=S.p[0];topo(ALG[k.alg].nome+'  ·  '+fmt(k.ops)+' ops');rodape()}},
+ corrida:{grupo:'Ordenação',nome:'Corrida de algoritmos (4 ao mesmo tempo)',desc:'Quatro algoritmos ordenam a mesma pintura embaralhada do mesmo jeito, no mesmo ritmo de operações por segundo. Quem termina primeiro?',
+  params:[SEL('a1','Algoritmo 1',ALGOP,'quick'),SEL('a2','Algoritmo 2',ALGOP,'merge'),SEL('a3','Algoritmo 3',ALGOP,'insertion'),SEL('a4','Algoritmo 4',ALGOP,'bubble'),SEL('pint','Pintura',PINT,'porDoSol'),SEL('modo','Peças',[['grade','Grade de quadrados'],['faixas','Faixas verticais'],['linhas','Pixels de cada linha']],'grade'),N('col','Colunas',4,80,1,12),N('lin','Linhas (grade)',4,40,1,16),N('ops','Operações por quadro',1,400,1,10)],
+  ini(){const pw=W/2,ph=(H-420)/2,y0=260;S.p=[P.a1,P.a2,P.a3,P.a4].map((a,i)=>painel(a,(i%2)*pw,y0+Math.floor(i/2)*ph,pw,ph))},
+  passo(){S.p.forEach(passoPainel)},desenhar(){x.fillStyle='#000';x.fillRect(0,0,W,H);S.p.forEach(desenhaPainel);topo(S.p.filter(p=>p.fim).length+' / 4 finished');rodape()}},
+ mandel:{grupo:'Fractais',nome:'Zoom no conjunto de Mandelbrot',desc:'Zoom contínuo numa borda do conjunto de Mandelbrot: z → z² + c. Quanto mais perto, mais detalhes aparecem, sem fim (até o limite de precisão do computador).',
+  params:[SEL('ponto','Onde dar zoom',[['vale','Vale dos cavalos-marinhos'],['espiral','Espiral'],['mini','Mini Mandelbrot'],['elefante','Vale dos elefantes']],'vale'),N('zv','Velocidade do zoom',0.05,1.2,0.05,0.45),SEL('pal','Cores',[['arco','Arco-íris'],['fogo','Fogo'],['gelo','Gelo']],'arco'),N('res','Resolução (%)',25,100,5,50)],
+  ini(){S.img=null},passo(){},desenhar(){const PT={vale:[-0.743643887037151,0.131825904205330],espiral:[-0.7746806106269039,-0.1374168856037867],mini:[-1.7499935,0.0000006],elefante:[0.282,0.0099]}[P.ponto];const sc=3.2*Math.exp(-P.zv*T);fractal((cx,cy)=>{let zx=0,zy=0,i=0;const M=S.mi;while(i<M&&zx*zx+zy*zy<64){const t=zx*zx-zy*zy+cx;zy=2*zx*zy+cy;zx=t;i++}return i>=M?-1:i+1-Math.log2(Math.log2(zx*zx+zy*zy)/2)},PT[0],PT[1],sc,P.pal);topo('Zoom ×'+fmt(Math.round(3.2/sc)));rodape();S.mi=Math.min(3000,Math.round(120+60*P.zv*T*2.2))},extra(){S.mi=120}},
+ julia:{grupo:'Fractais',nome:'Conjunto de Julia se transformando',desc:'O mesmo z → z² + c, mas agora c muda devagar num círculo. Cada valor de c gera um fractal diferente.',
+  params:[N('rc','Raio de c',0.3,1,0.005,0.7885),N('va','Velocidade',0.02,0.6,0.01,0.12),SEL('pal','Cores',[['arco','Arco-íris'],['fogo','Fogo'],['gelo','Gelo']],'gelo'),N('res','Resolução (%)',25,100,5,50)],
+  ini(){},passo(){},desenhar(){const a=T*P.va+1.2,cr=P.rc*Math.cos(a),ci=P.rc*Math.sin(a);fractal((zx,zy)=>{let i=0;while(i<220&&zx*zx+zy*zy<64){const t=zx*zx-zy*zy+cr;zy=2*zx*zy+ci;zx=t;i++}return i>=220?-1:i+1-Math.log2(Math.log2(zx*zx+zy*zy)/2)},0,0,3.4,P.pal,1.1);topo('c = '+cr.toFixed(3)+(ci<0?' − ':' + ')+Math.abs(ci).toFixed(3)+'i');rodape();if(Math.floor(T*4)!=S.ul){S.ul=Math.floor(T*4);tom(freqDe((Math.sin(a)+1)/2),.06)}}},
+ caos:{grupo:'Fractais',nome:'Jogo do caos',desc:'Escolha um vértice ao acaso e ande uma fração do caminho até ele. Repita milhares de vezes: do acaso puro nasce um fractal perfeito.',
+  params:[N('lados','Vértices',3,8,1,3),N('frac','Fração do caminho',0.3,0.75,0.005,0.5),SEL('regra','Regra',[['livre','Qualquer vértice'],['naoRepete','Não repetir o anterior'],['naoVizinho','Não ir ao vizinho do anterior']],'livre'),N('ppq','Pontos por quadro',1,20000,1,40),N('acel','Aceleração',1,1.2,0.005,1.03)],
+  ini(){S.cam=camada();S.n=0;S.px=W/2;S.py=H/2;S.ult=-1;S.vs=[...Array(P.lados)].map((_,i)=>[W/2+430*Math.cos(-Math.PI/2+i*TAU/P.lados),1000+430*Math.sin(-Math.PI/2+i*TAU/P.lados)*(P.lados==3?1.15:1)]);S.q=P.ppq},
+  passo(){const g=S.cam.getContext('2d');const L=P.lados;for(let k=0;k<S.q;k++){let v=ri(L);if(P.regra=='naoRepete'&&v==S.ult)continue;if(P.regra=='naoVizinho'&&S.ult>=0&&(v==(S.ult+1)%L||v==(S.ult+L-1)%L))continue;S.ult=v;S.px+=(S.vs[v][0]-S.px)*P.frac;S.py+=(S.vs[v][1]-S.py)*P.frac;S.n++;if(S.n>20){g.fillStyle='hsl('+(v*360/L+20)+',90%,62%)';g.fillRect(S.px,S.py,2,2)}if(k==0)tom(freqDe(v/L),.08)}S.q=Math.min(30000,S.q*P.acel)},
+  desenhar(){x.fillStyle='#000';x.fillRect(0,0,W,H);x.drawImage(S.cam,0,0);x.fillStyle='#fff';S.vs.forEach(v=>{x.beginPath();x.arc(v[0],v[1],10,0,TAU);x.fill()});topo(fmt(S.n)+' random jumps');rodape()}},
+ feto:{grupo:'Fractais',nome:'Samambaia de Barnsley',desc:'Quatro regras simples, escolhidas ao acaso com probabilidades fixas, desenham uma folha de samambaia.',
+  params:[N('ppq','Pontos por quadro',10,20000,10,150),N('acel','Aceleração',1,1.2,0.005,1.05),N('vento','Curvatura',-0.06,0.06,0.005,0)],
+  ini(){S.cam=camada();S.n=0;S.fx=0;S.fy=0;S.q=P.ppq},
+  passo(){const g=S.cam.getContext('2d');for(let k=0;k<S.q;k++){const r=R();let a,b,cc,d,f;const vx=S.fx,vy=S.fy;if(r<.01){S.fx=0;S.fy=.16*vy}else if(r<.86){S.fx=.85*vx+(.04+P.vento)*vy;S.fy=-.04*vx+.85*vy+1.6}else if(r<.93){S.fx=.2*vx-.26*vy;S.fy=.23*vx+.22*vy+1.6}else{S.fx=-.15*vx+.28*vy;S.fy=.26*vx+.24*vy+.44}S.n++;g.fillStyle='hsl('+(100+S.fy*4)+',80%,'+(35+S.fy*3)+'%)';g.fillRect(W/2+S.fx*150,1720-S.fy*150,2,2);if(k==0)tom(freqDe(S.fy/10),.06)}S.q=Math.min(30000,S.q*P.acel)},
+  desenhar(){x.fillStyle='#050805';x.fillRect(0,0,W,H);x.drawImage(S.cam,0,0);topo(fmt(S.n)+' points');rodape()}},
+ arvore:{grupo:'Fractais',nome:'Árvore fractal',desc:'Cada galho se divide em dois galhos menores, girados. Mudando só o ângulo, a árvore vira outra.',
+  params:[N('prof','Profundidade máxima',4,14,1,12),N('ang','Ângulo inicial (°)',5,90,1,25),N('osc','Oscilação do ângulo (°)',0,60,1,20),N('enc','Encolhimento',0.55,0.8,0.01,0.7),N('cresc','Níveis por segundo',0.2,4,0.1,1)],
+  ini(){S.nv=0},passo(){const nv=Math.min(P.prof,Math.floor(T*P.cresc)+1);if(nv!=S.nv){S.nv=nv;tom(freqDe(nv/P.prof),.12)}},
+  desenhar(){x.fillStyle='#0a0710';x.fillRect(0,0,W,H);const a=(P.ang+P.osc*Math.sin(T*.5))*Math.PI/180;let galhos=0;const rec=(px,py,dir,len,n)=>{if(n>S.nv)return;const qx=px+Math.cos(dir)*len,qy=py+Math.sin(dir)*len;x.strokeStyle='hsl('+(25+n*22)+',80%,'+(40+n*3)+'%)';x.lineWidth=Math.max(1,(S.nv-n+1)*2.2);x.beginPath();x.moveTo(px,py);x.lineTo(qx,qy);x.stroke();galhos++;rec(qx,qy,dir-a,len*P.enc,n+1);rec(qx,qy,dir+a,len*P.enc,n+1)};x.lineCap='round';rec(W/2,1700,-Math.PI/2,380,1);topo(fmt(galhos)+' branches');rodape()}},
+ koch:{grupo:'Fractais',nome:'Floco de neve de Koch',desc:'Cada lado ganha um "bico" no meio. A cada nível o perímetro cresce 4/3, mas a área nunca passa de um limite: perímetro infinito numa área finita.',
+  params:[N('max','Nível máximo',1,7,1,6),N('seg','Segundos por nível',1,10,0.5,4)],
+  ini(){S.nv=-1},passo(){const nv=Math.min(P.max,Math.floor(T/P.seg));if(nv!=S.nv){S.nv=nv;tom(freqDe(nv/P.max),.14)}},
+  desenhar(){x.fillStyle='#050a14';x.fillRect(0,0,W,H);const r=420,cy=1000;let pts=[0,1,2].map(i=>[W/2+r*Math.cos(-Math.PI/2+i*TAU/3),cy+r*Math.sin(-Math.PI/2+i*TAU/3)]);for(let n=0;n<S.nv;n++){const q=[];for(let i=0;i<pts.length;i++){const[a1,b1]=pts[i],[a2,b2]=pts[(i+1)%pts.length],dx=(a2-a1)/3,dy=(b2-b1)/3;const p1=[a1+dx,b1+dy],p2=[a1+2*dx,b1+2*dy],pk=[p1[0]+dx*.5+dy*Math.sqrt(3)/2,p1[1]+dy*.5-dx*Math.sqrt(3)/2];q.push([a1,b1],p1,pk,p2)}pts=q}x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();x.fillStyle='rgba(120,190,255,.18)';x.fill();x.strokeStyle='#bfe3ff';x.lineWidth=3;x.stroke();topo('Level '+S.nv+' · perimeter ×'+(Math.pow(4/3,S.nv)).toFixed(2));rodape()}},
+ pi:{grupo:'Estatística',nome:'Calculando π com dardos (Monte Carlo)',desc:'Dardos caem ao acaso num quadrado com um círculo dentro. A fração que cai no círculo vezes 4 se aproxima de π.',
+  params:[N('ppq','Dardos por quadro',1,5000,1,3),N('acel','Aceleração',1,1.2,0.005,1.04)],
+  ini(){S.cam=camada();S.n=0;S.d=0;S.hist=[];S.q=P.ppq},
+  passo(){const g=S.cam.getContext('2d'),L=860,x0=(W-L)/2,y0=300;for(let k=0;k<Math.floor(S.q);k++){const u=R(),v=R(),den=(u-.5)**2+(v-.5)**2<=.25;S.n++;if(den)S.d++;g.fillStyle=den?'#4ade80':'#f87171';g.fillRect(x0+u*L-2,y0+v*L-2,4,4);if(k==0)tom(den?520:300,.07)}S.q=Math.min(20000,S.q*P.acel);S.hist.push(4*S.d/S.n)},
+  desenhar(){x.fillStyle='#07090f';x.fillRect(0,0,W,H);const L=860,x0=(W-L)/2,y0=300;x.drawImage(S.cam,0,0);x.strokeStyle='#fff';x.lineWidth=3;x.strokeRect(x0,y0,L,L);x.beginPath();x.arc(W/2,y0+L/2,L/2,0,TAU);x.stroke();const est=S.n?4*S.d/S.n:0;texto('π ≈ '+est.toFixed(5),W/2,1290,84,'#ffd166');texto(fmt(S.n)+' darts',W/2,1385,44,'#cbd5e1',undefined,500);const gx=90,gy=1460,gw=W-180,gh=280;x.strokeStyle='#334155';x.lineWidth=2;x.strokeRect(gx,gy,gw,gh);const yv=v=>gy+gh/2-(v-Math.PI)*gh*1.2;x.strokeStyle='#ffd166';x.setLineDash([10,8]);x.beginPath();x.moveTo(gx,yv(Math.PI));x.lineTo(gx+gw,yv(Math.PI));x.stroke();x.setLineDash([]);x.strokeStyle='#60a5fa';x.lineWidth=3;x.beginPath();const h=S.hist;h.forEach((v,i)=>{const px=gx+i/Math.max(1,h.length-1)*gw,py=Math.max(gy,Math.min(gy+gh,yv(v)));i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();topo('');rodape()}},
+ passeio:{grupo:'Estatística',nome:'Passeios aleatórios',desc:'Centenas de pontos jogam uma moeda a cada passo: esquerda ou direita. Ninguém sabe onde cada um vai parar, mas juntos eles formam a curva normal, e a largura cresce com a raiz do número de passos.',
+  params:[N('n','Caminhantes',20,3000,10,600),N('pq','Passos por quadro',1,10,1,2)],
+  ini(){S.w=new Float64Array(P.n);S.passos=0;S.cam=camada()},
+  passo(){const g=S.cam.getContext('2d');g.fillStyle='rgba(0,0,0,.03)';g.fillRect(0,0,W,H);for(let k=0;k<P.pq;k++){for(let i=0;i<S.w.length;i++)S.w[i]+=R()<.5?-1:1;S.passos++}const y=280+Math.min(900,S.passos*1.2);for(let i=0;i<S.w.length;i++){g.fillStyle='hsla('+(i*7%360)+',90%,60%,.8)';g.fillRect(W/2+S.w[i]*9-1,y,3,3)}if(S.passos%8==0)tom(freqDe(Math.min(1,Math.sqrt(S.passos)/40)),.07)},
+  desenhar(){x.fillStyle='#000';x.fillRect(0,0,W,H);x.drawImage(S.cam,0,0);const bins=new Array(60).fill(0),bw=W/60;for(const v of S.w){const b=Math.floor((W/2+v*9)/bw);if(b>=0&&b<60)bins[b]++}const mx=Math.max(...bins,1);for(let b=0;b<60;b++){const h=bins[b]/mx*420;x.fillStyle='hsl('+(200+b*2)+',80%,60%)';x.fillRect(b*bw+2,1780-h,bw-4,h)}const sd=Math.sqrt(S.passos)*9;x.strokeStyle='#ffd166';x.lineWidth=3;x.beginPath();for(let px=0;px<=W;px+=6){const z=(px-W/2)/(sd||1),py=1780-420*Math.exp(-z*z/2)*(S.passos?1:0);px?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();topo(fmt(S.passos)+' coin flips each');rodape()}}
+};
+/* ---------- painéis de ordenação ---------- */
+function painel(alg,px,py,pw,ph){
+ const m=10,iw=pw-2*m,ih=ph-2*m-70,img=pintura(P.pint,Math.round(iw),Math.round(ih));
+ const p={alg,px:px+m,py:py+m+70,pw:iw,ph:ih,img,ops:0,fim:false,tFim:null,flash:0};
+ if(P.modo=="linhas"){semear(+$("seed").value);const cols=Math.round(P.col),rows=Math.round(cols*ih/iw);const sm=document.createElement('canvas');sm.width=cols;sm.height=rows;sm.getContext('2d').drawImage(img,0,0,cols,rows);p.src=sm.getContext('2d').getImageData(0,0,cols,rows).data;p.cols=cols;p.rows=rows;p.out=new ImageData(cols,rows);p.sm=sm;p.K=[];p.G=[];for(let r=0;r<rows;r++){const K=mk(embaralhar(cols));p.K.push(K);p.G.push(ALG[alg].f(K))}}
+ else{const cols=Math.round(P.col),rows=P.modo=='faixas'?1:Math.round(P.lin);p.cols=cols;p.rows=rows;semear(+$('seed').value);const K=mk(embaralhar(cols*rows));p.K=[K];p.G=[ALG[alg].f(K)]}
+ return p}
+function passoPainel(p){if(p.fim)return;let vivos=0;const q=Math.max(1,Math.round(P.ops*(+$('vel').value)));
+ for(let r=0;r<p.G.length;r++){const K=p.K[r];if(K.fim)continue;for(let k=0;k<q;k++){if(p.G[r].next().done){K.fim=true;K.h=[];break}}if(!K.fim)vivos++}
+ p.ops=p.K.reduce((s,K)=>s+K.c+K.w,0);const K0=p.K.find(K=>!K.fim)||p.K[0];const n=K0.a.length;tom(freqDe(K0.v/n),.06);
+ if(!vivos){p.fim=true;p.tFim=T;p.flash=1;tom(880,.15)}}
+function desenhaPainel(p){
+ if(P.modo=='linhas'){const d=p.out.data,s=p.src,c=p.cols;for(let r=0;r<p.rows;r++){const a=p.K[r].a;for(let i=0;i<c;i++){const o=(r*c+i)*4,q=(r*c+a[i])*4;d[o]=s[q];d[o+1]=s[q+1];d[o+2]=s[q+2];d[o+3]=255}}p.sm.getContext('2d').putImageData(p.out,0,0);x.imageSmoothingEnabled=false;x.drawImage(p.sm,p.px,p.py,p.pw,p.ph);x.imageSmoothingEnabled=true}
+ else{const K=p.K[0],a=K.a,c=p.cols,tw=p.pw/c,th=p.ph/p.rows;for(let i=0;i<a.length;i++){const v=a[i];x.drawImage(p.img,(v%c)*tw,Math.floor(v/c)*th,tw,th,p.px+(i%c)*tw,p.py+Math.floor(i/c)*th,tw+.5,th+.5)}
+  if(!p.fim){x.strokeStyle='#fff';x.lineWidth=4;K.h.forEach(i=>x.strokeRect(p.px+(i%c)*tw+2,p.py+Math.floor(i/c)*th+2,tw-4,th-4))}}
+ if(p.flash>0){x.fillStyle='rgba(255,255,255,'+p.flash*.5+')';x.fillRect(p.px,p.py,p.pw,p.ph);p.flash=Math.max(0,p.flash-.04)}
+ x.strokeStyle=p.fim?'#4ade80':'#2a2f3b';x.lineWidth=p.fim?6:2;x.strokeRect(p.px,p.py,p.pw,p.ph);
+ if(S.p.length>1){const cx=p.px+p.pw/2;texto(ALG[p.alg].nome,cx,p.py-48,38);texto(p.fim?'✓ done · '+fmt(p.ops)+' ops':fmt(p.ops)+' ops',cx,p.py-14,30,p.fim?'#4ade80':'#cbd5e1',undefined,500)}}
+/* ---------- fractais ---------- */
+function camada(){const cv=document.createElement('canvas');cv.width=W;cv.height=H;return cv}
+let FB=null;
+function fractal(fn,cx,cy,sc,palK,yf=1){const q=P.res/100,w=Math.round(W*q),h=Math.round(H*q);if(!FB||FB.width!=w){FB=document.createElement('canvas');FB.width=w;FB.height=h;FB.dat=FB.getContext('2d').createImageData(w,h)}const d=FB.dat.data,px=sc/w,off=(T*.03)%1;for(let j=0;j<h;j++){const yy=cy+(j-h/2)*px*yf;for(let i=0;i<w;i++){const v=fn(cx+(i-w/2)*px,yy),o=(j*w+i)*4;if(v<0){d[o]=d[o+1]=d[o+2]=0}else{const u=palK=='arco'?((Math.sqrt(v)*.13+off)%1):1-Math.exp(-v/14);const c=pal(u,palK);d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2]}d[o+3]=255}}FB.getContext('2d').putImageData(FB.dat,0,0);x.drawImage(FB,0,0,W,H)}
+/* ---------- interface ---------- */
+const tipo=$('tipo');let grupo=null,og;for(const k in SIMS){if(SIMS[k].grupo!=grupo){grupo=SIMS[k].grupo;og=document.createElement('optgroup');og.label=grupo;tipo.appendChild(og)}const o=document.createElement('option');o.value=k;o.textContent=SIMS[k].nome;og.appendChild(o)}
+function montarParams(vals={}){const s=SIMS[tipo.value],box=$('params');box.innerHTML='';$('desc').textContent=s.desc;$('foto').style.display=s.params.some(p=>p.id=='pint')?'':'none';
+ for(const p of s.params){const l=document.createElement('label');const v=vals[p.id]??p.val;if(p.ops){l.innerHTML=p.nome+'<select data-k="'+p.id+'">'+p.ops.map(o=>'<option value="'+o[0]+'"'+(o[0]==v?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'}else{l.innerHTML=p.nome+' <span class="v"></span><input type="range" data-k="'+p.id+'" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'">'}box.appendChild(l)}
+ box.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{lerParams();if(e.tagName=='SELECT'||['col','lin','modo','lados','regra','n'].includes(e.dataset.k))reiniciar()});lerParams()}
+function lerParams(){P={};$('params').querySelectorAll('[data-k]').forEach(e=>{P[e.dataset.k]=e.tagName=='SELECT'?e.value:+e.value;if(e.type=='range')e.parentNode.querySelector('.v').textContent=e.value});['vel','volume'].forEach(k=>$('v_'+k).textContent=$(k).value);if(master)master.gain.value=+$('volume').value}
+function reiniciar(){T=0;S={};ultSom=-1;semear(+$('seed').value);const s=SIMS[tipo.value];s.ini();s.extra&&s.extra();semear(+$('seed').value*7+3)}
+function passo(){const s=SIMS[tipo.value];s.passo();T+=1/30}
+function desenhar(){SIMS[tipo.value].desenhar()}
+tipo.onchange=()=>{montarParams();reiniciar()};['vel','volume'].forEach(k=>$(k).oninput=lerParams);$('seed').onchange=reiniciar;$('txt').oninput=()=>{};
+$('ini').onclick=()=>{audio();reiniciar()};$('som').onclick=e=>{somOn=!somOn;e.target.textContent='Som: '+(somOn?'ligado':'desligado')};$('padrao').onclick=()=>{montarParams();reiniciar()};
+$('arq').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{fotoUser=im;const sel=$('params').querySelector('[data-k=pint]');if(sel)sel.value='foto';lerParams();reiniciar()};im.src=URL.createObjectURL(f)};
+c.onclick=()=>audio();
+$('link').onclick=()=>{const q=new URLSearchParams({tipo:tipo.value,seed:$('seed').value,vel:$('vel').value,txt:$('txt').value,...P});const u=location.origin+location.pathname+'#'+q;navigator.clipboard?.writeText(u);$('st').textContent='Link copiado.'};
+$('grav').onclick=()=>{audio();reiniciar();const st=c.captureStream(30);dest.stream.getAudioTracks().forEach(t=>st.addTrack(t));const p=[],r=new MediaRecorder(st,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm'});r.ondataavailable=e=>e.data.size&&p.push(e.data);
+ r.onstop=()=>{const u=URL.createObjectURL(new Blob(p,{type:'video/webm'}));const a=document.createElement('a');a.href=u;a.download='matematica-'+tipo.value+'-'+Date.now()+'.webm';a.click();$('st').textContent='Vídeo baixado.';$('grav').disabled=false};
+ $('grav').disabled=true;$('st').textContent='Gravando…';r.start();setTimeout(()=>r.stop(),(+$('dur').value)*1000)};
+/* link com ajustes */
+const hq=new URLSearchParams(location.hash.slice(1));if(hq.get('tipo')&&SIMS[hq.get('tipo')])tipo.value=hq.get('tipo');['seed','vel','txt'].forEach(k=>hq.get(k)!=null&&($(k).value=hq.get(k)));
+const vals={};hq.forEach((v,k)=>vals[k]=v);montarParams(vals);reiniciar();
+let acc=0,ant=performance.now();function loop(n){acc+=Math.min(.1,(n-ant)/1000);ant=n;while(acc>=1/30){passo();acc-=1/30}desenhar();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>

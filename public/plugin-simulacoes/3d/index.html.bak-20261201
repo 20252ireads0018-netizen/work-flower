@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulações Físicas 3D · Web-Sight</title>
+<meta name="description" content="Simulações físicas 3D satisfatórias no navegador: ímã atraindo esferas de aço, bola de demolição, chuva de bolas, dominós. Ajuste os parâmetros, compare valores e grave o vídeo vertical com som.">
+<link rel="icon" href="../../favicon-32.png"><meta name="theme-color" content="#08090d">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08090d;color:#e6e7eb;font:14px/1.4 system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:310px;padding:1rem;border-right:1px solid #1d212b;display:flex;flex-direction:column;gap:.65rem;overflow:auto;max-height:100vh}
+h1{font-size:1.1rem;margin:0}h1 small{display:block;color:#8a8f9c;font-weight:400;font-size:.75rem;margin-top:.2rem}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#ff8597;margin:.4rem 0 0}
+nav{display:flex;gap:.4rem}nav a{flex:1;text-align:center;padding:.45rem;border-radius:8px;border:1px solid #2a2f3b;color:#e6e7eb;text-decoration:none}nav a.on{background:#ff5d73;border-color:#ff5d73}
+label{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:#a9adb8}label .v{float:right;color:#e6e7eb}
+select,input{background:#12151c;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.45rem;font:inherit}
+input[type=range]{padding:0;accent-color:#ff5d73}input[type=color]{padding:2px;height:34px;width:100%}
+.l{display:flex;gap:.5rem;flex-wrap:wrap}button{background:#1a1e27;color:#e6e7eb;border:1px solid #2a2f3b;border-radius:8px;padding:.55rem .8rem;cursor:pointer;font:inherit}
+button:hover{border-color:#ff5d73}button.p{background:#ff5d73;border-color:#ff5d73;color:#fff}button.rec{background:#c81e3a;border-color:#c81e3a;color:#fff}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem}#desc,#st{font-size:.78rem;color:#8a8f9c;margin:0}
+main{flex:1;display:grid;place-items:center;padding:1rem}canvas#c{max-height:calc(100vh - 2rem);max-width:100%;border-radius:12px;background:#000;aspect-ratio:9/16}
+a{color:#8fb3ff}@media(max-width:760px){body{flex-direction:column}aside{width:auto;border:0;max-height:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","cannon-es":"./lib/cannon-es.js"}}</script>
+</head><body>
+<aside>
+<nav><a href="../">2D</a><a class="on" href="./">3D</a></nav>
+<h1>Simulações Físicas 3D<small>Estúdio 3D, física real e som. Compare valores e grave.</small></h1>
+<label>Simulação<select id="tipo"></select></label>
+<p id="desc"></p>
+<h2>Parâmetros</h2>
+<div id="params" class="grade"></div>
+<label>Comparar valores de "<span id="nomeSeq"></span>" (separe por vírgula; vazio = um só)<input id="seq" placeholder="Ex.: 10, 50, 200"></label>
+<label>Segundos por valor <span class="v" id="v_seg"></span><input id="seg" type="range" min="4" max="30" step="1" value="12"></label>
+<h2>Estúdio</h2>
+<div class="grade">
+<label>Fundo<input id="fundo" type="color" value="#c8743c"></label>
+<label>Cor dos objetos<input id="corObj" type="color" value="#2f5fd0"></label>
+<label>Giro da câmera <span class="v" id="v_giro"></span><input id="giro" type="range" min="-1" max="1" step="0.05" value="0.15"></label>
+<label>Zoom <span class="v" id="v_zoom"></span><input id="zoom" type="range" min="0.6" max="1.6" step="0.05" value="1"></label>
+<label>Câmera lenta <span class="v" id="v_lento"></span><input id="lento" type="range" min="0.2" max="1" step="0.05" value="1"></label>
+<label>Volume <span class="v" id="v_volume"></span><input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+</div>
+<label>Rótulo extra (opcional) <input id="txt" maxlength="40" placeholder="Ex.: ???"></label>
+<label>Duração da gravação (s) <input id="dur" type="number" min="5" max="180" value="36"></label>
+<div class="l"><button class="p" id="ini">Reiniciar</button><button id="som">Som: ligado</button><button id="padrao">Padrão</button></div>
+<div class="l"><button class="rec" id="grav">● Gravar vídeo</button></div>
+<p id="st">A gravação sai em WebM 1080×1920 com o som.</p>
+<p style="font-size:.75rem;color:#6b7080;margin:0">Feito pela <a href="https://websight.com.br/">Web-Sight</a></p>
+</aside>
+<main><canvas id="c" width="1080" height="1920"></canvas></main>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import {RoomEnvironment} from './lib/RoomEnvironment.js';
+import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
+const $=id=>document.getElementById(id),W=1080,H=1920,out=$('c'),ctx=out.getContext('2d');
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H,false);R.setPixelRatio(1);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(R),ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;
+let scene,cam,world,objs=[],S={},P={},tf=0,seqI=0,segT=0;
+/* ---------- som ---------- */
+let A=null,dest=null,master=null,somOn=true,ult=0;window.EV=[];
+function audio(){if(!A){A=new(window.AudioContext||window.webkitAudioContext)();dest=A.createMediaStreamDestination();master=A.createGain();master.connect(A.destination);master.connect(dest)}master.gain.value=+$('volume').value;return A}
+function som(tipo,v){window.EV.push([tf,tipo,v]);if(!somOn||!A||!A.createBufferSource)return;const n=A.currentTime;if(n-ult<.02)return;ult=n;const d=tipo=='metal'?.12:.09,b=A.createBuffer(1,A.sampleRate*d,A.sampleRate),a=b.getChannelData(0);const f=tipo=='metal'?2400:tipo=='madeira'?900:260;for(let i=0;i<a.length;i++){const t=i/A.sampleRate;a[i]=(Math.sin(2*Math.PI*f*t)*.6+(Math.random()*2-1)*.4)*Math.exp(-t*(tipo=='metal'?35:55))}const s=A.createBufferSource(),g=A.createGain();s.buffer=b;g.gain.value=Math.min(.5,v*.06);s.connect(g);g.connect(master);s.start()}
+/* ---------- estúdio ---------- */
+function estudio(){scene=new THREE.Scene();const fc=new THREE.Color($('fundo').value);scene.background=fc;scene.fog=new THREE.Fog(fc,18,48);scene.environment=ENV;
+ cam=new THREE.PerspectiveCamera(32,W/H,.1,200);
+ const ch=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:fc,roughness:1}));ch.rotation.x=-Math.PI/2;ch.receiveShadow=true;scene.add(ch);
+ scene.add(new THREE.HemisphereLight(0xffffff,fc,.6));const L=new THREE.DirectionalLight(0xffffff,2.2);L.position.set(5,12,7);L.castShadow=true;L.shadow.mapSize.set(2048,2048);L.shadow.radius=6;L.shadow.bias=-.0004;Object.assign(L.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40});scene.add(L);
+ world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});world.broadphase=new CANNON.SAPBroadphase(world);world.allowSleep=false;world.solver.iterations=15;
+ world.defaultContactMaterial.friction=.4;world.defaultContactMaterial.restitution=.25;
+ const chao=new CANNON.Body({mass:0,shape:new CANNON.Plane()});chao.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(chao);objs=[]}
+const metal=(c)=>new THREE.MeshStandardMaterial({color:c,metalness:1,roughness:.18});
+const fosco=(c)=>new THREE.MeshStandardMaterial({color:c,metalness:0,roughness:.45});
+function add(body,mesh,tipo='madeira'){world.addBody(body);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);objs.push([body,mesh]);body.tipo=tipo;
+ body.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(v>1.2)som(body.tipo,v)});return body}
+function esfera(r,m,pos,mat,tipo){return add(new CANNON.Body({mass:m,shape:new CANNON.Sphere(r),position:new CANNON.Vec3(...pos),linearDamping:.01}),new THREE.Mesh(new THREE.SphereGeometry(r,24,16),mat),tipo)}
+function caixa(sx,sy,sz,m,pos,mat,tipo){return add(new CANNON.Body({mass:m,shape:new CANNON.Box(new CANNON.Vec3(sx/2,sy/2,sz/2)),position:new CANNON.Vec3(...pos)}),new THREE.Mesh(new RoundedBoxGeometry(sx,sy,sz,3,Math.min(sx,sy,sz)*.12),mat),tipo)}
+const cores=()=>{const b=new THREE.Color($('corObj').value),h={};b.getHSL(h);return i=>new THREE.Color().setHSL((h.h+i*.13)%1,h.s,h.l)};
+/* ---------- cenas ---------- */
+const N=(id,nome,min,max,step,val)=>({id,nome,min,max,step,val});
+const CENAS={
+ima:{nome:'Ímã atraindo esferas de aço',desc:'Um ímã suspenso puxa dezenas de esferas de aço. Compare a força.',fundo:'#c8743c',p:[N('forca','Força do ímã',1,300,1,50),N('n','Esferas',10,300,5,120),N('r','Raio da esfera (cm)',5,30,1,15),N('altura','Altura do ímã (m)',1,5,.1,2.6)],seq:'forca',rotulo:()=>P.forca+' Magnet Force',
+ cam:[0,3.2,12.5],olha:[0,1.6,0],
+ init(){const r=P.r/100;S.ima=caixa(1.3,1.1,1.3,0,[0,P.altura,0],new THREE.MeshStandardMaterial({color:0x3b3f46,metalness:.85,roughness:.35}),'metal');const ac=metal(0xd5dbe6);let k=0;const lado=Math.ceil(Math.sqrt(P.n));for(let i=0;i<lado&&k<P.n;i++)for(let j=0;j<lado&&k<P.n;j++,k++)esfera(r,.2,[(i-lado/2)*r*2.6+Math.random()*.02,r,(j-lado/2)*r*2.6+Math.random()*.02],ac,'metal')},
+ passo(){if(segT<45)return;const b0=S.ima.position;for(const[b]of objs){if(b===S.ima)continue;const cx=Math.max(b0.x-.65,Math.min(b0.x+.65,b.position.x)),cy=Math.max(b0.y-.55,Math.min(b0.y+.55,b.position.y)),cz=Math.max(b0.z-.65,Math.min(b0.z+.65,b.position.z));const dx=cx-b.position.x,dy=cy-b.position.y,dz=cz-b.position.z,d2=dx*dx+dy*dy+dz*dz+.03,d=Math.sqrt(d2),f=Math.min(P.forca*.35/d2,P.forca*1.5);b.applyForce(new CANNON.Vec3(dx/d*f,dy/d*f,dz/d*f))}}},
+demolicao:{nome:'Bola de demolição',desc:'Uma bola presa numa corrente derruba um muro de blocos. Compare a massa.',fundo:'#2b2d31',p:[N('massa','Massa da bola (kg)',1,500,1,100),N('elos','Elos da corrente',6,40,1,18),N('cols','Colunas do muro',2,10,1,5),N('linhas','Linhas do muro',2,12,1,7),N('angulo','Ângulo de soltura',20,90,1,70),N('bloco','Massa de cada bloco (kg)',.5,20,.5,4)],seq:'massa',rotulo:()=>P.massa+'kg',
+ cam:[11,5.2,15],olha:[-.4,3.4,0],
+ init(){world.solver.iterations=40;const topo=new CANNON.Vec3(.35,7.4,0);const anc=new CANNON.Body({mass:0,position:topo});world.addBody(anc);const L=.22,a=P.angulo*Math.PI/180,ac=metal(0xb8bcc4);let prev=anc;
+  for(let i=1;i<=P.elos;i++){const p=[topo.x-Math.sin(a)*L*i,topo.y-Math.cos(a)*L*i*1,0];const e=esfera(.07,Math.max(.3,P.massa/30),p,ac,'metal');world.addConstraint(new CANNON.DistanceConstraint(prev,e,L));prev=e}
+  const pb=[topo.x-Math.sin(a)*L*(P.elos+3),topo.y-Math.cos(a)*L*(P.elos+3),0];const bola=esfera(.45,P.massa,pb,new THREE.MeshStandardMaterial({color:0x1d1f24,metalness:.9,roughness:.3}),'metal');world.addConstraint(new CANNON.DistanceConstraint(prev,bola,L*3));
+  const c=cores(),s=.5;for(let y=0;y<P.linhas;y++)for(let x=0;x<P.cols;x++)caixa(s,s,s,P.bloco,[1.1,s/2+y*s*1.001,(x-(P.cols-1)/2)*s*1.01],fosco(c(x+y)),'madeira')},passo(){}},
+chuva:{nome:'Chuva de bolas num copo',desc:'Bolas coloridas caem dentro de um recipiente de vidro até encher.',fundo:'#d9a9c8',p:[N('total','Total de bolas',20,1500,10,600),N('taxa','Bolas por segundo',5,120,5,40),N('r','Raio (cm)',6,30,1,12),N('largura','Largura do copo (m)',1,4,.1,2.2)],seq:'total',rotulo:()=>S.cont+' / '+P.total+' balls',
+ cam:[0,4.2,13],olha:[0,1.9,0],
+ init(){S.cont=0;S.acc=0;world.defaultContactMaterial.restitution=.08;const w=P.largura,h=3.4,t=.06,vid=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.2,roughness:.05,transparent:true,opacity:.22,depthWrite:false});
+  for(const[sx,sz,x,z]of[[w,t,0,w/2],[w,t,0,-w/2],[t,w,w/2,0],[t,w,-w/2,0]]){const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(sx/2,h/2,sz/2)),position:new CANNON.Vec3(x,h/2,z)});world.addBody(b);const m=new THREE.Mesh(new THREE.BoxGeometry(sx,h,sz),vid);m.position.set(x,h/2,z);scene.add(m)}S.c=cores()},
+ passo(dt){if(S.cont>=P.total)return;S.acc+=P.taxa*dt;while(S.acc>=1&&S.cont<P.total){S.acc--;const r=P.r/100*(.8+Math.random()*.4);const q=P.largura/2-.3,bb=esfera(r,.05,[(Math.random()*2-1)*q,4.6+(S.cont%6)*.4,(Math.random()*2-1)*q],fosco(S.c(S.cont%7)),'bola');bb.linearDamping=.08;S.cont++}}},
+domino:{nome:'Espiral de dominós',desc:'Uma espiral de dominós cai em cadeia.',fundo:'#3d8a7a',p:[N('n','Dominós',20,400,10,160),N('voltas','Voltas da espiral',1,6,.5,3),N('alto','Altura do dominó (cm)',30,90,5,60)],seq:'n',rotulo:()=>P.n+' dominoes',
+ cam:[0,12.5,12.5],olha:[0,0,.3],
+ init(){const h=P.alto/100,c=cores(),n=P.n,tot=P.voltas*2*Math.PI;let k=0;for(let i=0;i<n;i++){const th=tot*(1-i/n)+.6,rr=.6+th*.26,x=Math.cos(th)*rr,z=Math.sin(th)*rr,b=caixa(h*.5,h,h*.12,.3,[x,h/2,z],fosco(c(Math.floor(i/8))),'madeira');b.quaternion.setFromEuler(0,-th,0);if(i==0)S.pri=b}
+  S.pri.applyImpulse(new CANNON.Vec3(0,0,0),new CANNON.Vec3(0,0,0));S.empurra=1},
+ passo(){if(S.empurra&&segT>30){S.empurra=0;const q=S.pri.quaternion,f=q.vmult(new CANNON.Vec3(0,0,-.35));S.pri.applyImpulse(f,S.pri.position.vadd(new CANNON.Vec3(0,P.alto/100*.4,0)))}}}
+};
+/* ---------- interface ---------- */
+for(const k in CENAS){const o=document.createElement('option');o.value=k;o.textContent=CENAS[k].nome;$('tipo').appendChild(o)}
+function montar(vals,trocou){const s=CENAS[$('tipo').value];$('desc').textContent=s.desc;if(trocou)$('fundo').value=s.fundo;const box=$('params');box.innerHTML='';P={};
+ for(const p of s.p){const v=vals&&vals[p.id]!=null?+vals[p.id]:p.val;P[p.id]=v;const l=document.createElement('label');l.innerHTML=p.nome+' <span class="v">'+v+'</span>';const i=document.createElement('input');Object.assign(i,{type:'range',min:p.min,max:p.max,step:p.step,value:v});i.oninput=()=>{P[p.id]=+i.value;l.querySelector('.v').textContent=i.value};i.onchange=()=>reiniciar(true);l.appendChild(i);box.appendChild(l)}
+ $('nomeSeq').textContent=s.p.find(p=>p.id==s.seq).nome}
+function valoresSeq(){return $('seq').value.split(',').map(v=>parseFloat(v)).filter(v=>!isNaN(v))}
+function reiniciar(doZero){const s=CENAS[$('tipo').value];if(doZero){seqI=0;tf=0;window.EV=[]}const vs=valoresSeq();if(vs.length)P[s.seq]=vs[seqI%vs.length];segT=0;S={};estudio();s.init();S.ang=0}
+function passo(){const s=CENAS[$('tipo').value],dt=1/60*+$('lento').value;s.passo(dt);world.step(1/60,dt,3);segT++;tf++;
+ const vs=valoresSeq();if(vs.length>1&&segT>=+$('seg').value*60&&seqI<vs.length-1){seqI++;reiniciar(false)}}
+function desenhar(){const s=CENAS[$('tipo').value];for(const[b,m]of objs){m.position.copy(b.position);m.quaternion.copy(b.quaternion)}
+ S.ang=(S.ang||0)+.003*+$('giro').value;const z=1/+$('zoom').value,[cx,cy,cz]=s.cam,ca=Math.cos(S.ang),sa=Math.sin(S.ang);cam.position.set((cx*ca+cz*sa)*z,cy*z,(-cx*sa+cz*ca)*z);cam.lookAt(...s.olha);R.render(scene,cam);
+ ctx.drawImage(R.domElement,0,0);ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.fillStyle='#fff';ctx.font='600 84px system-ui, sans-serif';ctx.fillText(s.rotulo(),W/2,190);
+ const tx=$('txt').value.trim();if(tx){ctx.font='700 70px system-ui';ctx.fillText(tx,W/2,300)}ctx.shadowBlur=0;ctx.font='32px system-ui';ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillText('websight.com.br/simulacoes',W/2,H-70)}
+window.SIM={CENAS,passo,desenhar,reiniciar,montar,get S(){return S},get P(){return P},get objs(){return objs}};
+function loop(){passo();desenhar();requestAnimationFrame(loop)}
+['seg','giro','zoom','lento','volume'].forEach(id=>{const f=()=>{$('v_'+id).textContent=$(id).value;if(id=='volume'&&master)master.gain.value=+$('volume').value};$(id).addEventListener('input',f);f()});
+$('tipo').onchange=()=>{audio();$('seq').value='';montar(null,true);reiniciar(true)};$('ini').onclick=()=>{audio();reiniciar(true)};$('padrao').onclick=()=>{montar(null,true);reiniciar(true)};
+$('seq').onchange=()=>reiniciar(true);$('fundo').onchange=$('corObj').onchange=()=>reiniciar(true);
+$('som').onclick=e=>{somOn=!somOn;e.target.textContent='Som: '+(somOn?'ligado':'desligado')};out.onclick=()=>{audio();A.resume&&A.resume()};
+$('grav').onclick=()=>{audio();reiniciar(true);const st=new MediaStream([...out.captureStream(60).getVideoTracks(),...dest.stream.getAudioTracks()]);const tipo=['video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';const r=new MediaRecorder(st,{mimeType:tipo,videoBitsPerSecond:14e6});const p=[];r.ondataavailable=e=>p.push(e.data);
+ r.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(p,{type:'video/webm'}));a.download='simulacao-3d-'+$('tipo').value+'-'+Date.now()+'.webm';a.click();$('st').textContent='Vídeo baixado.';$('grav').disabled=false};
+ const s=Math.max(5,Math.min(180,+$('dur').value||36));r.start();$('grav').disabled=true;let f=s;$('st').textContent='Gravando… '+f+'s';const iv=setInterval(()=>{f--;$('st').textContent='Gravando… '+f+'s';if(f<=0){clearInterval(iv);r.stop()}},1000)};
+montar(null,true);if(!window.__SEM_LOOP){reiniciar(true);loop()}
+</script></body></html>

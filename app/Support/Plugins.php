@@ -43,8 +43,8 @@ class Plugins
         'memoria' => ['nome' => 'Memória', 'resumo' => 'Cartões de memorização com revisão espaçada.', 'icone' => 'M4 6h12v12H4zM8 3h12v12', 'cor' => '#f59e0b', 'pronto' => false],
         'agenda' => ['nome' => 'Agenda', 'resumo' => 'Agendamentos online para o seu negócio.', 'icone' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'cor' => '#22c55e', 'pronto' => false],
         'cobrancas' => ['nome' => 'Cobranças', 'resumo' => 'Cobranças recorrentes dos seus clientes.', 'icone' => 'M3 7h18v10H3zM3 11h18M7 15h3', 'cor' => '#14b8a6', 'pronto' => false],
-        'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro para escrever devagar e com calma.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => false],
-        'simulacoes' => ['nome' => 'Simulações', 'resumo' => 'Simulações de física e matemática para ver e entender.', 'icone' => 'M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 12c0-4 16-4 16 0s-16 4-16 0M8 5c3-3 11 11 8 14S5 8 8 5', 'cor' => '#ec4899', 'pronto' => false],
+        'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro, imagens no meio do texto e capítulos, como aba e bloco do Work Flower.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => true],
+        'simulacoes' => ['nome' => 'Simulações', 'resumo' => 'Simulações de física 2D e 3D, do espaço e de matemática, como abas e blocos do Work Flower.', 'icone' => 'M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 12c0-4 16-4 16 0s-16 4-16 0M8 5c3-3 11 11 8 14S5 8 8 5', 'cor' => '#ec4899', 'pronto' => true],
     ];
 
     public static function existe(string $slug): bool
