@@ -13,6 +13,8 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        // plugin Cobranças: @brl($centavos) → "R$ 1.234,56"
+        \Illuminate\Support\Facades\Blade::directive('brl', fn (string $e): string => "<?php echo e(\\App\\Plugins\\Cobrancas\\Dinheiro::formatar($e)); ?>");
         if ($this->app->routesAreCached()) {
             return;
         }

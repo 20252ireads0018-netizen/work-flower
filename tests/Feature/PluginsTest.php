@@ -52,7 +52,7 @@ class PluginsTest extends TestCase
     {
         $u = $this->gratuito();
         $this->actingAs($u)->get('/plugins/escritorzinho')->assertRedirect('/plugins');
-        $this->peloApp()->actingAs($u)->post('/plugins/cobrancas/baixar')->assertSessionHas('erro');
+        $this->peloApp()->actingAs($u)->post('/plugins/worldbuilder/baixar')->assertSessionHas('erro');
         $this->assertSame([], Plugins::instalados($u));
     }
 

@@ -9,6 +9,7 @@ use App\Http\Controllers\Plugins\Agenda\ClienteController as AgCliente;
 use App\Http\Controllers\Plugins\Agenda\ConfigController as AgConfig;
 use App\Http\Controllers\Plugins\Agenda\RelatorioController as AgRelatorio;
 use App\Http\Controllers\Plugins\Agenda\ReservaPublicaController as AgPublica;
+use App\Http\Controllers\Plugins\Cobrancas as Cb;
 use Illuminate\Support\Facades\Route;
 
 // Plugins do Work Flower (App\Support\Plugins). Carregado pelo PluginServiceProvider dentro do grupo "web".
@@ -97,6 +98,41 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::get('/relatorio', [AgRelatorio::class, 'index'])->name('relatorio');
     });
 
+    // Cobranças: cobranças recorrentes com Pix (tabelas cb_*; empresa da conta criada na primeira visita)
+    Route::prefix('cobrancas')->name('cobrancas.')->middleware(['plugin:cobrancas', 'cobrancas'])->group(function () {
+        Route::get('/painel', Cb\PainelController::class)->name('painel');
+        Route::get('/clientes/exportar', [Cb\ClienteController::class, 'exportar'])->name('clientes.exportar');
+        Route::resource('clientes', Cb\ClienteController::class);
+        Route::get('/planos', [Cb\PlanoController::class, 'index'])->name('planos.index');
+        Route::post('/planos', [Cb\PlanoController::class, 'store'])->name('planos.store');
+        Route::put('/planos/{plano}', [Cb\PlanoController::class, 'update'])->name('planos.update');
+        Route::delete('/planos/{plano}', [Cb\PlanoController::class, 'destroy'])->name('planos.destroy');
+        Route::post('/clientes/{cliente}/assinaturas', [Cb\AssinaturaController::class, 'store'])->name('assinaturas.store');
+        Route::get('/assinaturas/{assinatura}/editar', [Cb\AssinaturaController::class, 'edit'])->name('assinaturas.edit');
+        Route::put('/assinaturas/{assinatura}', [Cb\AssinaturaController::class, 'update'])->name('assinaturas.update');
+        Route::patch('/assinaturas/{assinatura}/status', [Cb\AssinaturaController::class, 'status'])->name('assinaturas.status');
+        Route::get('/lista/exportar', [Cb\CobrancaController::class, 'exportar'])->name('cobrancas.exportar');
+        Route::post('/lista/gerar', [Cb\CobrancaController::class, 'gerar'])->name('cobrancas.gerar');
+        Route::get('/lista', [Cb\CobrancaController::class, 'index'])->name('cobrancas.index');
+        Route::get('/lista/nova', [Cb\CobrancaController::class, 'create'])->name('cobrancas.create');
+        Route::post('/lista', [Cb\CobrancaController::class, 'store'])->name('cobrancas.store');
+        Route::get('/lista/{cobranca}', [Cb\CobrancaController::class, 'show'])->name('cobrancas.show');
+        Route::get('/lista/{cobranca}/recibo', [Cb\CobrancaController::class, 'recibo'])->name('cobrancas.recibo');
+        Route::post('/lista/{cobranca}/baixa', [Cb\CobrancaController::class, 'baixa'])->name('cobrancas.baixa');
+        Route::post('/lista/{cobranca}/estornar', [Cb\CobrancaController::class, 'estornar'])->name('cobrancas.estornar');
+        Route::post('/lista/{cobranca}/cancelar', [Cb\CobrancaController::class, 'cancelar'])->name('cobrancas.cancelar');
+        Route::post('/lista/{cobranca}/dispensar-aviso', [Cb\CobrancaController::class, 'dispensarAviso'])->name('cobrancas.dispensar');
+        Route::get('/lembretes', [Cb\LembreteController::class, 'index'])->name('lembretes.index');
+        Route::post('/lembretes/{cobranca}', [Cb\LembreteController::class, 'marcar'])->name('lembretes.marcar');
+        Route::get('/relatorios/inadimplencia', [Cb\RelatorioController::class, 'inadimplencia'])->name('relatorios.inadimplencia');
+        Route::get('/relatorios/receita', [Cb\RelatorioController::class, 'receita'])->name('relatorios.receita');
+        Route::get('/configuracoes', [Cb\ConfiguracaoController::class, 'index'])->name('config.index');
+        Route::put('/configuracoes/empresa', [Cb\ConfiguracaoController::class, 'salvarEmpresa'])->name('config.empresa');
+        Route::put('/configuracoes/pix', [Cb\ConfiguracaoController::class, 'pix'])->name('config.pix');
+        Route::put('/configuracoes/cobranca', [Cb\ConfiguracaoController::class, 'cobranca'])->name('config.cobranca');
+        Route::put('/configuracoes/campos', [Cb\ConfiguracaoController::class, 'campos'])->name('config.campos');
+    });
+
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });
 
@@ -118,4 +154,11 @@ Route::prefix('agendar/{slug}')->name('agendar.')->middleware('agenda:publica')-
         Route::post('/r/{codigo}/remarcar', [AgPublica::class, 'remarcar'])->middleware('throttle:6,1');
         Route::post('/r/{codigo}/cancelar', [AgPublica::class, 'cancelar'])->name('cancelar');
     });
+});
+
+// Cobranças: página pública de cada cobrança (o cliente paga pelo Pix de quem cobra)
+Route::prefix('pagar/{codigo}')->name('cobranca.publica.')->group(function () {
+    Route::get('/', [Cb\PublicoController::class, 'cobranca'])->name('cobranca');
+    Route::get('/recibo', [Cb\PublicoController::class, 'recibo'])->name('recibo');
+    Route::post('/paguei', [Cb\PublicoController::class, 'paguei'])->middleware('throttle:6,1')->name('paguei');
 });

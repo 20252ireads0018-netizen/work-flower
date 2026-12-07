@@ -51,6 +51,18 @@ class AbasController extends Controller
                     'relatorio' => ['Relatório', 'plugins.agenda.relatorio'],
                 ],
             ],
+            'cobrancas' => [
+                'titulo' => 'Cobranças',
+                'subtitulo' => 'Cobranças recorrentes dos seus clientes com Pix: assinaturas, lembretes, baixa e relatórios de inadimplência e receita.',
+                'cor' => '#14b8a6',
+                'menu_proprio' => true,
+                'abas' => [
+                    'painel' => ['Painel', 'plugins.cobrancas.painel'],
+                    'lista' => ['Cobranças', 'plugins.cobrancas.cobrancas.index'],
+                    'clientes' => ['Clientes', 'plugins.cobrancas.clientes.index'],
+                    'inadimplencia' => ['Inadimplência', 'plugins.cobrancas.relatorios.inadimplencia'],
+                ],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Mesa de Escrita',
                 'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
