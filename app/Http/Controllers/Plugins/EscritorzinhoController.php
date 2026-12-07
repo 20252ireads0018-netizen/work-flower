@@ -178,11 +178,12 @@ class EscritorzinhoController extends Controller
         return response()->json(['codigo' => $codigo, 'expira_em' => now()->addMinutes(15)->toIso8601String()]);
     }
 
-    /** Endereço do .zip do app para Windows (config services.escritorzinho.zip; .env ESCRITORZINHO_ZIP_URL). */
+    /** Endereço do .zip do app para Windows (config services.escritorzinho.zip; .env ESCRITORZINHO_ZIP_URL). SHA-256 da 2.0.0: 96a7d2a781d44532a5c737c595a4a45c9db61da71c461948aa2da638cc32c3f8 */
     public static function urlZip(): string
     {
         return (string) (config('services.escritorzinho.zip')
-            ?: 'https://github.com/20252ireads0018-netizen/work-flower/releases/download/escritorzinho-v2.0.0/Escritorzinho-2.0.0-win.zip');
+            // em public/downloads (fora do git; .pacote porque o .htaccess do servidor recusa endereços .zip)
+            ?: asset('downloads/escritorzinho-2.0.0-win.pacote'));
     }
 
     /**

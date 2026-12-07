@@ -85,4 +85,19 @@ class PluginsTest extends TestCase
         auth()->logout();
         $this->withToken($tok)->postJson('/api/escritorzinho/sincronizar', [])->assertStatus(401);
     }
+
+    public function test_instalador_do_windows_baixa_o_app_e_deixa_o_codigo_da_conta(): void
+    {
+        $u = $this->gratuito();
+        $r = $this->actingAs($u)->get('/plugins-escritorzinho/windows')->assertOk();
+        $this->assertStringContainsString('Instalar Escritorzinho.cmd', $r->headers->get('Content-Disposition'));
+        preg_match_all('/^>>"%WF%.b64" echo (.*)$/m', $r->getContent(), $m);
+        $ps = base64_decode(implode('', array_map('trim', $m[1])));
+        $this->assertStringContainsString('downloads/escritorzinho-2.0.0-win.pacote', $ps);
+        preg_match("/wf-codigo.txt'\), '([A-Z0-9]{8})'/", $ps, $c);
+        $this->assertNotEmpty($c[1] ?? null);
+        auth()->logout();
+        $this->postJson('/api/escritorzinho/parear', ['codigo' => $c[1]])->assertOk()->assertJsonStructure(['token']);
+        $this->get('/plugins-escritorzinho/windows')->assertRedirect();
+    }
 }
