@@ -20,6 +20,7 @@ class PluginLiberado
             return redirect()->route('plugins.index')->with('erro', 'Baixe o plugin ' . (Plugins::CATALOGO[$plugin]['nome'] ?? $plugin) . ' primeiro.');
         }
 
+        \Carbon\Carbon::setLocale('pt_BR'); // datas por extenso dos plugins ("terça, 08 de dezembro")
         return $next($request);
     }
 }

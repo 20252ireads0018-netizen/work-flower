@@ -4,6 +4,11 @@ use App\Http\Controllers\PluginController;
 use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
 use App\Http\Controllers\Plugins\ArtificeController as Af;
 use App\Http\Controllers\Plugins\MemoriaController as Mem;
+use App\Http\Controllers\Plugins\Agenda\AgendaController as AgAgenda;
+use App\Http\Controllers\Plugins\Agenda\ClienteController as AgCliente;
+use App\Http\Controllers\Plugins\Agenda\ConfigController as AgConfig;
+use App\Http\Controllers\Plugins\Agenda\RelatorioController as AgRelatorio;
+use App\Http\Controllers\Plugins\Agenda\ReservaPublicaController as AgPublica;
 use Illuminate\Support\Facades\Route;
 
 // Plugins do Work Flower (App\Support\Plugins). Carregado pelo PluginServiceProvider dentro do grupo "web".
@@ -62,9 +67,55 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::get('/fontes', [Mem::class, 'fontes'])->name('fontes');
     });
 
+    // Agenda: agendamentos online do seu negócio (tabelas ag_*; empresa da conta criada na primeira visita)
+    Route::prefix('agenda')->name('agenda.')->middleware(['plugin:agenda', 'agenda:painel'])->group(function () {
+        Route::get('/painel', [AgAgenda::class, 'index'])->name('agenda');
+        Route::get('/horarios-livres', [AgAgenda::class, 'horariosLivres'])->name('livres');
+        Route::get('/agendamentos/novo', [AgAgenda::class, 'novo'])->name('ag.novo');
+        Route::post('/agendamentos', [AgAgenda::class, 'criar'])->name('ag.criar');
+        Route::get('/agendamentos/{agendamento}', [AgAgenda::class, 'ver'])->name('ag.ver');
+        Route::put('/agendamentos/{agendamento}', [AgAgenda::class, 'mover'])->name('ag.mover');
+        Route::post('/agendamentos/{agendamento}/status', [AgAgenda::class, 'status'])->name('ag.status');
+        Route::post('/agendamentos/{agendamento}/pagamento', [AgAgenda::class, 'pagamento'])->name('ag.pagamento');
+        Route::post('/agendamentos/{agendamento}/lembrete', [AgAgenda::class, 'lembrete'])->name('ag.lembrete');
+        Route::get('/clientes', [AgCliente::class, 'index'])->name('clientes');
+        Route::post('/clientes', [AgCliente::class, 'criar'])->name('clientes.criar');
+        Route::get('/clientes/{cliente}', [AgCliente::class, 'ver'])->name('clientes.ver');
+        Route::put('/clientes/{cliente}', [AgCliente::class, 'atualizar'])->name('clientes.atualizar');
+        Route::get('/servicos', [AgConfig::class, 'servicos'])->name('servicos');
+        Route::post('/servicos', [AgConfig::class, 'servicoSalvar'])->name('servicos.criar');
+        Route::put('/servicos/{servico}', [AgConfig::class, 'servicoSalvar'])->name('servicos.atualizar');
+        Route::get('/equipe', [AgConfig::class, 'equipe'])->name('equipe');
+        Route::post('/equipe', [AgConfig::class, 'profissionalSalvar'])->name('equipe.criar');
+        Route::put('/equipe/{profissional}', [AgConfig::class, 'profissionalSalvar'])->name('equipe.atualizar');
+        Route::get('/horarios', [AgConfig::class, 'horarios'])->name('horarios');
+        Route::put('/horarios', [AgConfig::class, 'horariosSalvar'])->name('horarios.salvar');
+        Route::post('/bloqueios', [AgConfig::class, 'bloqueioCriar'])->name('bloqueios.criar');
+        Route::delete('/bloqueios/{bloqueio}', [AgConfig::class, 'bloqueioApagar'])->name('bloqueios.apagar');
+        Route::get('/empresa', [AgConfig::class, 'empresa'])->name('empresa');
+        Route::put('/empresa', [AgConfig::class, 'empresaSalvar'])->name('empresa.salvar');
+        Route::get('/relatorio', [AgRelatorio::class, 'index'])->name('relatorio');
+    });
+
     Route::get('/{plugin}', [PluginController::class, 'abrir'])->name('abrir');
 });
 
 // instalador de um clique do Escritorzinho para Windows (.cmd que baixa o app e já conecta à conta)
 Route::get('/plugins-escritorzinho/windows', [Esc::class, 'instaladorWindows'])
     ->middleware(['auth', 'throttle:10,1'])->name('escritorzinho.desktop');
+
+// Agenda: página pública de reserva de cada empresa (clientes sem conta no Work Flower)
+Route::prefix('agendar/{slug}')->name('agendar.')->middleware('agenda:publica')->group(function () {
+    Route::get('/', [AgPublica::class, 'inicio'])->name('inicio');
+    Route::middleware('throttle:90,1')->group(function () {
+        Route::get('/dias', [AgPublica::class, 'dias'])->name('dias');
+        Route::get('/horarios', [AgPublica::class, 'horarios'])->name('horarios');
+    });
+    Route::post('/reservar', [AgPublica::class, 'reservar'])->middleware('throttle:6,1')->name('reservar');
+    Route::middleware('throttle:40,1')->group(function () {
+        Route::get('/r/{codigo}', [AgPublica::class, 'reserva'])->name('reserva');
+        Route::get('/r/{codigo}/remarcar', [AgPublica::class, 'remarcarForm'])->name('remarcar');
+        Route::post('/r/{codigo}/remarcar', [AgPublica::class, 'remarcar'])->middleware('throttle:6,1');
+        Route::post('/r/{codigo}/cancelar', [AgPublica::class, 'cancelar'])->name('cancelar');
+    });
+});

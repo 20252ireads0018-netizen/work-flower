@@ -22,6 +22,11 @@
                 $wfPl[] = ['id' => 'plugin-mem-' . $k, 'nome' => 'Memória · ' . $nome, 'titulo' => 'Memória · ' . $nome, 'cor' => '#2f6f73', 'w' => 620, 'h' => 560, 'src' => route($rota, [], false)];
             }
         }
+        if (in_array('agenda', $lib, true)) {
+            foreach (\App\Http\Controllers\Plugins\AbasController::abas()['agenda']['abas'] as $k => [$nome, $rota]) {
+                $wfPl[] = ['id' => 'plugin-ag-' . $k, 'nome' => 'Agenda · ' . $nome, 'titulo' => $nome, 'cor' => '#0f766e', 'w' => 760, 'h' => 560, 'src' => route($rota, [], false)];
+            }
+        }
         if (in_array('escritorzinho', $lib, true)) {
             $wfPl[] = ['id' => 'plugin-escritorzinho', 'nome' => 'Escritorzinho', 'cor' => '#e0566b', 'w' => 460, 'h' => 520, 'src' => route('plugins.abrir', 'escritorzinho', false)];
         }

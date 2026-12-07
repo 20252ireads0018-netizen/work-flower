@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'subscribed' => \App\Http\Middleware\EnsureActiveSubscription::class,
             'plugin'     => \App\Http\Middleware\PluginLiberado::class,
+            'agenda'     => \App\Http\Middleware\AgendaEmpresa::class,
             // throttle:N,M com um contador por rota (o padrão do Laravel dividia um só entre todas as rotas)
             'throttle'   => \App\Http\Middleware\LimitePorRota::class,
         ]);
@@ -31,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // marcado pelo navegador (public/js/app-instalavel.js) quando o Work Flower está aberto como app instalado
         $middleware->encryptCookies(except: ['wf_app']);
+        // plugin Agenda: a empresa precisa estar definida antes de resolver os modelos da rota ({agendamento}, {cliente}…)
+        $middleware->prependToPriorityList(before: \Illuminate\Routing\Middleware\SubstituteBindings::class, prepend: \App\Http\Middleware\AgendaEmpresa::class);
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {

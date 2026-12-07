@@ -40,6 +40,17 @@ class AbasController extends Controller
                     'revisar' => ['Revisar', 'plugins.memoria.revisar'],
                 ],
             ],
+            'agenda' => [
+                'titulo' => 'Agenda',
+                'subtitulo' => 'Agendamentos online do seu negócio: página pública para os clientes marcarem, agenda da equipe, clientes e relatório.',
+                'cor' => '#0f766e',
+                'menu_proprio' => true,
+                'abas' => [
+                    'agenda' => ['Agenda', 'plugins.agenda.agenda'],
+                    'clientes' => ['Clientes', 'plugins.agenda.clientes'],
+                    'relatorio' => ['Relatório', 'plugins.agenda.relatorio'],
+                ],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Mesa de Escrita',
                 'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
