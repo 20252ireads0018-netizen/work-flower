@@ -367,7 +367,7 @@
         },
 
         /* ================================================================ Textos rápidos ================================================================ */
-        biTxPronto() { return !!exp(); },
+        biTxPronto() { void this.biV; return !!exp(); }, // biV muda quando o expansor.js termina de carregar (wf-expansor-pronto)
         biTxLigado() { void this.biV; return !!(exp() && exp().ligado()); },
         biTxLigar(v) { if (exp()) exp().ligar(v); },
         biTxLista(b) {
@@ -437,7 +437,14 @@
             if (primeira && Array.isArray(this.tiposBloco)) TIPOS.forEach(t => { if (!this.tiposBloco.some(x => x.id === t.id)) this.tiposBloco.push(t); });
             const r = prep ? prep.apply(this, arguments) : undefined;
             if (primeira) {
-                if (!this._biPrefs) { this._biPrefs = true; window.addEventListener('wf-prefs', () => { this.biV++; }); }
+                if (!this._biPrefs) {
+                    this._biPrefs = true;
+                    window.addEventListener('wf-prefs', () => { this.biV++; });
+                    // o expansor.js (defer, no fim da página) costuma carregar depois do Alpine: sem isto o cartão
+                    // Textos rápidos ficava em "ainda estão carregando" até recarregar
+                    window.addEventListener('wf-expansor-pronto', () => { this.biV++; });
+                    if (exp()) this.biV++;
+                }
                 if (typeof this.novoBloco === 'function') {
                     const novo = this.novoBloco;
                     this.novoBloco = function (sec, tipo, ...resto) {

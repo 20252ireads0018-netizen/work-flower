@@ -196,6 +196,7 @@
 
     // também usado pelo bloco "Textos rápidos" do quadro (public/js/blocos-integracoes.js)
     window.wfExpansor = { montar, achar, limpar, lerCsv, lista, ligado, salvar, ligar, LIMITE, MAX_ATALHO, MAX_TEXTO };
+    window.dispatchEvent(new CustomEvent('wf-expansor-pronto')); // avisa os cartões Textos rápidos que já desenharam
 
     /* ---------- gerenciador (aba Atalhos das configurações) ---------- */
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
