@@ -17,7 +17,12 @@
    - Agora vai embutido na view (sem arquivo separado): resolve "limparSel is not defined" e "todo is not defined", causados por um escrita.js antigo em cache
    - Lista numerada não reinicia mais depois de sub-itens
    - Link automático não engole mais aspas no fim do endereço
-   - Se alguma função faltar, o editor completa com um valor seguro em vez de quebrar a tela */
+   - Se alguma função faltar, o editor completa com um valor seguro em vez de quebrar a tela
+
+   v5 (07/12/2026)
+   - 'limite' (blocos desenhados aos poucos) e mudarTam (A−/A+) declarados aqui: a view usa os dois e, sem eles,
+     o Alpine dava "limite is not defined" e a folha ficava vazia, sem mostrar nem deixar escrever
+   - blocos.blade.php confere WFEscrita.versao >= 5 e avisa no console quando este arquivo ficou para trás no servidor */
 (function () {
     'use strict';
 
@@ -161,6 +166,12 @@
             enviando: [], _imgEm: null, modoFoco: false,
             // textos longos: só os primeiros blocos são desenhados e o resto entra com a rolagem (wf-es-mais no blocos.blade.php)
             limite: 120,
+            /** A− / A+ da barra: anda um passo entre os 5 tamanhos de letra (pp, p, m, g, gg). */
+            mudarTam(d) {
+                const o = ['pp', 'p', 'm', 'g', 'gg'];
+                const k = o.indexOf(b.dados.tam || 'm');
+                b.dados.tam = o[Math.max(0, Math.min(o.length - 1, (k < 0 ? 2 : k) + d))];
+            },
 
             iniciar() {
                 if ((!ctx || !ctx.imagens) && window.Alpine && this.$root.parentElement) { try { ctx = window.Alpine.$data(this.$root.parentElement); } catch (_) { /* sem quadro */ } }
@@ -998,7 +1009,7 @@
         };
     };
     /* Versão do editor: a view confere este número e avisa se algo estiver desatualizado. */
-    window.WFEscrita.versao = 4;
+    window.WFEscrita.versao = 5;
 })();
 </script>
 @endverbatim

@@ -4,7 +4,10 @@
 {{-- ?v= força o navegador a baixar de novo quando o arquivo muda; sem filemtime usa a versão fixa. --}}
 <script>
     if (!window.WFEscrita) {
-        console.error('[Work Flower] public/js/escrita.js não foi carregado (editor de texto indisponível). Confira se o arquivo existe em public/js/ e recarregue com Ctrl+F5.');
+        console.error('[Work Flower] O editor de texto (partials/escrita-js.blade.php) não foi carregado: o cartão Texto fica indisponível.');
+    } else if ((window.WFEscrita.versao || 0) < 5) {
+        // blocos.blade.php e escrita-js.blade.php sobem juntos: versão antiga aqui = o servidor ficou com um dos dois desatualizado
+        console.error('[Work Flower] Editor de texto desatualizado (versão ' + (window.WFEscrita.versao || '?') + ', esperada 5+): envie resources/views/areas/diverso/partials/escrita-js.blade.php junto com blocos.blade.php.');
     }
 </script>
 <style>
@@ -143,7 +146,7 @@
         <div class="flex flex-col h-full gap-3">
             <div class="flex-1 min-h-0">
 
-                {{-- Texto: editor por blocos (lógica em public/js/escrita.js; o conteúdo fica em b.dados.texto como Markdown) --}}
+                {{-- Texto: editor por blocos (lógica em partials/escrita-js.blade.php; o public/js/escrita.js antigo não é carregado; o conteúdo fica em b.dados.texto como Markdown) --}}
                 {{-- Pasta: guarda outros cartões (partials/pasta-cartao) --}}
                 <template x-if="b.tipo === 'pasta'">
                     @include('partials.pasta-cartao')
