@@ -35,9 +35,10 @@ class DocumentosController extends Controller
         $p = $this->pl($request);
 
         return view(self::PLUGINS[$p]['view'], [
-            'urlDocs' => url('plugins/' . $p . '/docs'),
+            'urlDocs' => url('plugins/'.$p.'/docs'),
             'cartao' => $request->boolean('cartao'),
-            'docInicial' => $request->query('doc'),
+            // sem documento pedido, reabre o último em que a pessoa mexeu (nada se perde ao sair da aba)
+            'docInicial' => $request->query('doc') ?: Plugins::ler($request->user(), $p, 'ultimo'),
         ]);
     }
 
@@ -51,7 +52,7 @@ class DocumentosController extends Controller
     public function abrir(Request $request, int $doc): JsonResponse
     {
         $p = $this->pl($request);
-        $d = Plugins::ler($request->user(), $p, 'doc.' . $doc);
+        $d = Plugins::ler($request->user(), $p, 'doc.'.$doc);
         abort_unless($d, 404);
 
         return response()->json(['id' => $doc] + $d);
@@ -72,17 +73,18 @@ class DocumentosController extends Controller
         $lista = Plugins::ler($u, $p, 'docs', []);
         $id = (int) ($v['id'] ?? 0);
         if ($id) {
-            abort_unless(Plugins::ler($u, $p, 'doc.' . $id), 404);
+            abort_unless(Plugins::ler($u, $p, 'doc.'.$id), 404);
         } else {
-            abort_if(count($lista) >= $cfg['teto'], 422, 'Limite de ' . $cfg['teto'] . ' arquivos neste plugin.');
+            abort_if(count($lista) >= $cfg['teto'], 422, 'Limite de '.$cfg['teto'].' arquivos neste plugin.');
             $id = (int) (collect($lista)->max('id') ?? 0) + 1;
         }
         $titulo = Str::limit(trim(strip_tags($v['titulo'] ?? '')) ?: 'Sem título', 120, '');
-        Plugins::gravar($u, $p, 'doc.' . $id, ['titulo' => $titulo, 'dados' => $v['dados']]);
+        Plugins::gravar($u, $p, 'doc.'.$id, ['titulo' => $titulo, 'dados' => $v['dados']]);
         $agora = now()->toIso8601String();
         $lista = array_values(array_filter($lista, fn ($d) => (int) $d['id'] !== $id));
         $lista[] = ['id' => $id, 'titulo' => $titulo, 'resumo' => Str::limit(strip_tags($v['resumo'] ?? ''), 200, '…'), 'updated_at' => $agora];
         Plugins::gravar($u, $p, 'docs', $lista);
+        Plugins::gravar($u, $p, 'ultimo', $id);
 
         return response()->json(['id' => $id, 'titulo' => $titulo, 'updated_at' => $agora]);
     }
@@ -91,7 +93,10 @@ class DocumentosController extends Controller
     {
         $p = $this->pl($request);
         $u = $request->user();
-        Plugins::apagar($u, $p, 'doc.' . $doc);
+        Plugins::apagar($u, $p, 'doc.'.$doc);
+        if ((int) Plugins::ler($u, $p, 'ultimo') === $doc) {
+            Plugins::apagar($u, $p, 'ultimo');
+        }
         Plugins::gravar($u, $p, 'docs', array_values(array_filter(Plugins::ler($u, $p, 'docs', []), fn ($d) => (int) $d['id'] !== $doc)));
 
         return response()->noContent();

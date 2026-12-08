@@ -422,7 +422,7 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         bExcluir.hidden = !id;
         lista.value = id ? String(id) : '';
         const u = new URL(location.href);
-        if (id) u.searchParams.set('projeto', id); else u.searchParams.delete('projeto');
+        if (id) { u.searchParams.set('projeto', id); u.searchParams.delete('novo'); } else { u.searchParams.delete('projeto'); u.searchParams.set('novo', '1'); }
         history.replaceState(null, '', u);
     };
 
@@ -444,7 +444,8 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         } catch (e) { /* lista vazia */ }
     };
 
-    const confirmarDescarte = () => !alterado || confirm('Descartar as alterações não salvas?');
+    // antes de trocar ou limpar, guarda o que mudou (salvar() lê os dados na hora, antes de esperar a resposta)
+    const confirmarDescarte = () => { if (alterado && !somenteLeitura) salvar(true); return true; };
 
     const abrir = async (id) => {
         try {
@@ -475,24 +476,40 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         if (await abrir(id)) aviso('Laboratório aberto.');
     });
 
-    const salvar = async () => {
-        bSalvar.disabled = true;
+    let salvandoAgora = false;
+    const salvar = async (silencioso) => {
+        silencioso = silencioso === true;
+        if (salvandoAgora) return false;
+        salvandoAgora = true; bSalvar.disabled = true;
         try {
+            const novo = !atual;
+            alterado = false;
             const r = await api(raiz.dataset.salvar, {
                 method: 'POST',
                 body: JSON.stringify({ id: atual, titulo: nomeProjeto(), dados: obterDados() }),
             });
-            nome.value = r.titulo;
+            if (document.activeElement !== nome) nome.value = r.titulo;
             definirAtual(r.id, r.codigo || publico);
-            alterado = false;
-            await recarregarLista();
-            aviso('Laboratório salvo.');
+            if (novo || !silencioso) await recarregarLista();
+            if (!silencioso) aviso('Laboratório salvo.');
             return true;
-        } catch (e) { aviso(e.message, 'erro'); return false; } finally { bSalvar.disabled = false; }
+        } catch (e) { alterado = true; if (!silencioso) aviso(e.message, 'erro'); return false; } finally { bSalvar.disabled = false; salvandoAgora = false; }
     };
-    bSalvar.addEventListener('click', salvar);
+    // salva sozinho na conta: 2 s depois da última mudança e ao sair da aba
+    let ultimoToque = 0;
+    for (const ev of ['pointerup', 'keyup', 'wheel', 'change']) document.addEventListener(ev, () => { ultimoToque = Date.now(); }, true);
+    setInterval(() => { if (alterado && !somenteLeitura && Date.now() - ultimoToque > 2000) salvar(true); }, 1500);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && alterado && !somenteLeitura) salvar(true); });
+    window.addEventListener('pagehide', () => {
+        if (!alterado || somenteLeitura) return;
+        try {
+            const corpo = JSON.stringify({ id: atual, titulo: nomeProjeto(), dados: obterDados() });
+            if (corpo.length < 60000) fetch(raiz.dataset.salvar, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' }, body: corpo });
+        } catch (e) { /* nada a fazer */ }
+    });
+    bSalvar.addEventListener('click', () => salvar(false));
     document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(false); }
     });
 
     bExcluir.addEventListener('click', async () => {

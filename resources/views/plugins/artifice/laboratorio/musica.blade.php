@@ -108,6 +108,8 @@
 @endpush
 
 @section('lab_palco')
+    {{-- sem textos de instrução por cima da cena nem embaixo da partitura (atalhos continuam valendo) --}}
+    <style>#mus-dica, .mus-ajuda-teclas { display: none !important; }</style>
     <div class="mus-cena" id="mus-cena" data-v="{{ $musV }}"
          @auth data-teclas="{{ json_encode((object) ($teclas ?? [])) }}" data-teclas-salvar="{{ route('plugins.artifice.teclas') }}" @endauth></div>
     <div class="lab-dica mus-palco-dica" id="mus-dica">

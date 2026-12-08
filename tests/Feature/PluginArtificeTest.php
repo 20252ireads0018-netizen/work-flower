@@ -30,9 +30,29 @@ class PluginArtificeTest extends TestCase
     {
         $u = $this->comPlugin();
         $this->actingAs($u)->get('/plugins/artifice?area=eletrica')->assertOk()->assertSee('Engenharia elétrica')->assertSee('/plugins/artifice/lab/eletrica', false);
-        foreach (array_keys(config('plugin_artifice.areas')) as $area) {
+        foreach (array_keys(\App\Http\Controllers\Plugins\ArtificeController::areasArtifice()) as $area) {
             $this->actingAs($u)->get('/plugins/artifice/lab/' . $area . '?cartao=1')->assertOk()->assertSee('plugin-artifice/js/lab/', false);
         }
+        // a escrita agora é só do plugin Escrita
+        $this->get('/plugins/artifice/lab/escrita')->assertNotFound();
+    }
+
+    public function test_laboratorio_reabre_o_ultimo_salvo_e_novo_nao(): void
+    {
+        $u = $this->comPlugin();
+        $id = $this->actingAs($u)->postJson('/plugins/artifice/lab/musica/projetos', ['titulo' => 'Valsa', 'dados' => ['n' => 1]])->assertOk()->json('id');
+        $this->get('/plugins/artifice/lab/musica')->assertRedirect('/plugins/artifice/lab/musica?projeto=' . $id);
+        $this->get('/plugins/artifice/lab/musica?novo=1')->assertOk();
+    }
+
+    public function test_programar_com_blocos_guarda_na_conta(): void
+    {
+        $u = $this->comPlugin();
+        $this->actingAs($u)->get('/plugins/artifice/blocos')->assertOk()->assertSee('plugin-artifice/js/blocos.js', false);
+        $this->postJson('/plugins/artifice/blocos', ['itens' => ['af-blocos-prog' => '[{"tipo":"mostrar"}]', 'outra' => 'x']])->assertOk();
+        $this->postJson('/plugins/artifice/blocos/linguagem', ['linguagem' => 'java'])->assertOk();
+        $this->get('/plugins/artifice/blocos')->assertSee('mostrar', false)->assertSee('value="java" selected', false);
+        $this->get('/plugins/artifice?area=blocos')->assertOk()->assertSee('/plugins/artifice/blocos', false);
     }
 
     public function test_salvar_listar_abrir_excluir(): void

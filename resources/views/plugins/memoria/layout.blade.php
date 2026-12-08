@@ -53,5 +53,6 @@
 <script>window.MEMORIA = { logado: true, base: @json(url('plugins/memoria')), entrar: @json(route('login')), cadastro: @json(route('login')) };</script>
 <script src="{{ asset('plugin-memoria/js/memoria.js') }}?v={{ @filemtime(public_path('plugin-memoria/js/memoria.js')) }}"></script>
 @stack('scripts')
+@include('partials.escritorzinho-conta')
 </body>
 </html>

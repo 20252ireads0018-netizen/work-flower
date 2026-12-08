@@ -1,16 +1,16 @@
 <?php
 
 use App\Http\Controllers\PluginController;
-use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
-use App\Http\Controllers\Plugins\ArtificeController as Af;
-use App\Http\Controllers\Plugins\MemoriaController as Mem;
-use App\Http\Controllers\Plugins\DocumentosController as Docs;
 use App\Http\Controllers\Plugins\Agenda\AgendaController as AgAgenda;
 use App\Http\Controllers\Plugins\Agenda\ClienteController as AgCliente;
 use App\Http\Controllers\Plugins\Agenda\ConfigController as AgConfig;
 use App\Http\Controllers\Plugins\Agenda\RelatorioController as AgRelatorio;
 use App\Http\Controllers\Plugins\Agenda\ReservaPublicaController as AgPublica;
+use App\Http\Controllers\Plugins\ArtificeController as Af;
 use App\Http\Controllers\Plugins\Cobrancas as Cb;
+use App\Http\Controllers\Plugins\DocumentosController as Docs;
+use App\Http\Controllers\Plugins\EscritorzinhoController as Esc;
+use App\Http\Controllers\Plugins\MemoriaController as Mem;
 use App\Http\Controllers\Plugins\Worldbuilder\WorldbuilderApiController as WbApi;
 use App\Http\Controllers\Plugins\Worldbuilder\WorldbuilderController as Wb;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +38,9 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
     Route::prefix('artifice')->name('artifice.')->middleware('plugin:artifice')->group(function () {
         Route::post('/teclas', [Af::class, 'teclas'])->middleware('throttle:30,1')->name('teclas');
         Route::get('/lab/{area}', [Af::class, 'lab'])->name('lab');
+        Route::get('/blocos', [Af::class, 'blocos'])->name('blocos');
+        Route::post('/blocos', [Af::class, 'salvarBlocos'])->middleware('throttle:120,1')->name('blocos.salvar');
+        Route::post('/blocos/linguagem', [Af::class, 'linguagemBlocos'])->middleware('throttle:30,1')->name('blocos.ling');
         Route::get('/lab/{area}/projetos', [Af::class, 'listar'])->middleware('throttle:120,1')->name('listar');
         Route::post('/lab/{area}/projetos', [Af::class, 'salvar'])->middleware('throttle:60,1')->name('salvar');
         Route::get('/lab/{area}/projetos/{projeto}', [Af::class, 'abrir'])->whereNumber('projeto')->middleware('throttle:120,1')->name('abrir');
@@ -147,32 +150,32 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::get('/mundos/{world}/exportar', [Wb::class, 'exportar'])->whereNumber('world')->name('exportar');
         Route::post('/mundos/{world}/copiar', [Wb::class, 'copiar'])->whereNumber('world')->middleware('throttle:10,1')->name('copiar');
         Route::prefix('/api')->name('api.')->middleware('throttle:240,1')->group(function () {
-        Route::put('/worlds/{world}', [WbApi::class, 'updateWorld'])->whereNumber('world')->name('worlds.update');
-        Route::post('/worlds/{world}/cover', [WbApi::class, 'storeCover'])->whereNumber('world')->middleware('throttle:20,1')->name('worlds.cover');
-        Route::post('/worlds/{world}/players', [WbApi::class, 'storePlayer'])->whereNumber('world')->middleware('throttle:20,1')->name('players.store');
-        Route::put('/worlds/{world}/fog', [WbApi::class, 'updateFog'])->whereNumber('world')->name('worlds.fog');
-        Route::put('/worlds/{world}/players/{user}', [WbApi::class, 'updatePlayer'])->whereNumber(['world', 'user'])->name('players.update');
-        Route::post('/worlds/{world}/eras', [WbApi::class, 'storeEra'])->whereNumber('world')->middleware('throttle:30,1')->name('eras.store');
-        Route::put('/eras/{era}', [WbApi::class, 'updateEra'])->whereNumber('era')->name('eras.update');
-        Route::delete('/eras/{era}', [WbApi::class, 'destroyEra'])->whereNumber('era')->name('eras.destroy');
-        Route::post('/worlds/{world}/features/restaurar', [WbApi::class, 'restoreFeature'])->whereNumber('world')->name('features.restore');
-        Route::delete('/worlds/{world}/players/{user}', [WbApi::class, 'destroyPlayer'])->whereNumber(['world', 'user'])->name('players.destroy');
-        Route::post('/worlds/{world}/features', [WbApi::class, 'storeFeature'])->whereNumber('world')->name('features.store');
-        Route::put('/features/{feature}', [WbApi::class, 'updateFeature'])->whereNumber('feature')->name('features.update');
-        Route::delete('/features/{feature}', [WbApi::class, 'destroyFeature'])->whereNumber('feature')->name('features.destroy');
-        Route::post('/features/{feature}/submapa', [WbApi::class, 'storeSubmapa'])->whereNumber('feature')->middleware('throttle:20,1')->name('features.submapa');
-        Route::post('/features/{feature}/npcs', [WbApi::class, 'storeNpc'])->whereNumber('feature')->name('npcs.store');
-        Route::delete('/npcs/{npc}', [WbApi::class, 'destroyNpc'])->whereNumber('npc')->name('npcs.destroy');
-        Route::post('/features/{feature}/shops', [WbApi::class, 'storeShop'])->whereNumber('feature')->name('shops.store');
-        Route::delete('/shops/{shop}', [WbApi::class, 'destroyShop'])->whereNumber('shop')->name('shops.destroy');
-        Route::post('/features/{feature}/items', [WbApi::class, 'storeItem'])->whereNumber('feature')->name('items.store');
-        Route::delete('/items/{item}', [WbApi::class, 'destroyItem'])->whereNumber('item')->name('items.destroy');
+            Route::put('/worlds/{world}', [WbApi::class, 'updateWorld'])->whereNumber('world')->name('worlds.update');
+            Route::post('/worlds/{world}/cover', [WbApi::class, 'storeCover'])->whereNumber('world')->middleware('throttle:20,1')->name('worlds.cover');
+            Route::post('/worlds/{world}/players', [WbApi::class, 'storePlayer'])->whereNumber('world')->middleware('throttle:20,1')->name('players.store');
+            Route::put('/worlds/{world}/fog', [WbApi::class, 'updateFog'])->whereNumber('world')->name('worlds.fog');
+            Route::put('/worlds/{world}/players/{user}', [WbApi::class, 'updatePlayer'])->whereNumber(['world', 'user'])->name('players.update');
+            Route::post('/worlds/{world}/eras', [WbApi::class, 'storeEra'])->whereNumber('world')->middleware('throttle:30,1')->name('eras.store');
+            Route::put('/eras/{era}', [WbApi::class, 'updateEra'])->whereNumber('era')->name('eras.update');
+            Route::delete('/eras/{era}', [WbApi::class, 'destroyEra'])->whereNumber('era')->name('eras.destroy');
+            Route::post('/worlds/{world}/features/restaurar', [WbApi::class, 'restoreFeature'])->whereNumber('world')->name('features.restore');
+            Route::delete('/worlds/{world}/players/{user}', [WbApi::class, 'destroyPlayer'])->whereNumber(['world', 'user'])->name('players.destroy');
+            Route::post('/worlds/{world}/features', [WbApi::class, 'storeFeature'])->whereNumber('world')->name('features.store');
+            Route::put('/features/{feature}', [WbApi::class, 'updateFeature'])->whereNumber('feature')->name('features.update');
+            Route::delete('/features/{feature}', [WbApi::class, 'destroyFeature'])->whereNumber('feature')->name('features.destroy');
+            Route::post('/features/{feature}/submapa', [WbApi::class, 'storeSubmapa'])->whereNumber('feature')->middleware('throttle:20,1')->name('features.submapa');
+            Route::post('/features/{feature}/npcs', [WbApi::class, 'storeNpc'])->whereNumber('feature')->name('npcs.store');
+            Route::delete('/npcs/{npc}', [WbApi::class, 'destroyNpc'])->whereNumber('npc')->name('npcs.destroy');
+            Route::post('/features/{feature}/shops', [WbApi::class, 'storeShop'])->whereNumber('feature')->name('shops.store');
+            Route::delete('/shops/{shop}', [WbApi::class, 'destroyShop'])->whereNumber('shop')->name('shops.destroy');
+            Route::post('/features/{feature}/items', [WbApi::class, 'storeItem'])->whereNumber('feature')->name('items.store');
+            Route::delete('/items/{item}', [WbApi::class, 'destroyItem'])->whereNumber('item')->name('items.destroy');
         });
     });
 
     // Canto de Escrita e Pixel: documentos guardados na conta (DocumentosController)
     foreach (['inspiracao', 'pixel'] as $pl) {
-        Route::prefix($pl)->name($pl . '.')->middleware('plugin:' . $pl)->group(function () use ($pl) {
+        Route::prefix($pl)->name($pl.'.')->middleware('plugin:'.($pl === 'inspiracao' ? 'mesa-escrita' : $pl))->group(function () use ($pl) {
             Route::get('/app', [Docs::class, 'app'])->defaults('wfPlugin', $pl)->name('app');
             Route::get('/docs', [Docs::class, 'listar'])->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('listar');
             Route::post('/docs', [Docs::class, 'salvar'])->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('salvar');

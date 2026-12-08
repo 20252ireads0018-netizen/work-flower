@@ -212,30 +212,40 @@
     }
     $('ez-aba-aqui').onclick = () => { aba('aqui'); editor.focus(); };
     $('ez-aba-pc').onclick = () => aba('pc');
-    function computadores(lista) {
-        const ul = $('ez-computadores'); ul.innerHTML = '';
-        if (!lista || !lista.length) { ul.innerHTML = '<li>Nenhum ainda.</li>'; $('ez-desconectar').hidden = true; return; }
-        for (const c of lista) {
-            const li = document.createElement('li');
-            li.textContent = c.nome + (c.visto ? ' · visto ' + new Date(c.visto).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
-            ul.appendChild(li);
-        }
-        $('ez-desconectar').hidden = false;
+    /* ---------- palavras escritas em outras partes do Work Flower (js/escritorzinho-conta.js) ---------- */
+    if ('BroadcastChannel' in window) {
+        new BroadcastChannel('wf-escritorzinho').onmessage = (e) => {
+            const m = e.data || {}; if (m.tipo !== 'palavras' || !(m.n > 0)) return;
+            const k = m.dia || diaDe(), antes = hoje();
+            web[k] = (web[k] || 0) + m.n; // a outra página já manda para a conta
+            const depois = hoje(), meta = cfg.goal || 500;
+            if (antes < meta && depois >= meta) { comemorarAte = Date.now() + 4000; falar(pick(FALAS.meta), 4500); }
+            else if (Math.floor(depois / 100) > Math.floor(antes / 100)) falar(pick(FALAS.cem));
+            atividade(); desenhar();
+        };
     }
-    $('ez-gerar-codigo').onclick = async () => {
-        try { const r = await pedir(U.codigo, 'POST', {}); const el = $('ez-codigo'); el.textContent = r.codigo; el.hidden = false; }
-        catch (e) { alert('Não consegui gerar o código: ' + e.message); }
-    };
-    $('ez-desconectar').onclick = async () => {
-        if (!confirm('Desconectar todos os computadores? O app deles para de mandar palavras até conectar de novo.')) return;
-        await pedir(U.desconectar, 'DELETE').catch(() => {}); computadores([]);
-    };
-    // as palavras do computador chegam enquanto a página está aberta
+    // as palavras de outros aparelhos chegam enquanto a página está aberta
     setInterval(async () => {
-        if (document.hidden) return;
-        try { const d = await pedir(U.dados); Object.assign(pc, d.desktop || {}); computadores(d.computadores); desenhar(); } catch (_) { /* tenta de novo */ }
+        if (document.hidden && !janela) return;
+        try { const d = await pedir(U.dados); Object.assign(pc, d.desktop || {}); if (d.web) for (const [k, v] of Object.entries(d.web)) web[k] = Math.max(web[k] || 0, v); desenhar(); } catch (_) { /* tenta de novo */ }
     }, 60000);
 
+    /* ---------- na tela: janela flutuante por cima de tudo (Document Picture-in-Picture) ---------- */
+    let janela = null;
+    const cartao = document.querySelector('section[aria-label="Seu dia"]'), lugar = document.createComment('ez');
+    $('ez-flutuar').onclick = async () => {
+        if (janela) { janela.close(); return; }
+        if (!('documentPictureInPicture' in window)) { $('ez-flutuar-dica').textContent = 'Este navegador ainda não abre janelas por cima de tudo. Use o Chrome ou o Edge do computador.'; return; }
+        try {
+            janela = await documentPictureInPicture.requestWindow({ width: 300, height: 430 });
+            for (const css of document.querySelectorAll('style, link[rel=stylesheet]')) janela.document.head.appendChild(css.cloneNode(true));
+            janela.document.documentElement.style.cssText = document.documentElement.style.cssText;
+            janela.document.body.style.cssText = 'margin:0;padding:.6rem;background:var(--papel);color:var(--tinta);font-family:DM Sans,system-ui,sans-serif';
+            cartao.before(lugar); janela.document.body.appendChild(cartao);
+            $('ez-flutuar').textContent = 'Tirar da tela';
+            janela.addEventListener('pagehide', () => { lugar.replaceWith(cartao); janela = null; $('ez-flutuar').textContent = 'Pôr na tela'; });
+        } catch (e) { $('ez-flutuar-dica').textContent = 'Não consegui abrir a janela: ' + e.message; }
+    };
     /* ---------- aparência e meta ---------- */
     const dlg = $('ez-visual');
     $('ez-abrir-visual').onclick = () => {
@@ -275,9 +285,9 @@
     setInterval(() => { if (diaDe() !== dia) { dia = diaDe(); desenhar(); } }, 30000);
 
     /* ---------- início ---------- */
-    aplicarVisual(); desenhar(); computadores(ini.computadores); listar();
+    aplicarVisual(); desenhar(); listar();
     let ultimo = null; try { ultimo = localStorage.getItem('ez-ultimo'); } catch (_) { /* ok */ }
     if (ultimo && textos.some(t => t.id === ultimo)) abrir(ultimo); else if (textos[0]) abrir(textos[0].id); else palavrasTexto();
-    if (location.hash === '#computador') aba('pc');
+    if (location.hash === '#computador' || location.hash === '#tela') aba('pc');
     falar(pick(FALAS.oi));
 })();

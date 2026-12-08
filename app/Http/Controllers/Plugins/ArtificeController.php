@@ -7,6 +7,7 @@ use App\Support\Plugins;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -33,7 +34,7 @@ class ArtificeController extends Controller
     {
         $a = self::areas();
 
-        return $this->pl($request) === 'mesa-escrita' ? array_intersect_key($a, ['escrita' => 1]) : $a;
+        return $this->pl($request) === 'mesa-escrita' ? array_intersect_key($a, ['escrita' => 1]) : self::areasArtifice();
     }
 
     public static function areas(): array
@@ -41,25 +42,39 @@ class ArtificeController extends Controller
         return (array) config('plugin_artifice.areas', []);
     }
 
+    /** Áreas do Artifice sem a escrita, que agora é do plugin Escrita (mesa-escrita). */
+    public static function areasArtifice(): array
+    {
+        return array_diff_key(self::areas(), ['escrita' => 1]);
+    }
+
     /** Aba do plugin: escolher o laboratório e ver os salvos. */
     public function pagina(Request $request): View
     {
         return view('plugins.artifice.inicio', [
-            'areas' => self::areas(),
-            'labs'  => collect(Plugins::ler($request->user(), $this->pl($request), 'labs', []))->sortByDesc('updated_at')->values(),
+            'areas' => $this->pl($request) === 'mesa-escrita' ? array_intersect_key(self::areas(), ['escrita' => 1]) : self::areasArtifice(),
+            'labs' => collect(Plugins::ler($request->user(), $this->pl($request), 'labs', []))->sortByDesc('updated_at')->values(),
         ]);
     }
 
     /** O laboratório da área, em página própria (aba inteira ou dentro de um cartão: ?cartao=1&bloco=ID&projeto=ID). */
-    public function lab(Request $request, string $area): View
+    public function lab(Request $request, string $area)
     {
         $cfg = $this->areasDe($request)[$area] ?? abort(404);
-        abort_unless(view()->exists('plugins.artifice.laboratorio.' . $area), 404);
+        abort_unless(view()->exists('plugins.artifice.laboratorio.'.$area), 404);
 
-        return view('plugins.artifice.laboratorio.' . $area, [
+        // sem projeto pedido, reabre o último laboratório desta área (nada some ao sair da aba ou atualizar)
+        if (! $request->has('projeto') && ! $request->boolean('novo')) {
+            $ultimo = (int) Plugins::ler($request->user(), $this->pl($request), 'ultimo.'.$area);
+            if ($ultimo && Plugins::ler($request->user(), $this->pl($request), 'lab.'.$ultimo)) {
+                return redirect()->to($request->fullUrlWithQuery(['projeto' => $ultimo]));
+            }
+        }
+
+        return view('plugins.artifice.laboratorio.'.$area, [
             'slug' => $area, 'area' => $cfg,
             'teclas' => Plugins::ler($request->user(), $this->pl($request), 'teclas', []),
-            'rp' => 'plugins.' . $this->pl($request) . '.',
+            'rp' => 'plugins.'.$this->pl($request).'.',
             'pena' => $this->pl($request) === 'mesa-escrita',
         ]);
     }
@@ -76,7 +91,7 @@ class ArtificeController extends Controller
     public function abrir(Request $request, string $area, int $projeto): JsonResponse
     {
         $this->area($request, $area);
-        $p = Plugins::ler($request->user(), $this->pl($request), 'lab.' . $projeto);
+        $p = Plugins::ler($request->user(), $this->pl($request), 'lab.'.$projeto);
         abort_unless($p && ($p['area'] ?? null) === $area, 404, 'Laboratório não encontrado.');
 
         return response()->json(['id' => $projeto, 'titulo' => $p['titulo'], 'codigo' => null, 'dados' => $p['dados'] ?? null]);
@@ -95,18 +110,19 @@ class ArtificeController extends Controller
         $lista = Plugins::ler($u, $this->pl($request), 'labs', []);
         $id = (int) ($v['id'] ?? 0);
         if ($id) {
-            $p = Plugins::ler($u, $this->pl($request), 'lab.' . $id);
+            $p = Plugins::ler($u, $this->pl($request), 'lab.'.$id);
             abort_unless($p && ($p['area'] ?? null) === $area, 404, 'Laboratório não encontrado.');
         } else {
-            abort_if(count($lista) >= self::TETO, 422, 'Limite de ' . self::TETO . ' laboratórios por conta.');
+            abort_if(count($lista) >= self::TETO, 422, 'Limite de '.self::TETO.' laboratórios por conta.');
             $id = (int) (collect($lista)->max('id') ?? 0) + 1;
         }
         $titulo = Str::limit(strip_tags($v['titulo']), 120, '');
-        Plugins::gravar($u, $this->pl($request), 'lab.' . $id, ['titulo' => $titulo, 'area' => $area, 'dados' => $v['dados']]);
+        Plugins::gravar($u, $this->pl($request), 'lab.'.$id, ['titulo' => $titulo, 'area' => $area, 'dados' => $v['dados']]);
         $agora = now()->toIso8601String();
         $lista = array_values(array_filter($lista, fn ($p) => (int) $p['id'] !== $id));
         $lista[] = ['id' => $id, 'area' => $area, 'titulo' => $titulo, 'updated_at' => $agora];
         Plugins::gravar($u, $this->pl($request), 'labs', $lista);
+        Plugins::gravar($u, $this->pl($request), 'ultimo.'.$area, $id);
 
         return response()->json(['id' => $id, 'titulo' => $titulo, 'codigo' => null, 'updated_at' => $agora]);
     }
@@ -115,7 +131,7 @@ class ArtificeController extends Controller
     {
         $this->area($request, $area);
         $u = $request->user();
-        Plugins::apagar($u, $this->pl($request), 'lab.' . $projeto);
+        Plugins::apagar($u, $this->pl($request), 'lab.'.$projeto);
         Plugins::gravar($u, $this->pl($request), 'labs', array_values(array_filter(Plugins::ler($u, $this->pl($request), 'labs', []), fn ($p) => (int) $p['id'] !== $projeto)));
 
         return response()->noContent();
@@ -151,5 +167,43 @@ class ArtificeController extends Controller
     private function area(Request $request, string $area): void
     {
         abort_unless(isset($this->areasDe($request)[$area]), 404);
+    }
+
+    /** Linguagens que o editor de blocos sabe escrever. */
+    public const LINGUAGENS_BLOCOS = ['python' => 'Python', 'javascript' => 'JavaScript', 'java' => 'Java', 'c' => 'C', 'php' => 'PHP'];
+
+    /** Programar com blocos (o editor visual do Artifice), em aba ou cartão. */
+    public function blocos(Request $request): View
+    {
+        $u = $request->user();
+        $ling = (string) Plugins::ler($u, 'artifice', 'blocos.ling', 'python');
+
+        return view('plugins.artifice.blocos', [
+            'linguagem' => isset(self::LINGUAGENS_BLOCOS[$ling]) ? $ling : 'python',
+            'linguagens' => self::LINGUAGENS_BLOCOS,
+            'salvo' => ['prog' => Plugins::ler($u, 'artifice', 'blocos.prog'), 'feitos' => Plugins::ler($u, 'artifice', 'blocos.feitos')],
+        ]);
+    }
+
+    /** Guarda na conta o programa de blocos e os desafios feitos (o editor manda o mesmo texto que põe no navegador). */
+    public function salvarBlocos(Request $request): JsonResponse
+    {
+        $v = $request->validate(['itens' => ['required', 'array'], 'itens.*' => ['nullable', 'string', 'max:400000']]);
+        $mapa = ['af-blocos-prog' => 'blocos.prog', 'af-blocos-desafios' => 'blocos.feitos'];
+        foreach ($v['itens'] as $k => $valor) {
+            if (isset($mapa[$k])) {
+                Plugins::gravar($request->user(), 'artifice', $mapa[$k], (string) $valor);
+            }
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function linguagemBlocos(Request $request): JsonResponse
+    {
+        $v = $request->validate(['linguagem' => ['required', 'string', Rule::in(array_keys(self::LINGUAGENS_BLOCOS))]]);
+        Plugins::gravar($request->user(), 'artifice', 'blocos.ling', $v['linguagem']);
+
+        return response()->json(['ok' => true]);
     }
 }

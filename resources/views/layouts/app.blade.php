@@ -2036,5 +2036,6 @@
     @include('partials.adsterra')
 @endguest
 
+@include('partials.escritorzinho-conta')
 </body>
 </html>

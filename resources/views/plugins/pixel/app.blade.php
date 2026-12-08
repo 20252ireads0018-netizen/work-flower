@@ -46,6 +46,10 @@
   #aviso { position: fixed; bottom: 5rem; left: 50%; transform: translateX(-50%); background: var(--cor); color: #111; padding: .4rem .85rem; border-radius: .55rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #aviso.ver { opacity: 1; }
   input[type=range] { accent-color: var(--cor); }
+  #selBarra { position: absolute; top: .5rem; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: .25rem; background: #14161bee; border: 1px solid var(--linha); border-radius: .6rem; padding: .3rem; z-index: 2; max-width: calc(100% - 1rem); }
+  #selBarra[hidden] { display: none; }
+  #selBarra .btn { padding: .2rem .45rem; font-size: .8rem; }
+  #salvo { min-width: 5.5rem; }
 </style>
     <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
@@ -55,6 +59,7 @@
   <select id="lista" class="campo" style="max-width:11rem"><option value="">Meus desenhos…</option></select>
   <button class="btn" id="novo" type="button">Novo</button>
   <button class="btn" id="salvar" type="button" title="Ctrl+S" style="background:var(--cor);color:#111;border-color:var(--cor)">Salvar</button>
+  <span class="pequeno" id="salvo" aria-live="polite"></span>
   <span class="sep"></span>
   <button class="btn" id="desfazer" type="button" title="Ctrl+Z">↶</button>
   <button class="btn" id="refazer" type="button" title="Ctrl+Y">↷</button>
@@ -75,9 +80,24 @@
     <button class="btn" data-f="conta" title="Conta-gotas (I)">💧</button>
     <button class="btn" data-f="linha" title="Linha (L)">╱</button>
     <button class="btn" data-f="ret" title="Retângulo (R)">▭</button>
+    <button class="btn" data-f="sel" title="Selecionar parte (S): arraste para marcar, depois mova, aumente, copie ou apague">⬚</button>
     <button class="btn" id="espelho" title="Espelho horizontal (M)">⇋</button>
   </nav>
-  <div class="palco" id="palco"><canvas id="tela"></canvas></div>
+  <div class="palco" id="palco"><canvas id="tela"></canvas>
+    <div id="selBarra" hidden>
+      <button class="btn" data-s="copiar" type="button" title="Ctrl+C">Copiar</button>
+      <button class="btn" data-s="recortar" type="button" title="Ctrl+X">Recortar</button>
+      <button class="btn" data-s="colar" type="button" title="Ctrl+V">Colar</button>
+      <button class="btn" data-s="duplicar" type="button" title="Carimba uma cópia e continua com a seleção (Ctrl+D)">Duplicar</button>
+      <button class="btn" data-s="maior" type="button" title="Aumentar 2× (+)">×2</button>
+      <button class="btn" data-s="menor" type="button" title="Diminuir pela metade (−)">÷2</button>
+      <button class="btn" data-s="girar" type="button" title="Girar 90°">⟳</button>
+      <button class="btn" data-s="espH" type="button" title="Espelhar na horizontal">⇋</button>
+      <button class="btn" data-s="espV" type="button" title="Espelhar na vertical">⇵</button>
+      <button class="btn" data-s="apagar" type="button" title="Delete">Apagar</button>
+      <button class="btn" data-s="ok" type="button" title="Enter: fixa no desenho">OK</button>
+    </div>
+  </div>
   <aside class="dir">
     <section>
       <h3>Cor</h3>
@@ -159,6 +179,7 @@
       for (let y = 0; y <= H; y++) { cx.moveTo(0, y * zoom + .5); cx.lineTo(W * zoom, y * zoom + .5); }
       cx.stroke();
     }
+    desenharSel();
     if (previa) desenharPrevia(qAtual);
   }
   function pixel(x, y, rgba) {
@@ -185,6 +206,7 @@
   /* ---------- histórico (só do quadro/camada mexidos) ---------- */
   function guardar() { hist.push({ q: qAtual, c: cAtual, d: new ImageData(new Uint8ClampedArray(img().data), W, H) }); if (hist.length > 80) hist.shift(); futuro = []; alterado = true; }
   function voltar(de, para) {
+    sel = null; marcando = null;
     const s = de.pop(); if (!s || !quadros[s.q] || !quadros[s.q][s.c]) return;
     para.push({ q: s.q, c: s.c, d: new ImageData(new Uint8ClampedArray(quadros[s.q][s.c].data), W, H) });
     quadros[s.q][s.c] = s.d; qAtual = s.q; cAtual = s.c; alterado = true; tudo();
@@ -196,6 +218,8 @@
   const pos = (e) => { const r = tela.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)]; };
   tela.addEventListener('pointerdown', (e) => {
     tela.setPointerCapture(e.pointerId);
+    if (ferr === 'sel') return selDown(e);
+    if (sel) fixarSel();
     const [x, y] = pos(e), rgba = ferr === 'borracha' || e.button === 2 ? [0, 0, 0, 0] : hexRgba(cor);
     if (ferr === 'conta') { const d = img().data, i = (y * W + x) * 4; if (d[i + 3]) escolherCor('#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')); return; }
     guardar();
@@ -205,6 +229,7 @@
     pixel(x, y, rgba); render();
   });
   tela.addEventListener('pointermove', (e) => {
+    if (ferr === 'sel') return selMove(e);
     if (!inicio) return;
     const [x, y] = pos(e), rgba = ferr === 'borracha' || (e.buttons & 2) ? [0, 0, 0, 0] : hexRgba(cor);
     if (ferr === 'linha' || ferr === 'ret') {
@@ -214,11 +239,11 @@
     } else { linha(ultimo[0], ultimo[1], x, y, rgba); ultimo = [x, y]; }
     render();
   });
-  tela.addEventListener('pointerup', () => { if (inicio) { inicio = null; copia = null; miniaturas(); } });
+  tela.addEventListener('pointerup', (e) => { if (ferr === 'sel') return selUp(e); if (inicio) { inicio = null; copia = null; miniaturas(); } });
   tela.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /* ---------- ferramentas e cores ---------- */
-  document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { ferr = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); });
+  document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { if (b.dataset.f !== 'sel' && sel) fixarSel(); ferr = b.dataset.f; tela.style.cursor = ferr === 'sel' ? 'default' : 'crosshair'; document.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); });
   $('espelho').onclick = () => { espelho = !espelho; $('espelho').classList.toggle('on', espelho); };
   function escolherCor(h) { cor = h; $('cor').value = h; $('corHex').textContent = h; document.querySelectorAll('#paleta button').forEach((b) => b.classList.toggle('on', b.dataset.c === h)); }
   PALETA.forEach((h) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = h; b.dataset.c = h; b.title = h; b.onclick = () => escolherCor(h); $('paleta').appendChild(b); });
@@ -227,13 +252,96 @@
     if (e.target.matches('input[type=text], input:not([type]), input[type=number]')) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); salvar(); return; }
+    if (selTecla(e, k)) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? $('refazer').click() : $('desfazer').click(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('refazer').click(); return; }
-    const m = { b: 'lapis', e: 'borracha', g: 'balde', i: 'conta', l: 'linha', r: 'ret' }[k];
+    const m = { b: 'lapis', e: 'borracha', g: 'balde', i: 'conta', l: 'linha', r: 'ret', s: 'sel' }[k];
     if (m) document.querySelector('[data-f="' + m + '"]').click();
     if (k === 'm') $('espelho').click();
     if (k === ',' ) irQuadro(qAtual - 1); if (k === '.') irQuadro(qAtual + 1);
   });
+
+  /* ---------- seleção: marcar uma parte, mover, aumentar, copiar, apagar ---------- */
+  // sel = { x, y, w, h, img: ImageData (pixels originais), base: [x0, y0] onde foram tirados }
+  let sel = null, selArr = null, selModo = '', selDe = null, prancheta = null, marcando = null;
+  const selCanvas = () => { const c = document.createElement('canvas'); c.width = sel.img.width; c.height = sel.img.height; c.getContext('2d').putImageData(sel.img, 0, 0); return c; };
+  function desenharSel() {
+    const r = marcando || sel; $('selBarra').hidden = !sel;
+    if (!r) return;
+    if (sel && !marcando) { cx.imageSmoothingEnabled = false; cx.drawImage(selCanvas(), sel.x * zoom, sel.y * zoom, sel.w * zoom, sel.h * zoom); }
+    cx.save(); cx.setLineDash([6, 4]); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.strokeRect(r.x * zoom + 1, r.y * zoom + 1, r.w * zoom - 2, r.h * zoom - 2);
+    cx.lineDashOffset = 5; cx.strokeStyle = '#111'; cx.strokeRect(r.x * zoom + 1, r.y * zoom + 1, r.w * zoom - 2, r.h * zoom - 2); cx.restore();
+    if (sel && !marcando) { cx.fillStyle = '#f97316'; cx.fillRect((sel.x + sel.w) * zoom - 7, (sel.y + sel.h) * zoom - 7, 12, 12); }
+  }
+  const dentro = (x, y) => sel && x >= sel.x && y >= sel.y && x < sel.x + sel.w && y < sel.y + sel.h;
+  function naAlca(e) { if (!sel) return false; const r = tela.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * H; return Math.abs(px - (sel.x + sel.w)) < Math.max(.8, 10 / zoom) && Math.abs(py - (sel.y + sel.h)) < Math.max(.8, 10 / zoom); }
+  function selDown(e) {
+    const [x, y] = pos(e);
+    if (naAlca(e)) { selModo = 'tam'; selDe = [sel.w, sel.h, x, y]; return; }
+    if (dentro(x, y)) { selModo = 'mover'; selDe = [x - sel.x, y - sel.y]; return; }
+    if (sel) fixarSel();
+    selModo = 'marcar'; selArr = [x, y]; marcando = { x, y, w: 1, h: 1 }; render();
+  }
+  function selMove(e) {
+    const [x, y] = pos(e);
+    tela.style.cursor = naAlca(e) ? 'nwse-resize' : (dentro(x, y) ? 'move' : 'default');
+    if (selModo === 'marcar') { const cxx = Math.max(0, Math.min(W - 1, x)), cyy = Math.max(0, Math.min(H - 1, y)); marcando = { x: Math.min(selArr[0], cxx), y: Math.min(selArr[1], cyy), w: Math.abs(cxx - selArr[0]) + 1, h: Math.abs(cyy - selArr[1]) + 1 }; render(); }
+    else if (selModo === 'mover') { sel.x = x - selDe[0]; sel.y = y - selDe[1]; render(); }
+    else if (selModo === 'tam') { const prop = e.shiftKey; let w = Math.max(1, selDe[0] + x - selDe[2]), h = Math.max(1, selDe[1] + y - selDe[3]); if (prop) { const f = Math.max(w / selDe[0], h / selDe[1]); w = Math.round(selDe[0] * f); h = Math.round(selDe[1] * f); } sel.w = w; sel.h = h; render(); }
+  }
+  function selUp() {
+    if (selModo === 'marcar' && marcando) { const r = marcando; marcando = null; levantar(r.x, r.y, r.w, r.h); }
+    else if (selModo) alterado = true;
+    selModo = ''; render();
+  }
+  function levantar(x, y, w, h) {
+    guardar();
+    off.width = W; off.height = H; ox.putImageData(img(), 0, 0);
+    sel = { x, y, w, h, img: ox.getImageData(x, y, w, h) };
+    const d = img().data; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const k = (j * W + i) * 4; d[k] = d[k + 1] = d[k + 2] = d[k + 3] = 0; }
+    tudoSemSel();
+  }
+  function fixarSel() {
+    if (!sel) return;
+    off.width = W; off.height = H; ox.clearRect(0, 0, W, H); ox.putImageData(img(), 0, 0); ox.imageSmoothingEnabled = false;
+    ox.drawImage(selCanvas(), sel.x, sel.y, sel.w, sel.h);
+    quadros[qAtual][cAtual] = ox.getImageData(0, 0, W, H); sel = null; alterado = true; tudoSemSel();
+  }
+  function escalar(f) { sel.w = Math.max(1, Math.round(sel.w * f)); sel.h = Math.max(1, Math.round(sel.h * f)); alterado = true; render(); }
+  function transformar(fn) {
+    const c = document.createElement('canvas'), s0 = selCanvas(), giro = fn === 'girar';
+    c.width = giro ? s0.height : s0.width; c.height = giro ? s0.width : s0.height; const k = c.getContext('2d'); k.imageSmoothingEnabled = false;
+    if (fn === 'espH') { k.translate(c.width, 0); k.scale(-1, 1); } else if (fn === 'espV') { k.translate(0, c.height); k.scale(1, -1); } else { k.translate(c.width, 0); k.rotate(Math.PI / 2); }
+    k.drawImage(s0, 0, 0); sel.img = k.getImageData(0, 0, c.width, c.height); if (giro) [sel.w, sel.h] = [sel.h, sel.w]; alterado = true; render();
+  }
+  function selAcao(a) {
+    if (a === 'colar') { if (!prancheta) return aviso('Copie uma parte antes.'); if (sel) fixarSel(); guardar(); sel = { x: prancheta.x, y: prancheta.y, w: prancheta.w, h: prancheta.h, img: new ImageData(new Uint8ClampedArray(prancheta.img.data), prancheta.img.width, prancheta.img.height) }; ferramenta('sel'); alterado = true; render(); return; }
+    if (!sel) return;
+    if (a === 'copiar' || a === 'recortar') { prancheta = { ...sel, img: new ImageData(new Uint8ClampedArray(sel.img.data), sel.img.width, sel.img.height) }; aviso(a === 'copiar' ? 'Parte copiada.' : 'Parte recortada.'); }
+    if (a === 'recortar' || a === 'apagar') { sel = null; alterado = true; tudoSemSel(); }
+    if (a === 'duplicar') { const c = { ...sel, img: new ImageData(new Uint8ClampedArray(sel.img.data), sel.img.width, sel.img.height) }; fixarSel(); guardar(); sel = { ...c, x: c.x + 2, y: c.y + 2 }; alterado = true; render(); }
+    if (a === 'maior') escalar(2); if (a === 'menor') escalar(.5);
+    if (a === 'girar' || a === 'espH' || a === 'espV') transformar(a);
+    if (a === 'ok') fixarSel();
+  }
+  document.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => selAcao(b.dataset.s));
+  function selTecla(e, k) {
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && k === 'v') { selAcao('colar'); return true; }
+    if (!sel) return false;
+    if (ctrl && k === 'c') { selAcao('copiar'); return true; }
+    if (ctrl && k === 'x') { selAcao('recortar'); return true; }
+    if (ctrl && k === 'd') { selAcao('duplicar'); return true; }
+    if (k === 'delete' || k === 'backspace') { selAcao('apagar'); return true; }
+    if (k === 'enter') { selAcao('ok'); return true; }
+    if (k === 'escape') { fixarSel(); return true; }
+    if (k === '+' || k === '=') { selAcao('maior'); return true; }
+    if (k === '-') { selAcao('menor'); return true; }
+    const mv = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+    if (mv) { sel.x += mv[0] * (e.shiftKey ? 4 : 1); sel.y += mv[1] * (e.shiftKey ? 4 : 1); alterado = true; render(); return true; }
+    return false;
+  }
+  function ferramenta(f) { const b = document.querySelector('[data-f="' + f + '"]'); ferr = f; document.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); tela.style.cursor = f === 'sel' ? 'default' : 'crosshair'; }
 
   /* ---------- camadas ---------- */
   function listaCamadas() {
@@ -290,7 +398,8 @@
     quadros = quadros.map((q) => q.map((d) => { off.width = W; off.height = H; ox.putImageData(d, 0, 0); const n = document.createElement('canvas'); n.width = nw; n.height = nh; const nx = n.getContext('2d'); nx.drawImage(off, 0, 0); return nx.getImageData(0, 0, nw, nh); }));
     W = nw; H = nh; hist = []; futuro = []; alterado = true; ajustarZoom(); tudo();
   };
-  function tudo() { $('larg').value = W; $('alt').value = H; render(); listaCamadas(); miniaturas(); desenharPrevia(qAtual); }
+  function tudoSemSel() { $('larg').value = W; $('alt').value = H; render(); miniaturas(); desenharPrevia(qAtual); }
+  function tudo() { if (sel && !selModo) { const s = sel; sel = null; if (quadros[qAtual] && quadros[qAtual][cAtual]) { sel = s; fixarSel(); } } $('larg').value = W; $('alt').value = H; render(); listaCamadas(); miniaturas(); desenharPrevia(qAtual); }
 
   /* ---------- exportar ---------- */
   function baixar(canvas, nome) { canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }); }
@@ -309,15 +418,29 @@
     } catch (e) { /* lista vazia */ }
   }
   function avisarCartao() { if (window.parent === window) return; const b = new URL(location.href).searchParams.get('bloco'); if (b) window.parent.postMessage({ wfPlugin: 'pixel', bloco: b, projeto: atual }, location.origin); }
-  async function salvar() {
+  let salvando = false, tAuto = 0;
+  function comSel() { off.width = W; off.height = H; ox.clearRect(0, 0, W, H); ox.putImageData(img(), 0, 0); ox.imageSmoothingEnabled = false; ox.drawImage(selCanvas(), sel.x, sel.y, sel.w, sel.h); return ox.getImageData(0, 0, W, H); }
+  // a seleção que ainda está flutuando entra no arquivo salvo sem ser fixada na tela
+  function dadosAtuais() { const fixa = sel ? comSel() : null; return { w: W, h: H, fps: +$('fps').value || 8, camadas, quadros: quadros.map((q, qi) => q.map((d, ci) => paraPng(fixa && qi === qAtual && ci === cAtual ? fixa : d))) }; }
+  async function salvar(silencioso, manter) {
+    if (salvando) return; salvando = true; $('salvo').textContent = 'Salvando…';
     try {
-      const dados = { w: W, h: H, fps: +$('fps').value || 8, camadas, quadros: quadros.map((q) => q.map(paraPng)) };
-      const r = await api(URL_DOCS, { method: 'POST', body: JSON.stringify({ id: atual, titulo: $('titulo').value || 'Desenho', resumo: W + '×' + H + ', ' + quadros.length + ' quadro(s)', dados }) });
-      atual = r.id; $('titulo').value = r.titulo; alterado = false; $('excluir').hidden = false; aviso('Desenho salvo.'); listar(); avisarCartao();
-    } catch (e) { aviso(e.message); }
+      const corpo = JSON.stringify({ id: atual, titulo: $('titulo').value || 'Desenho', resumo: W + '×' + H + ', ' + quadros.length + ' quadro(s)', dados: dadosAtuais() });
+      alterado = false;
+      if (manter && corpo.length < 60000) { fetch(URL_DOCS, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: corpo }); return; }
+      const novo = !atual, r = await api(URL_DOCS, { method: 'POST', body: corpo });
+      atual = r.id; if (document.activeElement !== $('titulo')) $('titulo').value = r.titulo; $('excluir').hidden = false;
+      $('salvo').textContent = 'Salvo ✓'; if (!silencioso) aviso('Desenho salvo.'); if (novo || !silencioso) listar(); avisarCartao();
+    } catch (e) { alterado = true; $('salvo').textContent = 'Não salvou'; aviso(e.message); } finally { salvando = false; }
   }
+  // salva sozinho: 2 s depois da última mudança e ao sair da aba ou fechar
+  setInterval(() => { if (alterado && !inicio && !selModo && !salvando && Date.now() - (window.__pxUlt || 0) > 1500) salvar(true); }, 1000);
+  document.addEventListener('pointerup', () => { window.__pxUlt = Date.now(); }, true);
+  document.addEventListener('keyup', () => { window.__pxUlt = Date.now(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && alterado) salvar(true); });
+  window.addEventListener('pagehide', () => { if (alterado) salvar(true, true); });
   async function abrir(id) {
-    if (alterado && !confirm('Descartar as alterações não salvas?')) { $('lista').value = atual ? String(atual) : ''; return; }
+    if (alterado) await salvar(true);
     try {
       const d = await api(URL_DOCS + '/' + id), x = d.dados;
       W = x.w; H = x.h; camadas = x.camadas; $('fps').value = x.fps || 8;
@@ -326,10 +449,12 @@
       ajustarZoom(); tudo(); listar(); avisarCartao();
     } catch (e) { aviso(e.message); }
   }
-  $('salvar').onclick = salvar;
+  $('salvar').onclick = () => salvar(false);
+  $('titulo').addEventListener('input', () => { alterado = true; window.__pxUlt = Date.now(); });
   $('lista').onchange = () => $('lista').value && abrir(+$('lista').value);
-  $('novo').onclick = () => {
-    if (alterado && !confirm('Descartar as alterações não salvas?')) return;
+  $('novo').onclick = async () => {
+    if (alterado) await salvar(true);
+    sel = null;
     W = H = 32; camadas = [{ nome: 'Camada 1', visivel: true, opac: 1 }]; quadros = [[new ImageData(W, H)]]; qAtual = cAtual = 0;
     atual = null; $('titulo').value = ''; hist = []; futuro = []; alterado = false; $('excluir').hidden = true; ajustarZoom(); tudo(); listar();
   };

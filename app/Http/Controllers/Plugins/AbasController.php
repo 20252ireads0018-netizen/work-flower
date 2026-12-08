@@ -73,12 +73,6 @@ class AbasController extends Controller
                     'explorar' => ['Explorar', 'plugins.worldbuilder.explorar'],
                 ],
             ],
-            'inspiracao' => [
-                'titulo' => 'Canto de Escrita',
-                'subtitulo' => 'Escreva com som ambiente e inspirações sorteadas. Os textos ficam salvos na sua conta.',
-                'cor' => '#8b5cf6',
-                'abas' => ['escrever' => ['Escrever', 'plugins.inspiracao.app']],
-            ],
             'pixel' => [
                 'titulo' => 'Pixel',
                 'subtitulo' => 'Pixel art com camadas e animação. Os desenhos ficam salvos na sua conta.',
@@ -86,11 +80,12 @@ class AbasController extends Controller
                 'abas' => ['desenhar' => ['Desenhar', 'plugins.pixel.app']],
             ],
             'mesa-escrita' => [
-                'titulo' => 'Mesa de Escrita',
-                'subtitulo' => 'Escreva devagar, com pena-tinteiro, imagens no meio do texto e capítulos. Os textos ficam salvos na sua conta do Work Flower.',
+                'titulo' => 'Escrita',
+                'subtitulo' => 'Mesa com pena-tinteiro, imagens e capítulos, e o Canto com sons ambiente, inspirações e meta de palavras. Tudo salvo na sua conta do Work Flower.',
                 'cor' => '#a16207',
                 'abas' => [
                     'mesa' => ['Mesa', null],
+                    'canto' => ['Canto', 'plugins.inspiracao.app'],
                 ],
             ],
         ];
@@ -98,7 +93,7 @@ class AbasController extends Controller
 
     public static function urlAba(string $plugin, string $aba): string
     {
-        if ($plugin === 'mesa-escrita') {
+        if ($plugin === 'mesa-escrita' && $aba === 'mesa') {
             return route('plugins.mesa-escrita.lab', 'escrita');
         }
 

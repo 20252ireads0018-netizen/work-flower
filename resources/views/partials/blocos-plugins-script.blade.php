@@ -22,18 +22,17 @@
             }
             switch ($pl) {
                 case 'artifice':
-                    foreach (\App\Http\Controllers\Plugins\ArtificeController::areas() as $slug => $a) {
+                    foreach (\App\Http\Controllers\Plugins\ArtificeController::areasArtifice() as $slug => $a) {
                         $add($pl, 'af-' . $slug, $a['nome'], route('plugins.artifice.lab', $slug), ['cor' => $a['cor']]);
                     }
+                    $add($pl, 'af-blocos', 'Programar com blocos', route('plugins.artifice.blocos'), ['w' => 1000, 'h' => 640]);
                     break;
                 case 'mesa-escrita':
-                    $add($pl, 'plugin-mesa-escrita', 'Mesa de Escrita', route('plugins.mesa-escrita.lab', 'escrita'));
+                    $add($pl, 'plugin-mesa-escrita', 'Mesa', route('plugins.mesa-escrita.lab', 'escrita'));
+                    $add($pl, 'plugin-inspiracao', 'Canto', route('plugins.inspiracao.app'), ['w' => 720, 'h' => 560]);
                     break;
                 case 'escritorzinho':
                     $add($pl, 'plugin-escritorzinho', 'Escritorzinho', route('plugins.abrir', 'escritorzinho'), ['w' => 460, 'h' => 520]);
-                    break;
-                case 'inspiracao':
-                    $add($pl, 'plugin-inspiracao', 'Canto de Escrita', route('plugins.inspiracao.app'), ['w' => 720, 'h' => 560]);
                     break;
                 case 'pixel':
                     $add($pl, 'plugin-pixel', 'Pixel', route('plugins.pixel.app'), ['w' => 860, 'h' => 600]);

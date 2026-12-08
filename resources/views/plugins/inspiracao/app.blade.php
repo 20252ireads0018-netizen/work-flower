@@ -143,7 +143,7 @@
     if (b) window.parent.postMessage({ wfPlugin: 'inspiracao', bloco: b, projeto: atual }, location.origin);
   }
   async function abrir(id) {
-    if (alterado && !confirm('Descartar as alterações não salvas?')) return;
+    if (alterado) await salvar(true);
     try {
       const d = await api(URL_DOCS + '/' + id);
       atual = d.id; titulo.value = d.titulo; texto.value = d.dados.texto || ''; base = palavras(texto.value);
@@ -162,17 +162,23 @@
     } catch (e) { aviso(e.message); }
   }
   const primeiraLinha = () => (texto.value.trim().split('\n')[0] || 'Sem título').slice(0, 60);
-  texto.addEventListener('input', () => { alterado = true; contar(); clearTimeout(tSalvar); tSalvar = setTimeout(() => salvar(true), 4000); });
-  titulo.addEventListener('input', () => { alterado = true; });
+  texto.addEventListener('input', () => { alterado = true; contar(); clearTimeout(tSalvar); tSalvar = setTimeout(() => salvar(true), 1500); });
+  titulo.addEventListener('input', () => { alterado = true; clearTimeout(tSalvar); tSalvar = setTimeout(() => salvar(true), 1500); });
   $('salvar').onclick = () => salvar(false);
-  $('novo').onclick = () => { if (alterado && !confirm('Descartar as alterações não salvas?')) return; atual = null; titulo.value = ''; texto.value = ''; base = 0; alterado = false; $('excluir').hidden = true; contar(); listar(); texto.focus(); };
+  $('novo').onclick = async () => { if (alterado) await salvar(true); atual = null; titulo.value = ''; texto.value = ''; base = 0; alterado = false; $('excluir').hidden = true; contar(); listar(); texto.focus(); };
   $('excluir').onclick = async () => { if (!atual || !confirm('Excluir este texto? Não dá para desfazer.')) return; await api(URL_DOCS + '/' + atual, { method: 'DELETE' }); atual = null; $('novo').click(); aviso('Texto excluído.'); };
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(false); }
     if (e.key === 'Escape') document.body.classList.remove('foco');
   });
   $('foco').onclick = () => { document.body.classList.toggle('foco'); texto.focus(); };
-  window.addEventListener('beforeunload', (e) => { if (alterado) { salvar(true); } });
+  // salva sozinho ao sair da aba, trocar de área ou fechar
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && alterado) salvar(true); });
+  window.addEventListener('pagehide', () => {
+    if (!alterado || (!texto.value.trim() && !titulo.value.trim())) return;
+    fetch(URL_DOCS, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+      body: JSON.stringify({ id: atual, titulo: titulo.value || primeiraLinha(), resumo: texto.value.slice(0, 180), dados: { texto: texto.value } }) });
+  });
 
   /* ---------- inspirações ---------- */
   const INSP = {
@@ -255,5 +261,6 @@
   if (inicial) abrir(+inicial);
 })();
 </script>
+@include('partials.escritorzinho-conta')
 </body>
 </html>

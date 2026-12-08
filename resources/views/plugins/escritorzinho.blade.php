@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('titulo', 'Escritorzinho')
-@section('subtitulo', 'O escritorzinho escreve junto com você e conta suas palavras. Meta do dia, dias seguidos e histórico, aqui e no computador.')
+@section('subtitulo', 'O escritorzinho escreve junto com você e conta as palavras que você escreve em todo o Work Flower. Meta do dia, dias seguidos e histórico.')
 
 @section('conteudo')
 <style>
@@ -76,7 +76,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <div class="ez-abas" role="tablist" aria-label="Onde contar">
                 <button type="button" role="tab" id="ez-aba-aqui" aria-selected="true">Escrever aqui</button>
-                <button type="button" role="tab" id="ez-aba-pc" aria-selected="false">No computador</button>
+                <button type="button" role="tab" id="ez-aba-pc" aria-selected="false">Na tela</button>
             </div>
             <span class="text-xs texto-2 ml-auto" id="ez-status">Pronto</span>
         </div>
@@ -95,23 +95,14 @@
 
         <div id="ez-painel-pc" class="space-y-4" hidden>
             <div class="space-y-2">
-                <h2 class="titulo text-lg">Escritorzinho no computador</h2>
-                <p class="texto-2 text-sm">O app para Windows deixa o escritorzinho no canto da tela, sempre visível, e conta o que você digita em <b>qualquer programa</b> (Word, Google Docs, Wattpad…). Ele só conta palavras: nada do que você digita é gravado nem enviado. As palavras de lá somam aqui na sua conta.</p>
-                <a class="btn !py-1.5 text-sm inline-block" href="{{ route('escritorzinho.desktop') }}" id="ez-baixar-pc" download>Baixar para Windows</a>
-                <p class="texto-2 text-xs">Baixa <b>Instalar Escritorzinho.cmd</b>: dê dois cliques. Ele instala sem pedir administrador, cria os atalhos e abre o escritorzinho <b>já conectado à sua conta</b>.</p>
-            </div>
-            <div class="space-y-2">
-                <h3 class="font-semibold">Já tem o app? Conecte com um código</h3>
-                <p class="texto-2 text-sm">No app, abra <b>Ajustes › Work Flower</b> e digite o código abaixo (vale 15 minutos, uma vez).</p>
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="button" class="btn-sec !py-1 text-sm" id="ez-gerar-codigo">Gerar código</button>
-                    <span class="ez-codigo" id="ez-codigo" hidden></span>
-                </div>
+                <h2 class="titulo text-lg">Escritorzinho na sua tela</h2>
+                <p class="texto-2 text-sm">Ponha o escritorzinho numa janelinha que fica <b>por cima de tudo</b>: das outras abas, de outros programas e da área de trabalho. Ele mostra as palavras do dia e reage enquanto você escreve, sem baixar nada.</p>
+                <button type="button" class="btn !py-1.5 text-sm" id="ez-flutuar">Pôr na tela</button>
+                <p class="texto-2 text-xs" id="ez-flutuar-dica">Funciona no Chrome e no Edge do computador (e no app do Work Flower instalado por eles). A janela pode ser arrastada para qualquer canto e redimensionada.</p>
             </div>
             <div class="space-y-1">
-                <h3 class="font-semibold">Computadores conectados</h3>
-                <ul class="text-sm texto-2" id="ez-computadores"></ul>
-                <button type="button" class="link-prim text-sm" id="ez-desconectar" hidden>Desconectar todos</button>
+                <h3 class="font-semibold">O que ele conta</h3>
+                <p class="texto-2 text-sm">Tudo o que você escreve no Work Flower: este editor, notas, documentos, a Mesa e o Canto de Escrita, textos dos quadros. A contagem começa assim que o plugin é baixado e soma na sua conta, em qualquer aparelho.</p>
             </div>
         </div>
     </section>

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Schema;
 class Plugins
 {
     public const LIMITE_GRATIS = 2;
+
     public const COOKIE_APP = 'wf_app';
 
     /** slug => dados do plugin. icone = caminho SVG (viewBox 0 0 24 24). */
@@ -25,11 +26,10 @@ class Plugins
         'escritorzinho' => [
             'nome' => 'Escritorzinho',
             'resumo' => 'Um escritorzinho em pixel art que escreve junto com você e conta suas palavras: meta do dia, dias seguidos e histórico.',
-            'detalhe' => 'Escreva aqui dentro ou baixe a versão para o computador, que fica no canto da tela e conta a digitação em qualquer programa do Windows. A contagem das duas versões soma na sua conta.',
+            'detalhe' => 'Conta as palavras que você escreve em todo o Work Flower assim que é baixado e pode ficar numa janelinha por cima da sua tela, das outras abas e programas, sem instalar nada.',
             'icone' => 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4M4 20l3-1',
             'cor' => '#e0566b',
             'pronto' => true,
-            'desktop' => true,
         ],
         'artifice' => [
             'nome' => 'Artifice',
@@ -43,8 +43,7 @@ class Plugins
         'memoria' => ['nome' => 'Memória', 'resumo' => 'Treino de memória com trechos de clássicos, revisão espaçada e exercícios (dígitos, n-back, palácio da memória…), como abas e blocos.', 'icone' => 'M4 6h12v12H4zM8 3h12v12', 'cor' => '#f59e0b', 'pronto' => true],
         'agenda' => ['nome' => 'Agenda', 'resumo' => 'Agendamentos online do seu negócio: página pública de reserva, agenda da equipe, clientes e relatório, como abas e blocos.', 'icone' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'cor' => '#22c55e', 'pronto' => true],
         'cobrancas' => ['nome' => 'Cobranças', 'resumo' => 'Cobranças recorrentes dos seus clientes com Pix, lembretes e relatórios de inadimplência, como abas e blocos.', 'icone' => 'M3 7h18v10H3zM3 11h18M7 15h3', 'cor' => '#14b8a6', 'pronto' => true],
-        'mesa-escrita' => ['nome' => 'Mesa de Escrita', 'resumo' => 'Editor com pena-tinteiro, imagens no meio do texto e capítulos, como aba e bloco do Work Flower.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => true],
-        'inspiracao' => ['nome' => 'Canto de Escrita', 'resumo' => 'Escreva com sons ambiente (chuva, café, lareira, floresta, ondas), inspirações sorteadas e meta de palavras, como aba e bloco.', 'icone' => 'M4 19h16M6 15l8-8 3 3-8 8H6v-3zM15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z', 'cor' => '#8b5cf6', 'pronto' => true],
+        'mesa-escrita' => ['nome' => 'Escrita', 'resumo' => 'Mesa de escrita com pena-tinteiro, imagens e capítulos, e o Canto: sons ambiente, inspirações sorteadas e meta de palavras, como abas e blocos.', 'icone' => 'M20 4L9 15l-2 5 5-2L23 7M15 6l3 3', 'cor' => '#a16207', 'pronto' => true],
         'pixel' => ['nome' => 'Pixel', 'resumo' => 'Pixel art com camadas e animação quadro a quadro: papel-cebola, prévia em loop e exportação em PNG e folha de sprites.', 'icone' => 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM17 17h3v3h-3z', 'cor' => '#f97316', 'pronto' => true],
         'simulacoes' => ['nome' => 'Simulações', 'resumo' => 'Simulações de física 2D e 3D, do espaço e de matemática, como abas e blocos do Work Flower.', 'icone' => 'M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M4 12c0-4 16-4 16 0s-16 4-16 0M8 5c3-3 11 11 8 14S5 8 8 5', 'cor' => '#ec4899', 'pronto' => true],
     ];
@@ -80,7 +79,8 @@ class Plugins
         }
 
         return DB::table('plugins_usuario')->where('user_id', $usuario->id)->orderBy('instalado_em')->orderBy('id')
-            ->pluck('plugin')->filter(fn ($p) => self::existe($p))->values()->all();
+            ->pluck('plugin')->map(fn ($p) => $p === 'inspiracao' ? 'mesa-escrita' : $p) // o Canto virou parte da Escrita
+            ->filter(fn ($p) => self::existe($p))->unique()->values()->all();
     }
 
     /** Sem limite de plugins? (planos pagos e o teste grátis) */
