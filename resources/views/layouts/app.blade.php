@@ -834,6 +834,7 @@
     @endif
     {{-- tradução da interface (public/js/i18n.js + public/i18n/*.json) --}}
     <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
+    <style>select[data-wf-idioma] option{color:#111;background:#fff}</style>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'wf-em-cartao' : '' }}">
 
@@ -883,6 +884,11 @@
 
                     <div x-show="aberto" x-cloak x-transition.origin.top.right.duration.150ms
                         class="menu-pop absolute right-0 top-full mt-2 w-48 p-1.5 z-40" role="menu">
+                        {{-- idioma da interface (public/js/i18n.js): vale na hora, para este navegador e o app --}}
+                        <label class="menu-item flex items-center gap-2" role="menuitem" @click.stop>
+                            <span aria-hidden="true">🌐</span><span class="sr-only">Idioma</span>
+                            <select data-wf-idioma aria-label="Idioma" class="flex-1 bg-transparent" style="border:0;font-size:inherit;color:inherit"><option>Português</option></select>
+                        </label>
                         <button type="button" class="menu-item" role="menuitem" @click="aberto = false; $dispatch('abrir-tema')">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C9 7.5 6.5 10.2 6.5 13.5a5.5 5.5 0 0011 0C17.5 10.2 15 7.5 12 3.5z"/></svg>
                             Cores

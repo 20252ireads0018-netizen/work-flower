@@ -7,6 +7,10 @@
         $abas = \App\Http\Controllers\Plugins\AbasController::abas();
         $add = function (string $pl, string $id, string $nome, string $src, array $extra = []) use (&$wfPl) {
             $c = \App\Support\Plugins::CATALOGO[$pl] ?? [];
+            $grupo = $c['nome'] ?? $pl;
+            if (empty($extra['loja']) && $nome !== $grupo) {
+                $nome = $grupo . ' · ' . $nome;
+            }
             $wfPl[] = ['id' => $id, 'nome' => $nome, 'titulo' => $nome, 'grupo' => $c['nome'] ?? $pl, 'cor' => $c['cor'] ?? '#7c3aed', 'src' => $src] + $extra;
         };
         foreach (\App\Support\Plugins::CATALOGO as $pl => $c) {

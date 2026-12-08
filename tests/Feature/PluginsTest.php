@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Plugins;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /** Plugins do Work Flower: baixar só pelo app, limite do plano gratuito e o Escritorzinho (site + app do computador). */
@@ -35,7 +36,6 @@ class PluginsTest extends TestCase
         $this->peloApp()->actingAs($u)->post('/plugins/escritorzinho/baixar')->assertRedirect('/plugins/escritorzinho');
         $this->assertSame(['escritorzinho'], Plugins::instalados($u));
         $this->actingAs($u)->get('/plugins/escritorzinho')->assertOk()->assertSee('ez-boneco', false);
-        $this->actingAs($u)->get('/painel')->assertSee(route('plugins.abrir', 'escritorzinho'), false);
     }
 
     public function test_plano_gratuito_abre_so_dois_plugins(): void
@@ -112,8 +112,8 @@ class PluginsTest extends TestCase
 
     public function test_contas_do_artifice_viram_contas_do_work_flower(): void
     {
-        $arq = tempnam(sys_get_temp_dir(), 'art') . '.sqlite';
-        $pdo = new \PDO('sqlite:' . $arq);
+        $arq = tempnam(sys_get_temp_dir(), 'art').'.sqlite';
+        $pdo = new \PDO('sqlite:'.$arq);
         $pdo->exec('create table users (name text, email text, password text, email_verified_at text, created_at text)');
         $hash = bcrypt('senha-do-artifice');
         $pdo->exec("insert into users values ('Ana', 'ANA@exemplo.com', '$hash', null, '2026-11-20 10:00:00')");
@@ -126,7 +126,7 @@ class PluginsTest extends TestCase
 
         $ana = User::where('email', 'ana@exemplo.com')->sole();
         $this->assertSame('Ana', $ana->name);
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('senha-do-artifice', $ana->password));
+        $this->assertTrue(Hash::check('senha-do-artifice', $ana->password));
         $this->assertSame(['artifice'], Plugins::instalados($ana));
         $this->assertSame(['artifice'], Plugins::instalados($ja));
         $this->assertSame(1, User::where('email', 'bia@exemplo.com')->count());

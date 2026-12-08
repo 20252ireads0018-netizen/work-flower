@@ -29,6 +29,7 @@
         body.wf-cartao .lab-voltar { display: none; }
     </style>
     @stack('head')
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body class="@yield('classe_body') wf-plugin {{ request()->boolean('cartao') ? 'wf-cartao' : '' }}" @isset($slug) data-area="{{ $slug }}" @endisset @isset($area) style="--acento: {{ $area['cor'] }}" @endisset>
     <main class="@yield('classe_main', 'conteudo')">

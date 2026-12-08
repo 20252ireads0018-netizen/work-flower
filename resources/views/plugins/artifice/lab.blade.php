@@ -9,7 +9,7 @@
 { "imports": {
     "three": "{{ asset('plugin-artifice/js/vendor/three/three.module.min.js') }}",
     "three/addons/OrbitControls.js": "{{ asset('plugin-artifice/js/vendor/three/OrbitControls.js') }}",
-    "lab-comum": "{{ asset('plugin-artifice/js/lab/comum.js') }}?v={{ filemtime(public_path('plugin-artifice/js/lab/comum.js')) }}"
+    "lab-comum": "{{ asset('plugin-artifice/js/lab/comum.js') }}?v={{ @filemtime(public_path('plugin-artifice/js/lab/comum.js')) }}"
     {{-- módulos auxiliares da área (./{area}-*.js) com versão pela data do arquivo, para o cache não servir versão velha --}}
     @foreach (glob(public_path('plugin-artifice/js/lab/'.$slug.'-*.js')) ?: [] as $mod)
     ,"{{ asset('plugin-artifice/js/lab/'.basename($mod)) }}": "{{ asset('plugin-artifice/js/lab/'.basename($mod)) }}?v={{ filemtime($mod) }}"
@@ -66,6 +66,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('plugin-artifice/js/lab/dicas.js') }}?v={{ filemtime(public_path('plugin-artifice/js/lab/dicas.js')) }}" defer></script>
-<script type="module" src="{{ asset('plugin-artifice/js/lab/'.$slug.'.js') }}?v={{ filemtime(public_path('plugin-artifice/js/lab/'.$slug.'.js')) }}"></script>
+<script src="{{ asset('plugin-artifice/js/lab/dicas.js') }}?v={{ @filemtime(public_path('plugin-artifice/js/lab/dicas.js')) }}" defer></script>
+<script type="module" src="{{ asset('plugin-artifice/js/lab/'.$slug.'.js') }}?v={{ @filemtime(public_path('plugin-artifice/js/lab/'.$slug.'.js')) }}"></script>
 @endpush

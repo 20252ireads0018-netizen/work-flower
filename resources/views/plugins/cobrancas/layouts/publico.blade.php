@@ -9,6 +9,7 @@
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('plugin-cobrancas/css/app.css') }}?v=1">
     <script defer src="{{ asset('plugin-cobrancas/js/alpine.min.js') }}"></script>
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body>
 <div class="publico">

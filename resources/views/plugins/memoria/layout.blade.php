@@ -20,6 +20,7 @@
         body.wf-cartao .rodape { display: none; }
     </style>
     @stack('head')
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'wf-cartao' : '' }}">
 <header class="topo">

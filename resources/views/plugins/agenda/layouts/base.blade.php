@@ -11,6 +11,7 @@
     @if (request()->boolean('cartao'))<style>.lateral{display:none!important}.painel{grid-template-columns:1fr!important}</style>@endif
     @stack('cabeca')
     <script defer src="{{ asset('plugin-agenda/js/alpine.min.js') }}"></script>
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body data-cartao="{{ request()->boolean('cartao') ? 1 : 0 }}" @hasSection('cor') style="--marca: @yield('cor'); --marca-escura: @yield('cor');" @endif class="@yield('classe')">
 @yield('corpo')

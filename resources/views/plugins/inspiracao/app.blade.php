@@ -44,6 +44,7 @@
   #aviso.ver { opacity: 1; }
   input[type=range] { accent-color: var(--cor); width: 100%; }
 </style>
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body data-amb="">
 <header>

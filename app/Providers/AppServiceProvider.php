@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Tarefa;
 use App\Services\Payments\AsaasGateway;
 use App\Services\Payments\PaymentGateway;
+use App\Support\AreasConta;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -17,6 +20,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PaymentGateway::class, AsaasGateway::class);
+
+        $pastaPublicaHospedagem = dirname(base_path(), 2).'/public_html/work-flower';
+        if (is_dir($pastaPublicaHospedagem.'/js')) {
+            $this->app->usePublicPath($pastaPublicaHospedagem);
+        }
     }
 
     /**
@@ -29,15 +37,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('gravar', fn (Request $request) => Limit::perMinute(300)->by($request->user()?->id ?: $request->ip()));
 
         // Área renomeada pela conta (engrenagem › Áreas, App\Support\AreasConta): o título da página usa o nome dela
-        \Illuminate\Support\Facades\View::composer(
+        View::composer(
             ['areas.corpo.index', 'areas.mente.index', 'areas.carteira.index', 'areas.diverso.index', 'areas.show'],
             function ($view) {
                 $d = $view->getData();
                 $slug = $d['slug'] ?? null;
-                $padrao = is_string($slug) ? (\App\Models\Tarefa::AREAS[$slug]['nome'] ?? null) : null;
-                if (! $padrao || ! auth()->check() || ! is_array($d['area'] ?? null) || ($d['area']['nome'] ?? null) !== $padrao) return;
-                $nome = \App\Support\AreasConta::nome(auth()->user(), $slug);
-                if ($nome !== $padrao) $view->with('area', ['nome' => $nome] + $d['area']);
+                $padrao = is_string($slug) ? (Tarefa::AREAS[$slug]['nome'] ?? null) : null;
+                if (! $padrao || ! auth()->check() || ! is_array($d['area'] ?? null) || ($d['area']['nome'] ?? null) !== $padrao) {
+                    return;
+                }
+                $nome = AreasConta::nome(auth()->user(), $slug);
+                if ($nome !== $padrao) {
+                    $view->with('area', ['nome' => $nome] + $d['area']);
+                }
             }
         );
     }

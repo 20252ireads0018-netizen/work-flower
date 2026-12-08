@@ -7,6 +7,7 @@
     <title>@yield('titulo', 'Painel') · Cobranças Recorrentes</title>
         <link rel="stylesheet" href="{{ asset('plugin-cobrancas/css/app.css') }}?v=1">
     <script defer src="{{ asset('plugin-cobrancas/js/alpine.min.js') }}"></script>
+    <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
 <body>
 @if (request()->boolean('cartao'))<style>.lateral{display:none!important}.app{grid-template-columns:1fr!important;display:block!important}</style>@endif
