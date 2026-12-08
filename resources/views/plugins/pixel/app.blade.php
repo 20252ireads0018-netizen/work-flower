@@ -22,7 +22,14 @@
   header { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .45rem .6rem; border-bottom: 1px solid var(--linha); }
   header .sep { width: 1px; height: 1.4rem; background: var(--linha); margin: 0 .2rem; }
   main { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 15rem; min-height: 0; }
-  @media (max-width: 760px) { main { grid-template-columns: 3rem 1fr; } aside.dir { display: none; } }
+  @media (max-width: 760px) { main { grid-template-columns: 3rem minmax(0, 1fr) 8.5rem; } aside.dir { padding: .4rem; gap: .5rem; } aside.dir section:last-child { display: none; } #corHex { display: none; } }
+  /* janela pequena: barra numa linha só, sem os controles menos usados */
+  @media (max-width: 700px), (max-height: 560px) {
+    header { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .3rem .4rem; gap: .25rem; }
+    header::-webkit-scrollbar { display: none; }
+    header .sep, #salvo, #expFolha, header label:has(#grade), header label:has(#cebola) { display: none; }
+    #titulo { min-width: 6rem !important; }
+  }
   .ferr { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border-right: 1px solid var(--linha); }
   .ferr .btn { padding: .35rem 0; font-size: 1.05rem; }
   .palco { position: relative; overflow: auto; display: grid; place-items: center; background:

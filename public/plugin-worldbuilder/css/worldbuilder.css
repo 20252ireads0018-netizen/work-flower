@@ -773,3 +773,25 @@ body.atlas-on { overflow: hidden; }
 .wb .anuncio-espaco { max-width: 100%; overflow: hidden; }
 .wb .anuncio-espaco iframe { border: 0; display: block; background: transparent; }
 .wb .anuncio-native, .wb .anuncio-native .anuncio-espaco { width: 100%; }
+
+/* ---------- modo compacto (cartão do quadro, aba estreita, celular): só o mapa e o essencial ---------- */
+.wb .wb-so-compacto { display: none !important; }
+html.wb-compacto .wb .wb-so-compacto { display: inline-flex !important; }
+html.wb-compacto body.wb-editor { height: 100vh; height: 100dvh; overflow: hidden; }
+html.wb-compacto .wb #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: 100vh; height: 100dvh; position: relative; }
+html.wb-compacto .wb #tools { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; gap: 2px; border-right: 0; border-bottom: 1px solid rgba(212, 166, 74, .25); }
+html.wb-compacto .wb #tools .back { font-size: 0; padding: 0 8px; margin: 0; border: 0; align-self: center; }
+html.wb-compacto .wb #tools .back::before { font-size: 16px; content: '←'; }
+html.wb-compacto .wb .tool { font-size: 0; gap: 0; padding: 5px 7px; flex: none; }
+html.wb-compacto .wb .tool svg { width: 21px; height: 21px; }
+html.wb-compacto .wb #topo { padding: 8px 10px 14px; }
+html.wb-compacto .wb #title { font-size: 16px; max-width: 45%; }
+html.wb-compacto .wb #topo .status { display: none; }
+html.wb-compacto .wb #acoes { top: 6px; right: 6px; gap: 4px; }
+html.wb-compacto .wb #acoes :is(button, .btn) { padding: 4px 9px; font-size: 13px; min-height: 30px; }
+html.wb-compacto .wb #btn-imagem { display: none; }
+html.wb-compacto .wb #hint { left: 6px; bottom: 6px; padding: 5px 9px; font-size: 13px; }
+html.wb-compacto .wb #hint:has(#finish-river[hidden]) { display: none; }
+html.wb-compacto .wb #panel { position: absolute; z-index: 40; top: 0; right: 0; bottom: 0; width: min(380px, 90vw); overflow-y: auto;
+    border-left: 1px solid #9a7a42; border-top: 0; box-shadow: -14px 0 34px rgba(0, 0, 0, .6); transform: translateX(105%); transition: transform .22s; }
+html.wb-compacto.wb-painel-aberto .wb #panel { transform: none; }

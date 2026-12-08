@@ -16,6 +16,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+    <script>
+        // janela pequena (cartão do quadro ou aba estreita): só o mapa, ferramentas em ícones e o painel atrás do ☰
+        (function () {
+            var h = document.documentElement;
+            function medir() { h.classList.toggle('wb-compacto', innerWidth < 760 || (window.top !== window.self && innerHeight < 560)); }
+            medir(); addEventListener('resize', medir);
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('#btn-painel')) { h.classList.toggle('wb-painel-aberto'); }
+            });
+        })();
+    </script>
     <link rel="stylesheet" href="{{ asset('plugin-worldbuilder/css/worldbuilder.css') }}?v={{ @filemtime(public_path('plugin-worldbuilder/css/worldbuilder.css')) ?: 1 }}">
 </head>
 <body class="wb wb-editor {{ $editar ? '' : 'wb-leitura' }}">
@@ -104,6 +115,7 @@
                 <button type="button" id="btn-salvar" class="primary">Salvar</button>
             @endif
             <button type="button" id="btn-imagem">Mapa ilustrado</button>
+            <button type="button" id="btn-painel" class="icone wb-so-compacto" title="Mostrar ou esconder o painel" aria-label="Painel">☰</button>
             @if(! $editar)
                 @if($world->podeEditar(auth()->user()))
                     <a class="btn primary" href="{{ route('plugins.worldbuilder.show', $world) }}">Editar</a>

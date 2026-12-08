@@ -5,6 +5,14 @@
 @section('classe_body', 'modo-lab')
 
 @push('head')
+<script>
+    // janela pequena (cartão do quadro ou aba estreita): modo compacto, só palco e o essencial na barra
+    (function () {
+        var h = document.documentElement;
+        function medir() { h.classList.toggle('lab-compacto', innerWidth < 760 || (window.top !== window.self && innerHeight < 560)); }
+        medir(); addEventListener('resize', medir);
+    })();
+</script>
 <script type="importmap">
 { "imports": {
     "three": "{{ asset('plugin-artifice/js/vendor/three/three.module.min.js') }}",
@@ -49,6 +57,7 @@
                 <select id="lab-lista" aria-label="Trocar de laboratório"><option value="">Meus laboratórios…</option></select>
                 <button class="botao botao-fantasma botao-pequeno" id="lab-novo" type="button">Novo</button>
                 <button class="botao botao-pequeno" id="lab-salvar" type="button">Salvar</button>
+                <button class="botao botao-fantasma botao-pequeno lab-so-compacto" id="lab-bt-painel" type="button" title="Mostrar ou esconder as opções" aria-label="Opções" aria-expanded="false">☰</button>
                 <button class="botao botao-fantasma botao-pequeno" id="lab-mais" type="button" title="Exportar, importar, compartilhar" aria-label="Mais opções">⋯</button>
                 <button class="botao botao-fantasma botao-pequeno lab-perigo" id="lab-excluir" type="button" hidden>Excluir</button>
             </div>

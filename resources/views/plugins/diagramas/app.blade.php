@@ -25,6 +25,16 @@
   .pequeno { font-size: .78rem; color: var(--tinta2); }
   main { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 15.5rem; min-height: 0; }
   @media (max-width: 860px) { main { grid-template-columns: 9.5rem 1fr; } aside.dir { display: none; } }
+  /* janela pequena: barra numa linha só (rola para o lado), sem os botões menos usados nem a ajuda */
+  @media (max-width: 700px), (max-height: 560px) {
+    header { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .3rem .4rem; gap: .25rem; }
+    header::-webkit-scrollbar { display: none; }
+    header .sep, #duplicar, #ajustar, #grade, #rota, #svgBt, #novo, #salvo, #zoomTxt { display: none; }
+    #titulo { width: 8rem !important; } #tipo { max-width: 9rem; }
+    main { grid-template-columns: 7.5rem 1fr; }
+    aside .dica { display: none; }
+    .paleta button { font-size: .76rem; padding: .25rem .35rem; }
+  }
   aside { padding: .55rem; overflow: auto; border-right: 1px solid var(--linha); }
   aside.dir { border-right: 0; border-left: 1px solid var(--linha); }
   aside h3 { margin: .3rem 0 .4rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta2); }

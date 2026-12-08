@@ -564,9 +564,22 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         }).catch(() => { /* área sem projetos prontos */ });
     }
 
+    // modo compacto: o painel abre por cima do palco pelo ☰
+    const bPainel = document.getElementById('lab-bt-painel');
+    bPainel?.addEventListener('click', () => {
+        const aberto = document.documentElement.classList.toggle('lab-painel-aberto');
+        bPainel.setAttribute('aria-expanded', String(aberto));
+    });
     bMais?.addEventListener('click', () => {
         const r = bMais.getBoundingClientRect();
+        const compacto = document.documentElement.classList.contains('lab-compacto');
         abrirMenu([
+            ...(compacto && bNovo ? [
+                { rotulo: 'Novo laboratório', acao: () => bNovo.click() },
+                { rotulo: 'Renomear…', acao: () => { const n = prompt('Nome do laboratório:', nome.value || ''); if (n !== null) { nome.value = n.slice(0, 120); nome.dispatchEvent(new Event('input', { bubbles: true })); nome.dispatchEvent(new Event('change', { bubbles: true })); } } },
+                bExcluir && !bExcluir.hidden ? { rotulo: 'Excluir este laboratório', acao: () => bExcluir.click() } : null,
+                '-',
+            ] : []),
             { rotulo: 'Exportar arquivo (.artifice.json)', acao: exportar },
             { rotulo: 'Importar arquivo…', acao: importarArquivo },
             '-',

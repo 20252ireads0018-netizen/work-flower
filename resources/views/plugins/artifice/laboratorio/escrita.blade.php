@@ -81,6 +81,10 @@
     .esc-cor input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
     .esc-ferramentas.pintando #esc-bt-pincel { background: color-mix(in srgb, var(--acento) 30%, transparent); }
     .esc-texto a { color: #60a5fa; text-decoration: underline; }
+    html.lab-compacto .esc-extra, html.lab-compacto .esc-sep { display: none !important; }
+    html.lab-compacto .esc-ferramentas { left: 6px; right: 6px; top: 6px; padding: 3px 6px; }
+    html.lab-compacto .esc-mesa { padding: 48px 6px 52px; }
+    html.lab-compacto .esc-folha { padding: 28px 22px 60px; }
     .esc-sep { flex: none; width: 1px; height: 20px; background: var(--linha); margin: 0 4px; }
     .esc-figbarra { position: absolute; z-index: 6; display: flex; gap: 3px; align-items: center; padding: 4px 6px; border: 1px solid var(--linha-forte); border-radius: 10px; background: var(--painel); box-shadow: 0 8px 24px #0008; white-space: nowrap; }
     .esc-figbarra input[type=range] { width: 90px; accent-color: var(--acento); }
@@ -155,9 +159,9 @@
         <div class="esc-ferramentas" id="esc-ferramentas" role="toolbar" aria-label="Formatação do texto">
             <button type="button" data-cmd="undo" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             <button type="button" data-cmd="redo" title="Refazer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
-            <button type="button" id="esc-bt-imprimir" title="Imprimir (Ctrl+P)"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg></button>
-            <button type="button" id="esc-bt-pincel" title="Pintar formatação: copia a formatação daqui e aplica no próximo trecho selecionado"><svg viewBox="0 0 24 24"><path d="M5 3h12v5H5zM17 5h3v6h-8v3M10 14h4v7h-4z"/></svg></button>
-            <select id="esc-zoom" class="esc-estreito" aria-label="Zoom" title="Zoom">
+            <button type="button" id="esc-bt-imprimir" class="esc-extra" title="Imprimir (Ctrl+P)"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg></button>
+            <button type="button" id="esc-bt-pincel" class="esc-extra" title="Pintar formatação: copia a formatação daqui e aplica no próximo trecho selecionado"><svg viewBox="0 0 24 24"><path d="M5 3h12v5H5zM17 5h3v6h-8v3M10 14h4v7h-4z"/></svg></button>
+            <select id="esc-zoom" class="esc-estreito esc-extra" aria-label="Zoom" title="Zoom">
                 <option value="0.5">50%</option><option value="0.75">75%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
             </select>
             <span class="esc-sep"></span>
@@ -169,7 +173,7 @@
                 <option value="blockquote">Citação</option>
             </select>
             <span class="esc-sep"></span>
-            <select id="esc-fonte" aria-label="Fonte" title="Fonte">
+            <select id="esc-fonte" class="esc-extra" aria-label="Fonte" title="Fonte">
                 <option value="">Fonte da mesa</option>
                 <option value="Arial, Helvetica, sans-serif">Arial</option>
                 <option value="Georgia, serif">Georgia</option>
@@ -189,7 +193,7 @@
             <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)"><b>B</b></button>
             <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
             <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>U</u></button>
-            <button type="button" data-cmd="strikeThrough" title="Tachado (Alt+Shift+5)"><s>S</s></button>
+            <button type="button" data-cmd="strikeThrough" class="esc-extra" title="Tachado (Alt+Shift+5)"><s>S</s></button>
             <label class="esc-cor" title="Cor do texto"><span style="font-weight:700">A</span><i id="esc-cor-barra" style="background:#e6e7eb"></i><input type="color" id="esc-cor" value="#e6e7eb" aria-label="Cor do texto"></label>
             <label class="esc-cor" title="Cor de destaque (marca-texto)"><svg viewBox="0 0 24 24"><path d="m9 11-5 5v3h3l5-5M15 5l4 4-7 7-4-4z"/></svg><i id="esc-marca-barra" style="background:#facc15"></i><input type="color" id="esc-marca" value="#facc15" aria-label="Cor de destaque"></label>
             <span class="esc-sep"></span>
@@ -198,21 +202,21 @@
             <span class="esc-sep"></span>
             <button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda (Ctrl+Shift+L)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
             <button type="button" data-cmd="justifyCenter" title="Centralizar (Ctrl+Shift+E)"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button>
-            <button type="button" data-cmd="justifyRight" title="Alinhar à direita (Ctrl+Shift+R)"><svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button>
-            <button type="button" data-cmd="justifyFull" title="Justificar (Ctrl+Shift+J)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
-            <select id="esc-entre" class="esc-estreito" aria-label="Espaçamento entre linhas" title="Espaçamento entre linhas e parágrafos">
+            <button type="button" data-cmd="justifyRight" class="esc-extra" title="Alinhar à direita (Ctrl+Shift+R)"><svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button>
+            <button type="button" data-cmd="justifyFull" class="esc-extra" title="Justificar (Ctrl+Shift+J)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
+            <select id="esc-entre" class="esc-estreito esc-extra" aria-label="Espaçamento entre linhas" title="Espaçamento entre linhas e parágrafos">
                 <option value="">↕ Mesa</option><option value="1">Simples</option><option value="1.15">1,15</option><option value="1.5">1,5</option><option value="2">Duplo</option>
             </select>
             <span class="esc-sep"></span>
             <button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores (Ctrl+Shift+8)"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>
             <button type="button" data-cmd="insertOrderedList" title="Lista numerada (Ctrl+Shift+7)"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4h1v4M4 14h2l-2 3h2"/></svg></button>
-            <button type="button" data-cmd="outdent" title="Diminuir recuo (Ctrl+[)"><svg viewBox="0 0 24 24"><path d="M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3"/></svg></button>
-            <button type="button" data-cmd="indent" title="Aumentar recuo (Ctrl+])"><svg viewBox="0 0 24 24"><path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3 3-3 3"/></svg></button>
-            <button type="button" data-cmd="insertHorizontalRule" title="Separador de cena (⁂)">⁂</button>
-            <button type="button" data-cmd="removeFormat" title="Limpar formatação (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 5h12M12 5l-3 14M4 20 20 4"/></svg></button>
+            <button type="button" data-cmd="outdent" class="esc-extra" title="Diminuir recuo (Ctrl+[)"><svg viewBox="0 0 24 24"><path d="M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3"/></svg></button>
+            <button type="button" data-cmd="indent" class="esc-extra" title="Aumentar recuo (Ctrl+])"><svg viewBox="0 0 24 24"><path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3 3-3 3"/></svg></button>
+            <button type="button" data-cmd="insertHorizontalRule" class="esc-extra" title="Separador de cena (⁂)">⁂</button>
+            <button type="button" data-cmd="removeFormat" class="esc-extra" title="Limpar formatação (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 5h12M12 5l-3 14M4 20 20 4"/></svg></button>
             <span class="esc-sep"></span>
             <button type="button" id="esc-bt-foco" title="Modo foco (Ctrl+Shift+F)">◎</button>
-            <button type="button" id="esc-bt-pausa" title="Pausar ou soltar as imagens de inspiração">❚❚</button>
+            <button type="button" id="esc-bt-pausa" class="esc-extra" title="Pausar ou soltar as imagens de inspiração">❚❚</button>
             <button type="button" id="esc-bt-baixar" title="Baixar o texto">⤓</button>
         </div>
 
@@ -267,7 +271,7 @@
             </label>
         </div>
         <label class="lab-campo">Fonte
-            <select id="esc-fonte">
+            <select id="esc-fonte" class="esc-extra">
                 <option value="fraunces">Fraunces (serifada)</option>
                 <option value="georgia">Georgia (livro)</option>
                 <option value="garamond">Garamond / Times</option>
