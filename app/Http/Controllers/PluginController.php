@@ -92,8 +92,8 @@ class PluginController extends Controller
 
     public function abrir(Request $request, string $plugin)
     {
-        if ($plugin === 'inspiracao') { // o Canto de Escrita virou a aba "Canto" do plugin Escrita
-            return redirect()->route('plugins.abrir', ['plugin' => 'mesa-escrita', 'aba' => 'canto']);
+        if ($plugin === 'inspiracao') { // o Canto de Escrita saiu: o plugin Escrita ficou só com a Mesa
+            return redirect()->route('plugins.abrir', 'mesa-escrita');
         }
         abort_unless(Plugins::existe($plugin), 404);
         $u = $request->user();

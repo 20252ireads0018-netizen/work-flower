@@ -849,25 +849,216 @@ function animar(t) {
 }
 requestAnimationFrame(animar);
 
-/* ---------- barra de ferramentas ---------- */
+/* ---------- barra de ferramentas (no estilo do Google Docs) ---------- */
 
 const barra = $('esc-ferramentas');
 barra.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // não perde a seleção do texto
+// volta a seleção que o texto tinha antes de clicar num select/campo da barra
+function voltarSelecao() {
+    ed.focus();
+    const s = getSelection();
+    if (ultimoRange && !(s.rangeCount && ed.contains(s.anchorNode))) { s.removeAllRanges(); s.addRange(ultimoRange); }
+}
+// comandos que precisam gravar a formatação como estilo (cor, fonte, recuo) e não como tag antiga
+function comCss(cmd, valor) {
+    document.execCommand('styleWithCSS', false, true);
+    try { document.execCommand(cmd, false, valor); } finally { document.execCommand('styleWithCSS', false, false); }
+}
+function depoisDeFormatar() { marcarAlterado(); contar(); estadoBarra(); }
+
 barra.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-cmd]');
     if (!b || somenteLeitura) return;
     ed.focus();
-    document.execCommand(b.dataset.cmd, false, null);
-    marcarAlterado();
-    contar();
-    estadoBarra();
+    if (b.dataset.cmd === 'indent' || b.dataset.cmd === 'outdent') comCss(b.dataset.cmd, null);
+    else if (b.dataset.cmd === 'removeFormat') { document.execCommand('removeFormat'); document.execCommand('unlink'); }
+    else document.execCommand(b.dataset.cmd, false, null);
+    depoisDeFormatar();
 });
 $('esc-bloco').addEventListener('change', (e) => {
-    ed.focus();
-    if (ultimoRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(ultimoRange); }
+    voltarSelecao();
     document.execCommand('formatBlock', false, e.target.value);
-    marcarAlterado();
+    depoisDeFormatar();
 });
+
+// fonte do trecho (vazio = volta para a fonte escolhida na mesa)
+$('esc-fonte').addEventListener('change', (e) => {
+    voltarSelecao();
+    if (e.target.value) comCss('fontName', e.target.value);
+    else limparEstiloNaSelecao('fontFamily');
+    depoisDeFormatar();
+});
+
+// tamanho em px no trecho: − / campo / +
+// elemento onde a seleção começa (quando ela começa "antes" de um span, usa o próprio span)
+function noDoCursor() {
+    const s = getSelection();
+    if (!s.rangeCount) return null;
+    const r = s.getRangeAt(0);
+    let n = r.startContainer;
+    if (n.nodeType === 1 && n.childNodes[r.startOffset] && !r.collapsed) n = n.childNodes[r.startOffset];
+    while (n && n.nodeType === 3 && !n.nodeValue.trim() && n.nextSibling && !r.collapsed) n = n.nextSibling;
+    if (n && n.nodeType === 3) n = n.parentElement;
+    return n;
+}
+const TAMANHOS = [8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 28, 32, 36, 48, 60, 72];
+function tamanhoAtual() {
+    let n = noDoCursor();
+    return n && ed.contains(n) ? Math.round(parseFloat(getComputedStyle(n).fontSize)) : limitar(+mesa.tamanho || 19, 12, 32);
+}
+function aplicarTamanho(px) {
+    px = limitar(Math.round(+px || 0), 6, 120);
+    voltarSelecao();
+    const s = getSelection();
+    if (!s.rangeCount || s.isCollapsed) { $('esc-tam').value = tamanhoAtual(); return; }
+    // o fontSize 7 marca o trecho; depois troca por span com o tamanho certo
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontSize', false, '7');
+    const novos = [];
+    ed.querySelectorAll('font[size="7"]').forEach((f) => {
+        const sp = document.createElement('span');
+        sp.style.fontSize = px + 'px';
+        if (f.getAttribute('face')) sp.style.fontFamily = f.getAttribute('face');
+        if (f.getAttribute('color')) sp.style.color = f.getAttribute('color');
+        sp.append(...f.childNodes);
+        f.replaceWith(sp);
+        novos.push(sp);
+        sp.querySelectorAll('span').forEach((d) => { d.style.fontSize = ''; if (!d.getAttribute('style')) d.replaceWith(...d.childNodes); });
+    });
+    ed.querySelectorAll('span[style*="font-size: xxx-large"], span[style*="font-size:xxx-large"]').forEach((sp) => { sp.style.fontSize = px + 'px'; });
+    if (novos.length) { // mantém o trecho selecionado para os próximos cliques (+, negrito, cor…)
+        const r = document.createRange();
+        r.setStartBefore(novos[0]);
+        r.setEndAfter(novos[novos.length - 1]);
+        s.removeAllRanges();
+        s.addRange(r);
+        ultimoRange = r.cloneRange();
+    }
+    $('esc-tam').value = px;
+    depoisDeFormatar();
+}
+const passoTamanho = (dir) => {
+    const t = tamanhoAtual();
+    const prox = dir > 0 ? TAMANHOS.find((x) => x > t) ?? t + 4 : [...TAMANHOS].reverse().find((x) => x < t) ?? Math.max(6, t - 1);
+    aplicarTamanho(prox);
+};
+$('esc-tam-mais').addEventListener('click', () => passoTamanho(1));
+$('esc-tam-menos').addEventListener('click', () => passoTamanho(-1));
+$('esc-tam').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarTamanho(e.target.value); } });
+$('esc-tam').addEventListener('change', (e) => aplicarTamanho(e.target.value));
+
+// tira uma propriedade de estilo dos spans dentro da seleção
+function limparEstiloNaSelecao(prop) {
+    const s = getSelection();
+    if (!s.rangeCount) return;
+    const r = s.getRangeAt(0);
+    ed.querySelectorAll('span[style], font').forEach((el) => {
+        if (!r.intersectsNode(el)) return;
+        if (el.tagName === 'FONT') { el.removeAttribute('face'); return; }
+        el.style[prop] = '';
+        if (!el.getAttribute('style')) el.replaceWith(...el.childNodes);
+    });
+}
+
+// cor do texto e marca-texto
+$('esc-cor').addEventListener('input', (e) => { $('esc-cor-barra').style.background = e.target.value; });
+$('esc-cor').addEventListener('change', (e) => { voltarSelecao(); comCss('foreColor', e.target.value); depoisDeFormatar(); });
+$('esc-marca').addEventListener('input', (e) => { $('esc-marca-barra').style.background = e.target.value; });
+$('esc-marca').addEventListener('change', (e) => { voltarSelecao(); comCss('hiliteColor', e.target.value); depoisDeFormatar(); });
+
+// link (Ctrl+K): só http(s), mailto e tel
+function inserirLink() {
+    if (somenteLeitura) return;
+    voltarSelecao();
+    const s = getSelection();
+    const atual = s.anchorNode?.parentElement?.closest('a');
+    let url = prompt('Endereço do link (deixe vazio para tirar o link):', atual?.getAttribute('href') || 'https://');
+    if (url === null) return;
+    url = url.trim();
+    voltarSelecao();
+    if (!url || url === 'https://') { if (atual) { const r = document.createRange(); r.selectNodeContents(atual); s.removeAllRanges(); s.addRange(r); } document.execCommand('unlink'); depoisDeFormatar(); return; }
+    if (!/^(https?:|mailto:|tel:)/i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+    if (s.isCollapsed) document.execCommand('insertHTML', false, `<a href="${url.replace(/[<>"']/g, encodeURIComponent)}">${url.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')}</a>&nbsp;`);
+    else document.execCommand('createLink', false, url);
+    ed.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    depoisDeFormatar();
+}
+$('esc-link').addEventListener('click', inserirLink);
+// Ctrl+clique abre o link (clique comum só põe o cursor, como no Docs)
+ed.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (a && (e.ctrlKey || e.metaKey || somenteLeitura) && /^(https?:|mailto:|tel:)/i.test(a.getAttribute('href'))) { e.preventDefault(); window.open(a.href, '_blank', 'noopener'); }
+});
+
+// espaçamento entre linhas do parágrafo
+$('esc-entre').addEventListener('change', (e) => {
+    voltarSelecao();
+    const s = getSelection();
+    if (!s.rangeCount) return;
+    const r = s.getRangeAt(0);
+    const blocos = [...ed.querySelectorAll('p, div, h1, h2, h3, blockquote, li')].filter((b) => r.intersectsNode(b));
+    for (const b of blocos) b.style.lineHeight = e.target.value || '';
+    depoisDeFormatar();
+});
+
+// zoom da folha (só na tela; não muda o texto)
+$('esc-zoom').addEventListener('change', (e) => {
+    folha.style.zoom = e.target.value === '1' ? '' : e.target.value;
+    gravarLocal('artifice-escrita-zoom', e.target.value);
+});
+{ const z = lerLocal('artifice-escrita-zoom', '1'); if ($('esc-zoom').querySelector(`option[value="${z}"]`)) { $('esc-zoom').value = z; if (z !== '1') folha.style.zoom = z; } }
+
+$('esc-bt-imprimir').addEventListener('click', () => window.print());
+
+// pintar formatação: guarda negrito/itálico/sublinhado/cor/fonte/tamanho do cursor e aplica no próximo trecho selecionado
+let pincel = null;
+$('esc-bt-pincel').addEventListener('click', () => {
+    if (pincel) { pincel = null; barra.classList.remove('pintando'); return; }
+    voltarSelecao();
+    const s = getSelection();
+    let n = s.rangeCount ? s.getRangeAt(0).startContainer : null;
+    if (n && n.nodeType === 3) n = n.parentElement;
+    if (!n || !ed.contains(n)) return;
+    const cs = getComputedStyle(n);
+    pincel = {
+        bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'), strikeThrough: document.queryCommandState('strikeThrough'),
+        cor: cs.color, fonte: n.closest('[style*="font-family"]') ? cs.fontFamily : '', tam: Math.round(parseFloat(cs.fontSize)),
+    };
+    barra.classList.add('pintando');
+});
+ed.addEventListener('mouseup', () => {
+    if (!pincel) return;
+    const s = getSelection();
+    if (!s.rangeCount || s.isCollapsed) return;
+    const p = pincel; pincel = null; barra.classList.remove('pintando');
+    document.execCommand('removeFormat');
+    for (const c of ['bold', 'italic', 'underline', 'strikeThrough']) if (p[c] !== document.queryCommandState(c)) document.execCommand(c);
+    comCss('foreColor', p.cor);
+    if (p.fonte) comCss('fontName', p.fonte);
+    if (p.tam !== limitar(+mesa.tamanho || 19, 12, 32)) aplicarTamanho(p.tam);
+    depoisDeFormatar();
+});
+
+// atalhos de teclado do Docs
+ed.addEventListener('keydown', (e) => {
+    if (somenteLeitura || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    let feito = true;
+    if (k === 'k' && !e.shiftKey) inserirLink();
+    else if (k === '\\') { document.execCommand('removeFormat'); depoisDeFormatar(); }
+    else if (e.shiftKey && (k === '>' || k === '.')) passoTamanho(1);
+    else if (e.shiftKey && (k === '<' || k === ',')) passoTamanho(-1);
+    else if (e.shiftKey && ['l', 'e', 'r', 'j'].includes(k)) { document.execCommand({ l: 'justifyLeft', e: 'justifyCenter', r: 'justifyRight', j: 'justifyFull' }[k]); depoisDeFormatar(); }
+    else if (e.shiftKey && (e.code === 'Digit7' || e.code === 'Digit8')) { document.execCommand(e.code === 'Digit7' ? 'insertOrderedList' : 'insertUnorderedList'); depoisDeFormatar(); }
+    else if (!e.shiftKey && (k === ']' || k === '[')) { comCss(k === ']' ? 'indent' : 'outdent'); depoisDeFormatar(); }
+    else if (e.altKey && ['0', '1', '2', '3'].includes(k)) { document.execCommand('formatBlock', false, ['p', 'h1', 'h2', 'h3'][+k]); depoisDeFormatar(); }
+    else feito = false;
+    if (feito) e.preventDefault();
+});
+ed.addEventListener('keydown', (e) => { if (e.altKey && e.shiftKey && e.code === 'Digit5' && !somenteLeitura) { e.preventDefault(); document.execCommand('strikeThrough'); depoisDeFormatar(); } });
+
+const FONTE_ROTULOS = [...$('esc-fonte').options].map((o) => [o.value.split(',')[0].replace(/'/g, '').trim().toLowerCase(), o.value]);
 function estadoBarra() {
     for (const b of barra.querySelectorAll('button[data-cmd]')) {
         try { b.classList.toggle('ativo', /^(bold|italic|underline|strikeThrough|justify|insert(Un)?[Oo]rdered)/.test(b.dataset.cmd) && document.queryCommandState(b.dataset.cmd)); } catch (e) { /* comando sem estado */ }
@@ -876,6 +1067,15 @@ function estadoBarra() {
         const v = String(document.queryCommandValue('formatBlock') || 'p').toLowerCase();
         $('esc-bloco').value = ['h1', 'h2', 'h3', 'blockquote'].includes(v) ? v : 'p';
     } catch (e) { /* navegador sem formatBlock */ }
+    if (document.activeElement !== $('esc-tam')) $('esc-tam').value = tamanhoAtual();
+    const n = noDoCursor();
+    const comFonte = n && ed.contains(n) ? n.closest('[style*="font-family"], font[face]') : null;
+    if (!comFonte || !ed.contains(comFonte)) $('esc-fonte').value = '';
+    else {
+        const nome = getComputedStyle(n).fontFamily.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+        const achou = FONTE_ROTULOS.find(([r]) => r === nome);
+        $('esc-fonte').value = achou ? achou[1] : '';
+    }
 }
 document.addEventListener('selectionchange', () => { if (ed.contains(getSelection().anchorNode)) estadoBarra(); });
 
@@ -944,7 +1144,28 @@ function serializar() {
 }
 
 const TAGS = { P: 'p', DIV: 'div', BR: 'br', B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', STRIKE: 's', DEL: 's', H1: 'h1', H2: 'h2', H3: 'h3',
-    BLOCKQUOTE: 'blockquote', UL: 'ul', OL: 'ol', LI: 'li', HR: 'hr', SUB: 'sub', SUP: 'sup', SPAN: 'span', FONT: 'span' };
+    BLOCKQUOTE: 'blockquote', UL: 'ul', OL: 'ol', LI: 'li', HR: 'hr', SUB: 'sub', SUP: 'sup', SPAN: 'span', FONT: 'span', A: 'a' };
+// estilos que a barra grava (o resto é descartado ao abrir/colar)
+const RE_COR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|transparent)$/i;
+function copiarEstilos(n, el, tag) {
+    const st = n.style;
+    if (!st) return;
+    if (st.color && RE_COR.test(st.color)) el.style.color = st.color;
+    if (st.backgroundColor && RE_COR.test(st.backgroundColor)) el.style.backgroundColor = st.backgroundColor;
+    if (st.fontFamily && /^[\w\s,'"-]{1,120}$/.test(st.fontFamily)) el.style.fontFamily = st.fontFamily;
+    if (st.fontSize && /^\d{1,3}(\.\d+)?px$/.test(st.fontSize)) el.style.fontSize = st.fontSize;
+    if (st.fontWeight && /^(bold|[5-9]00)$/.test(st.fontWeight)) el.style.fontWeight = 'bold';
+    if (st.fontStyle === 'italic') el.style.fontStyle = 'italic';
+    if (/^(underline|line-through)/.test(st.textDecorationLine || st.textDecoration || '')) el.style.textDecoration = (st.textDecorationLine || st.textDecoration).split(' ')[0];
+    if (/^(p|div|h1|h2|h3|blockquote|li)$/.test(tag)) {
+        if (st.lineHeight && /^[0-9.]{1,4}$/.test(st.lineHeight)) el.style.lineHeight = st.lineHeight;
+        if (st.marginLeft && /^\d{1,3}px$/.test(st.marginLeft)) el.style.marginLeft = st.marginLeft;
+    }
+    if (n.tagName === 'FONT') {
+        if (n.getAttribute('color') && RE_COR.test(n.getAttribute('color'))) el.style.color = n.getAttribute('color');
+        if (n.getAttribute('face') && /^[\w\s,'"-]{1,120}$/.test(n.getAttribute('face'))) el.style.fontFamily = n.getAttribute('face');
+    }
+}
 function reconstruir(origem, destino, nivel = 0) {
     for (const n of origem.childNodes) {
         if (n.nodeType === 3) { destino.appendChild(document.createTextNode(n.nodeValue)); continue; }
@@ -960,6 +1181,11 @@ function reconstruir(origem, destino, nivel = 0) {
         const el = document.createElement(tag);
         const al = n.style?.textAlign;
         if (al && /^(left|right|center|justify)$/.test(al) && /^(p|div|h1|h2|h3|blockquote|li)$/.test(tag)) el.style.textAlign = al;
+        copiarEstilos(n, el, tag);
+        if (tag === 'a') {
+            const h = n.getAttribute('href') || '';
+            if (/^(https?:|mailto:|tel:)/i.test(h)) { el.setAttribute('href', h); el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+        }
         if (tag !== 'br' && tag !== 'hr') reconstruir(n, el, nivel + 1);
         destino.appendChild(el);
     }
@@ -1081,7 +1307,7 @@ document.execCommand('defaultParagraphSeparator', false, 'p');
 document.execCommand('styleWithCSS', false, false);
 if (somenteLeitura) {
     ed.contentEditable = 'false';
-    barra.querySelectorAll('button[data-cmd], #esc-inserir-img, #esc-bloco').forEach((b) => { b.hidden = true; });
+    barra.querySelectorAll('button[data-cmd], #esc-inserir-img, #esc-bloco, #esc-fonte, #esc-tam, #esc-tam-mais, #esc-tam-menos, .esc-cor, #esc-link, #esc-entre, #esc-bt-pincel').forEach((b) => { b.hidden = true; });
     barra.querySelectorAll('.esc-sep').forEach((s) => { s.hidden = true; });
     ['esc-add-insp', 'esc-novo-atalho', 'esc-atalho-selecao'].forEach((id) => { $(id).hidden = true; });
 }

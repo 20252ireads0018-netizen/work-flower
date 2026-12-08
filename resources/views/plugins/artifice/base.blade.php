@@ -38,7 +38,6 @@
     @stack('scripts')
     @if ($pena ?? false)
         <script src="{{ asset('plugin-artifice/js/pena.js') }}?v={{ @filemtime(public_path('plugin-artifice/js/pena.js')) }}" defer></script>
-        <script src="{{ asset('js/canto-painel.js') }}?v={{ @filemtime(public_path('js/canto-painel.js')) }}" defer></script>
     @endif
     <script>
         // cartão do quadro do Work Flower: avisa a página de fora qual laboratório está aberto (para reabrir o mesmo)

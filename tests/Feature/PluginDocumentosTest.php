@@ -26,7 +26,11 @@ class PluginDocumentosTest extends TestCase
         foreach (['inspiracao' => ['texto' => 'Era uma vez'], 'pixel' => ['w' => 16, 'h' => 16, 'fps' => 8, 'camadas' => [], 'quadros' => []]] as $p => $dados) {
             $plugin = $p === 'inspiracao' ? 'mesa-escrita' : $p;
             $u = $this->conta($plugin);
-            $this->actingAs($u)->get('/plugins/'.$plugin.($p === 'inspiracao' ? '?aba=canto' : ''))->assertOk()->assertSee('/plugins/'.$p.'/app', false);
+            if ($p === 'inspiracao') { // o Canto saiu da tela: a Escrita mostra só a Mesa (os textos antigos continuam na conta)
+                $this->actingAs($u)->get('/plugins/mesa-escrita?aba=canto')->assertOk()->assertSee('/plugins/mesa-escrita/lab/escrita', false)->assertDontSee('/plugins/inspiracao/app', false);
+            } else {
+                $this->actingAs($u)->get('/plugins/'.$plugin)->assertOk()->assertSee('/plugins/'.$p.'/app', false);
+            }
             $this->get('/plugins/'.$p.'/app?cartao=1')->assertOk();
             $id = $this->postJson('/plugins/'.$p.'/docs', ['titulo' => 'Um', 'dados' => $dados])->assertOk()->json('id');
             $this->get('/plugins/'.$p.'/app')->assertViewHas('docInicial', $id); // reabre o último
@@ -44,7 +48,7 @@ class PluginDocumentosTest extends TestCase
         $u = User::factory()->create(['created_at' => now()->subYear()]);
         DB::table('plugins_usuario')->insert(['user_id' => $u->id, 'plugin' => 'inspiracao', 'instalado_em' => now()]);
         $this->assertSame(['mesa-escrita'], Plugins::instalados($u));
-        $this->actingAs($u)->get('/plugins/inspiracao')->assertRedirect(route('plugins.abrir', ['plugin' => 'mesa-escrita', 'aba' => 'canto']));
+        $this->actingAs($u)->get('/plugins/inspiracao')->assertRedirect(route('plugins.abrir', 'mesa-escrita'));
         $this->get('/plugins/inspiracao/app')->assertOk();
     }
 

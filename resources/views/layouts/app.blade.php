@@ -112,6 +112,11 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="utf-8">
+<script>
+    // página inteira do Work Flower nunca abre dentro de uma moldura (aba ou cartão de plugin): sai para a janela de cima
+    // (evita o "Work Flower dentro do Work Flower" ao clicar em links como "Todos os laboratórios")
+    if (window.top !== window.self) { try { window.top.location.href = location.href; } catch (e) { /* moldura de outra origem */ } }
+</script>
     <meta name="downloads-registrar-url" content="{{ \Illuminate\Support\Facades\Route::has('downloads.registrar') ? route('downloads.registrar') : '' }}">
     <meta name="plano-teste-ate" content="{{ \App\Support\Planos::testeAte(auth()->user())?->toIso8601String() }}">
     

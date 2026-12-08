@@ -93,11 +93,10 @@ class AbasController extends Controller
             ],
             'mesa-escrita' => [
                 'titulo' => 'Escrita',
-                'subtitulo' => 'Mesa com pena-tinteiro, imagens e capítulos, e o Canto com sons ambiente, inspirações e meta de palavras. Tudo salvo na sua conta do Work Flower.',
+                'subtitulo' => 'Mesa com pena-tinteiro, imagens e capítulos. Tudo salvo na sua conta do Work Flower.',
                 'cor' => '#a16207',
                 'abas' => [
                     'mesa' => ['Mesa', null],
-                    'canto' => ['Canto', 'plugins.inspiracao.app'],
                 ],
             ],
         ];
