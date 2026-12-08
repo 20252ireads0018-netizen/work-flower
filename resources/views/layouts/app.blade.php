@@ -348,7 +348,10 @@
             // voltou para a tela
             const fora = ocultoEm ? Date.now() - ocultoEm : 0;
             mudouTela();
-            if (fora > LIMITE_OCIOSO || faixaAoOcultar !== atual) recarregar();
+            // não recarrega mais só por ter ficado fora: o quadro já busca sozinho as mudanças (sincronização a cada 2 s)
+            // e quem precisar de dados novos escuta "wf:voltou". Só a troca de faixa de tela ainda recarrega o layout.
+            window.dispatchEvent(new CustomEvent('wf:voltou', { detail: { fora, velho: fora > LIMITE_OCIOSO } }));
+            if (faixaAoOcultar !== atual) recarregar();
         });
 
         // Página restaurada do cache do navegador (voltar/avançar): os dados em memória podem estar velhos
@@ -1031,12 +1034,19 @@
         </nav>
     </header>
 
-    <div class="cab-pagina max-w-6xl mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-6">
+    @php
+        $telaLarga = request()->routeIs('plugins.abrir') || trim($__env->yieldContent('largura')) === 'larga';
+    @endphp
+    <div @if ($telaLarga) style="max-width: min(1800px, 97vw)" @endif class="cab-pagina {{ $telaLarga ? '' : 'max-w-6xl' }} mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-6">
+        @if ($telaLarga)
+            <div class="flex items-center justify-between gap-3 flex-wrap"><h1 class="titulo text-3xl sm:text-4xl">@yield('titulo', 'Painel')</h1>@include('partials.atalho-botao')</div>
+        @else
         <h1 class="titulo text-3xl sm:text-4xl">@yield('titulo', 'Painel')</h1>
+        @endif
         <p class="texto-2 text-sm mt-1.5">@yield('subtitulo')</p>
     </div>
 
-    <main class="max-w-6xl mx-auto px-4 sm:px-8 pb-16">
+    <main @if ($telaLarga) style="max-width: min(1800px, 97vw)" @endif class="{{ $telaLarga ? '' : 'max-w-6xl' }} mx-auto px-4 sm:px-8 pb-16">
         <div data-atualiza="avisos">
             @if (session('ok'))
                 <div class="aviso-ok" role="status"

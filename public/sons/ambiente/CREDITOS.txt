@@ -1,0 +1,5 @@
+Sons ambiente do Canto de Escrita (Work Flower), recortados em 90 s, mono.
+Origem: projeto Moodist (https://github.com/remvze/moodist), que reúne sons sob a licença CC0 e a Pixabay Content License
+(uso livre dentro de aplicativos, sem atribuição obrigatória; não podem ser revendidos como arquivos avulsos).
+lareira.mp3 = nature/campfire · ondas.mp3 = nature/waves · cafe.mp3 = places/cafe · chuva.mp3 = rain/light-rain
+passaros.mp3 = animals/birds · floresta.mp3 = nature/wind-in-trees · rio.mp3 = nature/river

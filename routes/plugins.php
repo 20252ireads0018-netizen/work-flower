@@ -181,6 +181,9 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
             Route::post('/docs', [Docs::class, 'salvar'])->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('salvar');
             Route::get('/docs/{doc}', [Docs::class, 'abrir'])->whereNumber('doc')->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('abrir');
             Route::delete('/docs/{doc}', [Docs::class, 'excluir'])->whereNumber('doc')->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('excluir');
+            Route::post('/docs/{doc}/mover', [Docs::class, 'mover'])->whereNumber('doc')->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('mover');
+            Route::get('/pastas', [Docs::class, 'pastas'])->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('pastas');
+            Route::post('/pastas', [Docs::class, 'salvarPastas'])->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('pastas.salvar');
         });
     }
 

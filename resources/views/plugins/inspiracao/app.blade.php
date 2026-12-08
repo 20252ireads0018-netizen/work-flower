@@ -43,6 +43,13 @@
   #aviso { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--cor); color: #fff; padding: .45rem .9rem; border-radius: .6rem; font-size: .85rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #aviso.ver { opacity: 1; }
   input[type=range] { accent-color: var(--cor); width: 100%; }
+  #lista .pasta { display: flex; align-items: center; gap: .2rem; margin-top: .35rem; border-radius: .45rem; }
+  #lista .pasta.on .nomePasta { color: var(--cor, #c4b5fd); font-weight: 700; }
+  #lista .pasta button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: .15rem .2rem; }
+  #lista .nomePasta { flex: 1; text-align: left; } #lista .mini { opacity: .55; font-size: .75rem; } #lista .mini:hover { opacity: 1; }
+  #lista .arquivos { margin-left: 1.1rem; display: grid; gap: .15rem; }
+  #lista .arq { display: flex; gap: .25rem; align-items: center; } #lista .arq > button { flex: 1; }
+  #lista .mover { width: 2.2rem; background: transparent; color: inherit; border: 1px solid #ffffff22; border-radius: .35rem; font-size: .75rem; }
 </style>
     <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>
@@ -65,6 +72,8 @@
         <button class="btn" data-som="lareira" type="button">🔥 Lareira</button>
         <button class="btn" data-som="floresta" type="button">🌲 Floresta</button>
         <button class="btn" data-som="ondas" type="button">🌊 Ondas</button>
+        <button class="btn" data-som="passaros" type="button">🐦 Pássaros</button>
+        <button class="btn" data-som="rio" type="button">🏞 Rio</button>
         <button class="btn" data-som="" type="button">🔇 Silêncio</button>
       </div>
       <label class="pequeno">Volume <input type="range" id="volume" min="0" max="1" step="0.01" value="0.5"></label>
@@ -85,7 +94,7 @@
         <span>meta <input id="meta" type="number" min="50" max="20000" step="50" value="500" class="campo" style="width:5.5rem;padding:.1rem .3rem"></span></div>
     </section>
     <section>
-      <h3>Meus textos</h3>
+      <h3 style="display:flex;justify-content:space-between;align-items:center">Projetos <button class="btn" id="novaPasta" type="button" style="padding:.15rem .5rem;font-size:.75rem">+ Projeto</button></h3>
       <div id="lista"><span class="pequeno">Carregando…</span></div>
       <button class="btn" id="excluir" type="button" hidden style="margin-top:.5rem">Excluir este texto</button>
     </section>
@@ -130,13 +139,62 @@
   $('meta').addEventListener('change', () => { meta.alvo = Math.max(50, +$('meta').value || 500); gravarMeta(); contar(); });
 
   /* ---------- textos ---------- */
+  /* projetos: pastas que organizam os arquivos de escrita (guardadas na conta) */
+  const URL_PASTAS = @json(route('plugins.inspiracao.pastas'));
+  let pastas = [], pastaAtual = null, docsCache = [];
+  const fechadas = new Set(JSON.parse(localStorage.getItem('wf-canto-fechadas') || '[]'));
+  const guardarFechadas = () => { try { localStorage.setItem('wf-canto-fechadas', JSON.stringify([...fechadas])); } catch (e) {} };
+  async function gravarPastas() { pastas = await api(URL_PASTAS, { method: 'POST', body: JSON.stringify({ pastas }) }); }
+  function el(tag, props = {}, filhos = []) { const e = Object.assign(document.createElement(tag), props); filhos.forEach((f) => e.append(f)); return e; }
+  function desenharLista() {
+    const caixa = $('lista'); caixa.innerHTML = '';
+    const grupos = [...pastas.map((p) => ({ ...p })), { id: null, nome: 'Sem projeto' }];
+    grupos.forEach((g) => {
+      const docs = docsCache.filter((d) => (d.pasta || null) === g.id);
+      if (g.id === null && !docs.length && pastas.length) return;
+      const chave = String(g.id), aberto = !fechadas.has(chave);
+      const cab = el('div', { className: 'pasta' + (pastaAtual === g.id ? ' on' : '') });
+      const seta = el('button', { type: 'button', className: 'seta', textContent: aberto ? '▾' : '▸', title: aberto ? 'Recolher' : 'Abrir' });
+      seta.onclick = () => { aberto ? fechadas.add(chave) : fechadas.delete(chave); guardarFechadas(); desenharLista(); };
+      const nome = el('button', { type: 'button', className: 'nomePasta', textContent: (g.id ? '📁 ' : '') + g.nome + ' (' + docs.length + ')', title: 'Novos textos vão para este projeto' });
+      nome.onclick = () => { pastaAtual = g.id; desenharLista(); };
+      cab.append(seta, nome);
+      if (g.id) {
+        const ren = el('button', { type: 'button', className: 'mini', textContent: '✎', title: 'Renomear projeto' });
+        ren.onclick = async () => { const n = prompt('Nome do projeto', g.nome); if (!n) return; pastas.find((p) => p.id === g.id).nome = n.slice(0, 80); await gravarPastas(); desenharLista(); };
+        const del = el('button', { type: 'button', className: 'mini', textContent: '✕', title: 'Apagar projeto (os textos ficam em “Sem projeto”)' });
+        del.onclick = async () => { if (!confirm('Apagar o projeto “' + g.nome + '”? Os textos continuam, sem projeto.')) return; pastas = pastas.filter((p) => p.id !== g.id); if (pastaAtual === g.id) pastaAtual = null; await gravarPastas(); listar(); };
+        cab.append(ren, del);
+      }
+      caixa.append(cab);
+      if (!aberto) return;
+      const ul = el('div', { className: 'arquivos' });
+      if (!docs.length) ul.append(el('span', { className: 'pequeno', textContent: 'Vazio. Escreva com este projeto marcado.' }));
+      docs.forEach((d) => {
+        const linha = el('div', { className: 'arq' });
+        const b = el('button', { type: 'button', textContent: d.titulo, className: d.id === atual ? 'on' : '' }); b.onclick = () => abrir(d.id);
+        const mv = el('select', { className: 'mover', title: 'Mover para outro projeto' });
+        mv.append(el('option', { value: '', textContent: '→' }));
+        [...pastas, { id: 0, nome: 'Sem projeto' }].filter((p) => (p.id || null) !== (d.pasta || null)).forEach((p) => mv.append(el('option', { value: String(p.id), textContent: p.nome })));
+        mv.onchange = async () => { if (mv.value === '') return; await api(URL_DOCS + '/' + d.id + '/mover', { method: 'POST', body: JSON.stringify({ pasta: +mv.value || null }) }); listar(); };
+        linha.append(b, mv); ul.append(linha);
+      });
+      caixa.append(ul);
+    });
+    if (!docsCache.length && !pastas.length) caixa.innerHTML = '<span class="pequeno">Nenhum texto ainda. Crie um projeto para organizar capítulos, contos ou ideias.</span>';
+  }
   async function listar() {
     try {
-      const l = await api(URL_DOCS);
-      $('lista').innerHTML = l.length ? '' : '<span class="pequeno">Nenhum texto ainda.</span>';
-      l.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = d.titulo; b.className = d.id === atual ? 'on' : ''; b.onclick = () => abrir(d.id); $('lista').appendChild(b); });
+      [docsCache, pastas] = await Promise.all([api(URL_DOCS), api(URL_PASTAS)]);
+      if (pastaAtual === null && atual) pastaAtual = docsCache.find((d) => d.id === atual)?.pasta || null;
+      desenharLista();
     } catch (e) { $('lista').textContent = e.message; }
   }
+  $('novaPasta').onclick = async () => {
+    const n = prompt('Nome do projeto (ex.: Romance, Contos, Roteiro)'); if (!n) return;
+    const id = (pastas.reduce((m, p) => Math.max(m, p.id), 0) || 0) + 1;
+    pastas.push({ id, nome: n.slice(0, 80) }); pastaAtual = id; await gravarPastas(); desenharLista();
+  };
   function avisarCartao() {
     if (window.parent === window) return;
     const b = new URL(location.href).searchParams.get('bloco');
@@ -154,7 +212,9 @@
     clearTimeout(tSalvar);
     if (!texto.value.trim() && !titulo.value.trim()) return;
     try {
-      const r = await api(URL_DOCS, { method: 'POST', body: JSON.stringify({ id: atual, titulo: titulo.value || primeiraLinha(), resumo: texto.value.slice(0, 180), dados: { texto: texto.value } }) });
+      const corpo = { id: atual, titulo: titulo.value || primeiraLinha(), resumo: texto.value.slice(0, 180), dados: { texto: texto.value } };
+      if (!atual) corpo.pasta = pastaAtual; // texto novo entra no projeto marcado
+      const r = await api(URL_DOCS, { method: 'POST', body: JSON.stringify(corpo) });
       const novo = !atual; atual = r.id; titulo.value = r.titulo; alterado = false; $('excluir').hidden = false;
       if (!silencioso) aviso('Texto salvo.');
       if (novo || !silencioso) listar();
@@ -251,7 +311,17 @@
     ctx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (!saida) { saida = ctx.createGain(); saida.connect(ctx.destination); }
     saida.gain.value = +$('volume').value * .6;
-    ctx.resume(); SONS[qual]();
+    ctx.resume(); somReal(qual);
+  }
+  // sons gravados de verdade (public/sons/ambiente, ver CREDITOS.txt), em laço sem emenda; sem internet, cai no sintetizado
+  const BASE_SONS = @json(asset('sons/ambiente')) + '/', buffers = {};
+  async function somReal(qual) {
+    try {
+      buffers[qual] ??= fetch(BASE_SONS + qual + '.mp3').then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((a) => ctx.decodeAudioData(a));
+      const buf = await buffers[qual];
+      if (ativo !== qual) return;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(saida); s.start(); nos.push(s);
+    } catch (e) { delete buffers[qual]; if (ativo === qual && SONS[qual]) SONS[qual](); }
   }
   document.querySelectorAll('#sons .btn').forEach((b) => b.onclick = () => tocar(b.dataset.som === ativo ? '' : b.dataset.som));
   $('volume').oninput = () => { if (saida) saida.gain.value = +$('volume').value * .6; };
@@ -259,6 +329,8 @@
   contar(); listar();
   const inicial = new URL(location.href).searchParams.get('projeto') || @json($docInicial);
   if (inicial) abrir(+inicial);
+  // o endereço acompanha o documento aberto (atalhos e "abrir em outra aba" levam direto a ele)
+  setInterval(() => { try { const u = new URL(location.href); if (atual && u.searchParams.get('doc') !== String(atual)) { u.searchParams.set('doc', atual); history.replaceState(history.state, '', u); } } catch (e) { /* ok */ } }, 1000);
 })();
 </script>
 @include('partials.escritorzinho-conta')

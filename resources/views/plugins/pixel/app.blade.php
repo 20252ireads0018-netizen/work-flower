@@ -464,6 +464,8 @@
   escolherCor(cor); ajustarZoom(); tudo(); listar();
   const inicial = new URL(location.href).searchParams.get('projeto') || @json($docInicial);
   if (inicial) abrir(+inicial);
+  // o endereço acompanha o documento aberto (atalhos e "abrir em outra aba" levam direto a ele)
+  setInterval(() => { try { const u = new URL(location.href); if (atual && u.searchParams.get('doc') !== String(atual)) { u.searchParams.set('doc', atual); history.replaceState(history.state, '', u); } } catch (e) { /* ok */ } }, 1000);
 })();
 </script>
 </body>

@@ -1,30 +1,67 @@
 <?php
 
+use App\Http\Controllers\AmbienteController;
+use App\Http\Controllers\AppInstalavelController;
 use App\Http\Controllers\AreaController;
+use App\Http\Controllers\AreasContaController;
 use App\Http\Controllers\AssinaturaController;
+use App\Http\Controllers\AtalhoController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\CalendarioController;
+use App\Http\Controllers\CarteiraController;
+use App\Http\Controllers\CartoesController;
+use App\Http\Controllers\CompartilharController;
 use App\Http\Controllers\CorpoController;
+use App\Http\Controllers\DiversoController;
+use App\Http\Controllers\DoisFatoresController;
 use App\Http\Controllers\DownloadController;
+use App\Http\Controllers\EditorPdfController;
+use App\Http\Controllers\EquipeController;
+use App\Http\Controllers\FundoController;
+use App\Http\Controllers\InvestimentosController;
+use App\Http\Controllers\LojaController;
+use App\Http\Controllers\LojaPublicaController;
+use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\MenteController;
+use App\Http\Controllers\MidiaController;
+use App\Http\Controllers\NegociosController;
 use App\Http\Controllers\PainelController;
+use App\Http\Controllers\PixAdminController;
+use App\Http\Controllers\PreferenciasController;
+use App\Http\Controllers\ProdutosController;
+use App\Http\Controllers\PromocaoAdminController;
+use App\Http\Controllers\ReclamacaoController;
+use App\Http\Controllers\RedesController;
+use App\Http\Controllers\SitesWebsightController;
 use App\Http\Controllers\TarefaController;
 use App\Http\Controllers\TemaController;
-use App\Models\Tarefa;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\FundoController;
-use App\Http\Controllers\MenteController;
-use App\Http\Controllers\CarteiraController;
-use App\Http\Controllers\MarketplaceController;
-use App\Http\Controllers\DiversoController;
+use App\Http\Controllers\WorkflowsProntosController;
 use App\Http\Controllers\WorkflowTransferController;
-use App\Http\Controllers\PreferenciasController;
-use App\Http\Controllers\CompartilharController;
+use App\Http\Controllers\YoutubeController;
+use App\Http\Controllers\ZapController;
+use App\Http\Middleware\SoAdmin;
+use App\Models\Tarefa;
+use App\Models\User;
+use App\Support\Ambiente;
+use App\Support\Anuncios;
+use App\Support\Ativacao;
+use App\Support\MotivosPdf;
+use App\Support\PedacosBanco;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 // Páginas públicas (abrem para qualquer pessoa, logada ou não).
 // A raiz mostra a página inicial para visitantes e leva quem está logado ao painel.
 // Quem chega pelos anúncios de estudos (utm_campaign wf-cadastros / wf-pos-enem) vê a abertura de estudos;
 // /estudos mostra essa mesma versão sem depender da utm.
-Route::get('/', function (\Illuminate\Http\Request $request) {
+Route::get('/', function (Request $request) {
     if (auth()->check()) {
         return redirect()->route('painel');
     }
@@ -43,24 +80,31 @@ Route::view('/privacidade', 'publico.privacidade')->name('privacidade');
 Route::view('/termos', 'publico.termos')->name('termos');
 
 // descadastro dos e-mails de ativação (link assinado em cada e-mail, sem precisar entrar na conta)
-Route::get('/emails/sair/{user}', function (\App\Models\User $user) {
-    \App\Support\Ativacao::sair($user->id);
+Route::get('/emails/sair/{user}', function (User $user) {
+    Ativacao::sair($user->id);
 
     return view('publico.descadastro');
 })->middleware(['signed', 'throttle:20,1'])->name('emails.sair');
 Route::view('/contato', 'publico.contato')->name('contato');
 
+// Atalho para uma tela de plugin na área de trabalho / tela inicial (cada um vira um app próprio)
+Route::middleware(['auth', 'throttle:60,1'])->controller(AtalhoController::class)->group(function () {
+    Route::get('/atalho', 'pagina')->name('atalho');
+    Route::get('/atalho/manifesto', 'manifesto')->name('atalho.manifesto');
+    Route::get('/atalho/arquivo', 'arquivo')->name('atalho.arquivo');
+});
+
 // Work Flower como app instalável (PWA): manifesto, service worker e página "sem conexão".
 // Saem pelo Laravel para usar a base real do site (subpasta /work-flower em produção). Sem sessão nem cookies:
 // o navegador pede o sw.js sozinho a cada visita e isso não deve abrir sessões.
 Route::withoutMiddleware([
-    \Illuminate\Session\Middleware\StartSession::class,
-    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
-    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
-    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
-])->controller(\App\Http\Controllers\AppInstalavelController::class)->group(function () {
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    AddQueuedCookiesToResponse::class,
+    PreventRequestForgery::class,
+    ValidateCsrfToken::class,
+    VerifyCsrfToken::class,
+])->controller(AppInstalavelController::class)->group(function () {
     Route::get('/manifest.webmanifest', 'manifesto')->name('app.manifesto');
     Route::get('/sw.js', 'serviceWorker')->name('app.sw');
     Route::get('/offline', 'offline')->name('app.offline');
@@ -68,45 +112,45 @@ Route::withoutMiddleware([
     Route::get('/app/instalar-windows', 'instaladorWindows')->middleware('throttle:20,1')->name('app.windows');
 });
 // instalador completo (app + agente com os textos rápidos no Windows inteiro): só logado, leva um código de uso único
-Route::get('/app/instalar-windows-completo', [\App\Http\Controllers\AppInstalavelController::class, 'instaladorWindowsCompleto'])
+Route::get('/app/instalar-windows-completo', [AppInstalavelController::class, 'instaladorWindowsCompleto'])
     ->middleware(['auth', 'throttle:6,1'])->name('app.windows.completo');
 // só os textos rápidos no Windows inteiro (sem reinstalar o app): .cmd pequeno com código de uso único
-Route::get('/textos-rapidos/instalar-windows', [\App\Http\Controllers\AppInstalavelController::class, 'instaladorTextos'])
+Route::get('/textos-rapidos/instalar-windows', [AppInstalavelController::class, 'instaladorTextos'])
     ->middleware(['auth', 'throttle:10,1'])->name('textos.windows');
 
 // Animação de apresentação (rolagem), aberta pela tela de login. Pública, para visitantes.
 Route::view('/conheca', 'conheca')->name('demo');
 
 // PDF com os motivos para usar o Work Flower, baixado pelos botões da apresentação.
-Route::get('/conheca/motivos.pdf', fn () => response(\App\Support\MotivosPdf::gerar(), 200, [
-    'Content-Type'        => 'application/pdf',
+Route::get('/conheca/motivos.pdf', fn () => response(MotivosPdf::gerar(), 200, [
+    'Content-Type' => 'application/pdf',
     'Content-Disposition' => 'attachment; filename="por-que-usar-o-work-flower.pdf"',
-    'Cache-Control'       => 'public, max-age=3600',
+    'Cache-Control' => 'public, max-age=3600',
 ]))->middleware('throttle:30,1')->name('demo.motivos');
 
 // Mini lojas (Carteira › Loja): vitrine pública, pedido e Pix na chave do dono da loja. Abertas para qualquer pessoa.
 Route::prefix('/loja/{slug}')->where(['slug' => '[a-z0-9-]{3,40}'])->name('loja.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\LojaPublicaController::class, 'ver'])->middleware('throttle:120,1')->name('ver');
-    Route::post('/pedido', [\App\Http\Controllers\LojaPublicaController::class, 'pedir'])->middleware('throttle:10,1')->name('pedir');
-    Route::get('/pedido/{codigo}', [\App\Http\Controllers\LojaPublicaController::class, 'pedido'])
+    Route::get('/', [LojaPublicaController::class, 'ver'])->middleware('throttle:120,1')->name('ver');
+    Route::post('/pedido', [LojaPublicaController::class, 'pedir'])->middleware('throttle:10,1')->name('pedir');
+    Route::get('/pedido/{codigo}', [LojaPublicaController::class, 'pedido'])
         ->where('codigo', 'LJ[A-Z0-9]{14}')->middleware('throttle:60,1')->name('pedido');
-    Route::post('/pedido/{codigo}/paguei', [\App\Http\Controllers\LojaPublicaController::class, 'paguei'])
+    Route::post('/pedido/{codigo}/paguei', [LojaPublicaController::class, 'paguei'])
         ->where('codigo', 'LJ[A-Z0-9]{14}')->middleware('throttle:20,1')->name('paguei');
-    Route::get('/cupom', [\App\Http\Controllers\LojaPublicaController::class, 'cupom'])->middleware('throttle:30,1')->name('cupom');
-    Route::post('/pedido/{codigo}/cartao', [\App\Http\Controllers\LojaPublicaController::class, 'pagarMp'])
+    Route::get('/cupom', [LojaPublicaController::class, 'cupom'])->middleware('throttle:30,1')->name('cupom');
+    Route::post('/pedido/{codigo}/cartao', [LojaPublicaController::class, 'pagarMp'])
         ->where('codigo', 'LJ[A-Z0-9]{14}')->middleware('throttle:20,1')->name('cartao');
     // aviso do Mercado Pago (vem do servidor deles, sem token de formulário; o pagamento é relido na API)
-    Route::post('/mp/aviso', [\App\Http\Controllers\LojaPublicaController::class, 'avisoMp'])
-        ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class, \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    Route::post('/mp/aviso', [LojaPublicaController::class, 'avisoMp'])
+        ->withoutMiddleware([PreventRequestForgery::class, ValidateCsrfToken::class, VerifyCsrfToken::class])
         ->middleware('throttle:120,1')->name('mp.aviso');
-    Route::get('/img/{arquivo}', [\App\Http\Controllers\LojaPublicaController::class, 'imagem'])
+    Route::get('/img/{arquivo}', [LojaPublicaController::class, 'imagem'])
         ->where('arquivo', '[A-Za-z0-9]{24}\.(jpg|png|webp)')->middleware('throttle:300,1')->name('img');
 });
 
 // ---- WhatsApp oficial (feature/redes): webhook da Cloud API da Meta, sem CSRF; a assinatura X-Hub-Signature-256 é conferida no ZapController
-Route::get('/whatsapp/webhook', [\App\Http\Controllers\ZapController::class, 'verificar'])->middleware('throttle:60,1')->name('zap.webhook');
-Route::post('/whatsapp/webhook', [\App\Http\Controllers\ZapController::class, 'receber'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class, \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+Route::get('/whatsapp/webhook', [ZapController::class, 'verificar'])->middleware('throttle:60,1')->name('zap.webhook');
+Route::post('/whatsapp/webhook', [ZapController::class, 'receber'])
+    ->withoutMiddleware([PreventRequestForgery::class, ValidateCsrfToken::class, VerifyCsrfToken::class])
     ->middleware('throttle:600,1')->name('zap.webhook.receber');
 // ---- fim WhatsApp oficial (webhook)
 
@@ -114,8 +158,8 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'formLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
     // verificação em duas etapas: código do app autenticador depois da senha
-    Route::get('/login/dois-fatores', [\App\Http\Controllers\DoisFatoresController::class, 'formCodigo'])->name('login.dois-fatores');
-    Route::post('/login/dois-fatores', [\App\Http\Controllers\DoisFatoresController::class, 'conferirCodigo'])->middleware('throttle:20,1');
+    Route::get('/login/dois-fatores', [DoisFatoresController::class, 'formCodigo'])->name('login.dois-fatores');
+    Route::post('/login/dois-fatores', [DoisFatoresController::class, 'conferirCodigo'])->middleware('throttle:20,1');
     Route::get('/registro', [AuthController::class, 'formRegistro'])->name('registro');
     Route::post('/registro', [AuthController::class, 'registro']);
 });
@@ -134,77 +178,77 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('pix')->middleware('throttle:20,1')->name('pix.paguei');
     Route::post('/pagamento/pix/{pix}/cancelar', [AssinaturaController::class, 'cancelar'])
         ->whereNumber('pix')->middleware('throttle:20,1')->name('pix.cancelar');
-    Route::middleware(\App\Http\Middleware\SoAdmin::class)->group(function () {
+    Route::middleware(SoAdmin::class)->group(function () {
         Route::post('/admin/novos-usuarios/visto', [PainelController::class, 'novosVistos'])->middleware('throttle:30,1')->name('admin.novos.visto');
-        Route::get('/admin/pix',[\App\Http\Controllers\PixAdminController::class, 'index'])->name('pix.admin');
+        Route::get('/admin/pix', [PixAdminController::class, 'index'])->name('pix.admin');
         // quem do Work Flower também se cadastrou nos outros sites da Websight (config/websight.php)
-        Route::get('/admin/sites-websight', [\App\Http\Controllers\SitesWebsightController::class, 'index'])
+        Route::get('/admin/sites-websight', [SitesWebsightController::class, 'index'])
             ->middleware('throttle:30,1')->name('admin.sites');
-        Route::post('/admin/pix/config', [\App\Http\Controllers\PixAdminController::class, 'config'])->name('pix.admin.config');
-        Route::post('/admin/pix/{pix}/confirmar', [\App\Http\Controllers\PixAdminController::class, 'confirmar'])
+        Route::post('/admin/pix/config', [PixAdminController::class, 'config'])->name('pix.admin.config');
+        Route::post('/admin/pix/{pix}/confirmar', [PixAdminController::class, 'confirmar'])
             ->whereNumber('pix')->name('pix.admin.confirmar');
-        Route::post('/admin/pix/{pix}/recusar', [\App\Http\Controllers\PixAdminController::class, 'recusar'])
+        Route::post('/admin/pix/{pix}/recusar', [PixAdminController::class, 'recusar'])
             ->whereNumber('pix')->name('pix.admin.recusar');
         // Pix dos pedidos das mini lojas (chave da plataforma) e resgates do saldo dos donos
-        Route::post('/admin/pix/lojas/{pedido}/confirmar', [\App\Http\Controllers\PixAdminController::class, 'confirmarPedidoLoja'])
+        Route::post('/admin/pix/lojas/{pedido}/confirmar', [PixAdminController::class, 'confirmarPedidoLoja'])
             ->whereNumber('pedido')->name('pix.admin.loja.confirmar');
-        Route::post('/admin/pix/lojas/{pedido}/recusar', [\App\Http\Controllers\PixAdminController::class, 'recusarPedidoLoja'])
+        Route::post('/admin/pix/lojas/{pedido}/recusar', [PixAdminController::class, 'recusarPedidoLoja'])
             ->whereNumber('pedido')->name('pix.admin.loja.recusar');
-        Route::post('/admin/pix/resgates/{resgate}/pagar', [\App\Http\Controllers\PixAdminController::class, 'pagarResgate'])
+        Route::post('/admin/pix/resgates/{resgate}/pagar', [PixAdminController::class, 'pagarResgate'])
             ->whereNumber('resgate')->name('pix.admin.resgate.pagar');
-        Route::post('/admin/pix/resgates/{resgate}/recusar', [\App\Http\Controllers\PixAdminController::class, 'recusarResgate'])
+        Route::post('/admin/pix/resgates/{resgate}/recusar', [PixAdminController::class, 'recusarResgate'])
             ->whereNumber('resgate')->name('pix.admin.resgate.recusar');
         // curso da página de vagas (R$ 19,90 por Pix nesta chave)
-        Route::post('/admin/pix/cursos/{candidatura}/confirmar', [\App\Http\Controllers\PixAdminController::class, 'confirmarCurso'])
+        Route::post('/admin/pix/cursos/{candidatura}/confirmar', [PixAdminController::class, 'confirmarCurso'])
             ->whereNumber('candidatura')->name('pix.admin.curso.confirmar');
-        Route::post('/admin/pix/cursos/{candidatura}/recusar', [\App\Http\Controllers\PixAdminController::class, 'recusarCurso'])
+        Route::post('/admin/pix/cursos/{candidatura}/recusar', [PixAdminController::class, 'recusarCurso'])
             ->whereNumber('candidatura')->name('pix.admin.curso.recusar');
         // Promoções relâmpago dos planos
-        Route::get('/admin/promocoes', [\App\Http\Controllers\PromocaoAdminController::class, 'index'])->name('promocoes.admin');
-        Route::post('/admin/promocoes', [\App\Http\Controllers\PromocaoAdminController::class, 'criar'])
+        Route::get('/admin/promocoes', [PromocaoAdminController::class, 'index'])->name('promocoes.admin');
+        Route::post('/admin/promocoes', [PromocaoAdminController::class, 'criar'])
             ->middleware('throttle:30,1')->name('promocoes.admin.criar');
-        Route::post('/admin/promocoes/{promocao}/encerrar', [\App\Http\Controllers\PromocaoAdminController::class, 'encerrar'])
+        Route::post('/admin/promocoes/{promocao}/encerrar', [PromocaoAdminController::class, 'encerrar'])
             ->whereNumber('promocao')->middleware('throttle:30,1')->name('promocoes.admin.encerrar');
-        Route::post('/admin/promocoes/{promocao}/editar', [\App\Http\Controllers\PromocaoAdminController::class, 'editar'])
+        Route::post('/admin/promocoes/{promocao}/editar', [PromocaoAdminController::class, 'editar'])
             ->whereNumber('promocao')->middleware('throttle:30,1')->name('promocoes.admin.editar');
-        Route::post('/admin/promocoes/{promocao}/alternar', [\App\Http\Controllers\PromocaoAdminController::class, 'alternar'])
+        Route::post('/admin/promocoes/{promocao}/alternar', [PromocaoAdminController::class, 'alternar'])
             ->whereNumber('promocao')->middleware('throttle:30,1')->name('promocoes.admin.alternar');
     });
     Route::post('/sair', [AuthController::class, 'logout'])->name('logout');
 
     // Configurações › Segurança: verificação em duas etapas (app autenticador + códigos de recuperação)
-    Route::prefix('/seguranca')->name('seguranca')->controller(\App\Http\Controllers\DoisFatoresController::class)->group(function () {
+    Route::prefix('/seguranca')->name('seguranca')->controller(DoisFatoresController::class)->group(function () {
         Route::get('/', 'pagina')->name('');
         Route::post('/dois-fatores/iniciar', 'iniciar')->middleware('throttle:10,1')->name('.iniciar');
         Route::post('/dois-fatores/confirmar', 'confirmar')->middleware('throttle:10,1')->name('.confirmar');
         Route::post('/dois-fatores/desativar', 'desativar')->middleware('throttle:10,1')->name('.desativar');
         Route::post('/dois-fatores/codigos', 'novosCodigosRecuperacao')->middleware('throttle:10,1')->name('.codigos');
     });
-    
+
     Route::get('/painel', [PainelController::class, 'index'])->name('painel');
 
     // Calendário do painel (eventos com repetição e lembretes no navegador e por e-mail)
     Route::prefix('/calendario')->name('calendario.')->group(function () {
-        Route::get('/', [\App\Http\Controllers\CalendarioController::class, 'lista'])->middleware('throttle:120,1')->name('lista');
-        Route::get('/lembretes', [\App\Http\Controllers\CalendarioController::class, 'lembretes'])->middleware('throttle:30,1')->name('lembretes');
-        Route::post('/eventos', [\App\Http\Controllers\CalendarioController::class, 'criar'])->middleware('throttle:60,1')->name('criar');
-        Route::put('/eventos/{evento}', [\App\Http\Controllers\CalendarioController::class, 'atualizar'])
+        Route::get('/', [CalendarioController::class, 'lista'])->middleware('throttle:120,1')->name('lista');
+        Route::get('/lembretes', [CalendarioController::class, 'lembretes'])->middleware('throttle:30,1')->name('lembretes');
+        Route::post('/eventos', [CalendarioController::class, 'criar'])->middleware('throttle:60,1')->name('criar');
+        Route::put('/eventos/{evento}', [CalendarioController::class, 'atualizar'])
             ->whereNumber('evento')->middleware('throttle:gravar')->name('atualizar');
-        Route::delete('/eventos/{evento}', [\App\Http\Controllers\CalendarioController::class, 'apagar'])
+        Route::delete('/eventos/{evento}', [CalendarioController::class, 'apagar'])
             ->whereNumber('evento')->middleware('throttle:gravar')->name('apagar');
     });
 
     // Animações curtas (9:16) para anúncios, com download em MP4: só as contas em Anuncios::CONTAS; as outras recebem 404
     Route::get('/admin/anuncios', function () {
-        abort_unless(\App\Support\Anuncios::podeVer(auth()->user()), 404);
+        abort_unless(Anuncios::podeVer(auth()->user()), 404);
 
         return view('anuncios.index');
-    })->middleware(\App\Http\Middleware\SoAdmin::class)->name('anuncios.index');
+    })->middleware(SoAdmin::class)->name('anuncios.index');
     Route::get('/admin/anuncios/{slug}', function (string $slug) {
-        abort_unless(\App\Support\Anuncios::podeVer(auth()->user()) && isset(\App\Support\Anuncios::LISTA[$slug]), 404);
+        abort_unless(Anuncios::podeVer(auth()->user()) && isset(Anuncios::LISTA[$slug]), 404);
 
-        return view('anuncios.' . $slug);
-    })->where('slug', '[a-z-]+')->middleware(\App\Http\Middleware\SoAdmin::class)->name('anuncios.ver');
+        return view('anuncios.'.$slug);
+    })->where('slug', '[a-z-]+')->middleware(SoAdmin::class)->name('anuncios.ver');
     Route::put('/tema', [TemaController::class, 'update'])->middleware('throttle:30,1')->name('tema.update');
 
     // Contador de downloads do botão de baixar dos cartões (limite do plano gratuito)
@@ -214,39 +258,39 @@ Route::middleware('auth')->group(function () {
     // Cartão "Editor de PDF": o PDF original fica em disco (storage/app/editorpdf), enviado em partes de até 3 MB
     Route::prefix('editor-pdf/{area}/{arquivo}')->where(['area' => '[a-z]{3,12}', 'arquivo' => '[A-Za-z0-9_-]{1,80}'])
         ->name('editorpdf.')->group(function () {
-            Route::post('/parte', [\App\Http\Controllers\EditorPdfController::class, 'parte'])->middleware('throttle:gravar')->name('parte');
-            Route::post('/concluir', [\App\Http\Controllers\EditorPdfController::class, 'concluir'])->middleware('throttle:gravar')->name('concluir');
-            Route::get('/', [\App\Http\Controllers\EditorPdfController::class, 'ver'])->name('ver');
-            Route::delete('/', [\App\Http\Controllers\EditorPdfController::class, 'remover'])->middleware('throttle:gravar')->name('remover');
+            Route::post('/parte', [EditorPdfController::class, 'parte'])->middleware('throttle:gravar')->name('parte');
+            Route::post('/concluir', [EditorPdfController::class, 'concluir'])->middleware('throttle:gravar')->name('concluir');
+            Route::get('/', [EditorPdfController::class, 'ver'])->name('ver');
+            Route::delete('/', [EditorPdfController::class, 'remover'])->middleware('throttle:gravar')->name('remover');
         });
 
     // Carteira: precisa vir ANTES da rota genérica /areas/{area}
     Route::get('/areas/carteira', [CarteiraController::class, 'show'])->name('areas.carteira');
     Route::get('/carteira/cotacao', [CarteiraController::class, 'cotacao'])->middleware('throttle:30,1')->name('carteira.cotacao');
     // Carteira › Investimentos: mercado (brapi, com cache), screener e simulador
-    Route::get('/carteira/mercado/ativos', [\App\Http\Controllers\InvestimentosController::class, 'ativos'])->middleware('throttle:30,1')->name('carteira.mercado.ativos');
-    Route::get('/carteira/mercado/lista', [\App\Http\Controllers\InvestimentosController::class, 'lista'])->middleware('throttle:30,1')->name('carteira.mercado.lista');
-    Route::post('/carteira/mercado/simular', [\App\Http\Controllers\InvestimentosController::class, 'simular'])->middleware('throttle:60,1')->name('carteira.mercado.simular');
+    Route::get('/carteira/mercado/ativos', [InvestimentosController::class, 'ativos'])->middleware('throttle:30,1')->name('carteira.mercado.ativos');
+    Route::get('/carteira/mercado/lista', [InvestimentosController::class, 'lista'])->middleware('throttle:30,1')->name('carteira.mercado.lista');
+    Route::post('/carteira/mercado/simular', [InvestimentosController::class, 'simular'])->middleware('throttle:60,1')->name('carteira.mercado.simular');
     Route::put('/carteira/dados/{chave}', [CarteiraController::class, 'salvar'])
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('carteira.dados.salvar');
     Route::delete('/carteira/dados/{chave}', [CarteiraController::class, 'remover'])
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('carteira.dados.remover');
     // linhas do cartão Banco de dados levado do Diverso (sqlz.*; App\Support\PedacosBanco)
     Route::get('/carteira/dados/{chave}', [CarteiraController::class, 'ler'])
-        ->where('chave', \App\Support\PedacosBanco::ROTA)->middleware('throttle:600,1')->name('carteira.dados.ler');
+        ->where('chave', PedacosBanco::ROTA)->middleware('throttle:600,1')->name('carteira.dados.ler');
 
     // Negócios: vendas, clientes, documentos, loja, marketplaces e equipe. Precisa vir ANTES de /areas/{area}
-    Route::get('/areas/negocios', [\App\Http\Controllers\NegociosController::class, 'show'])->name('areas.negocios');
-    Route::put('/negocios/dados/{chave}', [\App\Http\Controllers\NegociosController::class, 'salvar'])
+    Route::get('/areas/negocios', [NegociosController::class, 'show'])->name('areas.negocios');
+    Route::put('/negocios/dados/{chave}', [NegociosController::class, 'salvar'])
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('negocios.dados.salvar');
-    Route::delete('/negocios/dados/{chave}', [\App\Http\Controllers\NegociosController::class, 'remover'])
+    Route::delete('/negocios/dados/{chave}', [NegociosController::class, 'remover'])
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('negocios.dados.remover');
-    Route::get('/negocios/dados/{chave}', [\App\Http\Controllers\NegociosController::class, 'ler'])
-        ->where('chave', \App\Support\PedacosBanco::ROTA)->middleware('throttle:600,1')->name('negocios.dados.ler');
-    Route::get('/negocios/clientes-da-loja', [\App\Http\Controllers\NegociosController::class, 'clientesDaLoja'])
+    Route::get('/negocios/dados/{chave}', [NegociosController::class, 'ler'])
+        ->where('chave', PedacosBanco::ROTA)->middleware('throttle:600,1')->name('negocios.dados.ler');
+    Route::get('/negocios/clientes-da-loja', [NegociosController::class, 'clientesDaLoja'])
         ->middleware('throttle:30,1')->name('negocios.clientes.loja');
     // Negócios › Produtos: catálogo da conta (o mesmo da mini loja), venda com preço e baixa de estoque, pedidos da loja como vendas
-    Route::prefix('/negocios/produtos')->name('negocios.produtos')->controller(\App\Http\Controllers\ProdutosController::class)->group(function () {
+    Route::prefix('/negocios/produtos')->name('negocios.produtos')->controller(ProdutosController::class)->group(function () {
         Route::get('/', 'lista')->middleware('throttle:60,1')->name('');
         Route::post('/', 'salvar')->middleware('throttle:60,1')->name('.criar');
         Route::post('/{produto}', 'salvar')->whereNumber('produto')->middleware('throttle:60,1')->name('.salvar');
@@ -255,11 +299,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/{produto}/estorno', 'estorno')->whereNumber('produto')->middleware('throttle:120,1')->name('.estorno');
         Route::get('/{produto}/foto/{arquivo}', 'foto')->whereNumber('produto')->middleware('throttle:240,1')->name('.foto');
     });
-    Route::get('/negocios/vendas-da-loja', [\App\Http\Controllers\ProdutosController::class, 'vendasDaLoja'])
+    Route::get('/negocios/vendas-da-loja', [ProdutosController::class, 'vendasDaLoja'])
         ->middleware('throttle:30,1')->name('negocios.vendas.loja');
 
     // ---- WhatsApp oficial em Negócios › Clientes e Instagram/TikTok no cartão Criador (feature/redes)
-    Route::prefix('/negocios/whatsapp')->name('zap.')->controller(\App\Http\Controllers\ZapController::class)->group(function () {
+    Route::prefix('/negocios/whatsapp')->name('zap.')->controller(ZapController::class)->group(function () {
         Route::get('/', 'estado')->middleware('throttle:120,1')->name('estado');
         Route::post('/config', 'salvarConfig')->middleware('throttle:10,1')->name('config');
         Route::delete('/config', 'removerConfig')->middleware('throttle:10,1')->name('config.remover');
@@ -267,7 +311,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/modelos', 'modelos')->middleware('throttle:30,1')->name('modelos');
         Route::post('/enviar', 'enviar')->middleware('throttle:60,1')->name('enviar');
     });
-    Route::prefix('/redes/{rede}')->whereIn('rede', ['instagram', 'tiktok'])->name('redes.')->controller(\App\Http\Controllers\RedesController::class)->group(function () {
+    Route::prefix('/redes/{rede}')->whereIn('rede', ['instagram', 'tiktok'])->name('redes.')->controller(RedesController::class)->group(function () {
         Route::get('/conectar', 'conectar')->middleware('throttle:20,1')->name('conectar');
         Route::get('/retorno', 'retorno')->middleware('throttle:20,1')->name('retorno');
         Route::get('/metricas', 'metricas')->middleware('throttle:30,1')->name('metricas');
@@ -278,35 +322,35 @@ Route::middleware('auth')->group(function () {
     // ---- fim feature/redes
 
     // Equipe (aba da área Negócios): pessoas dos meus workflows, permissões, bloqueio e histórico
-    Route::get('/equipe', [\App\Http\Controllers\EquipeController::class, 'index'])->middleware('throttle:60,1')->name('equipe');
-    Route::patch('/equipe/{membro}/{area}', [\App\Http\Controllers\EquipeController::class, 'alterar'])
+    Route::get('/equipe', [EquipeController::class, 'index'])->middleware('throttle:60,1')->name('equipe');
+    Route::patch('/equipe/{membro}/{area}', [EquipeController::class, 'alterar'])
         ->whereNumber('membro')->where('area', '[a-z]+')->middleware('throttle:60,1')->name('equipe.alterar');
 
     // Negócios › Integrações (Discord) e Negócios › Calls
-    require __DIR__ . '/integracoes.php';
+    require __DIR__.'/integracoes.php';
 
     // Carteira › Loja: mini loja da conta (aparência, Pix, produtos e pedidos). Página pública em /loja/{slug}.
     Route::prefix('/carteira/loja')->name('carteira.loja')->group(function () {
-        Route::get('/', [\App\Http\Controllers\LojaController::class, 'show'])->name('');
-        Route::post('/', [\App\Http\Controllers\LojaController::class, 'salvar'])->middleware('throttle:30,1')->name('.salvar');
-        Route::post('/pix', [\App\Http\Controllers\LojaController::class, 'pix'])->middleware('throttle:20,1')->name('.pix');
-        Route::post('/produtos', [\App\Http\Controllers\LojaController::class, 'salvarProduto'])->middleware('throttle:60,1')->name('.produtos.criar');
-        Route::post('/produtos/{produto}', [\App\Http\Controllers\LojaController::class, 'salvarProduto'])
+        Route::get('/', [LojaController::class, 'show'])->name('');
+        Route::post('/', [LojaController::class, 'salvar'])->middleware('throttle:30,1')->name('.salvar');
+        Route::post('/pix', [LojaController::class, 'pix'])->middleware('throttle:20,1')->name('.pix');
+        Route::post('/produtos', [LojaController::class, 'salvarProduto'])->middleware('throttle:60,1')->name('.produtos.criar');
+        Route::post('/produtos/{produto}', [LojaController::class, 'salvarProduto'])
             ->whereNumber('produto')->middleware('throttle:60,1')->name('.produtos.salvar');
-        Route::delete('/produtos/{produto}', [\App\Http\Controllers\LojaController::class, 'removerProduto'])
+        Route::delete('/produtos/{produto}', [LojaController::class, 'removerProduto'])
             ->whereNumber('produto')->middleware('throttle:60,1')->name('.produtos.remover');
-        Route::post('/pedidos/{pedido}/status', [\App\Http\Controllers\LojaController::class, 'statusPedido'])
+        Route::post('/pedidos/{pedido}/status', [LojaController::class, 'statusPedido'])
             ->whereNumber('pedido')->middleware('throttle:60,1')->name('.pedidos.status');
-        Route::post('/cupons', [\App\Http\Controllers\LojaController::class, 'salvarCupom'])->middleware('throttle:60,1')->name('.cupons.criar');
-        Route::post('/cupons/{cupom}', [\App\Http\Controllers\LojaController::class, 'salvarCupom'])
+        Route::post('/cupons', [LojaController::class, 'salvarCupom'])->middleware('throttle:60,1')->name('.cupons.criar');
+        Route::post('/cupons/{cupom}', [LojaController::class, 'salvarCupom'])
             ->whereNumber('cupom')->middleware('throttle:60,1')->name('.cupons.salvar');
-        Route::delete('/cupons/{cupom}', [\App\Http\Controllers\LojaController::class, 'removerCupom'])
+        Route::delete('/cupons/{cupom}', [LojaController::class, 'removerCupom'])
             ->whereNumber('cupom')->middleware('throttle:60,1')->name('.cupons.remover');
-        Route::post('/entrega', [\App\Http\Controllers\LojaController::class, 'entrega'])->middleware('throttle:30,1')->name('.entrega');
-        Route::post('/mercadopago', [\App\Http\Controllers\LojaController::class, 'mercadoPago'])->middleware('throttle:10,1')->name('.mp');
-        Route::delete('/mercadopago', [\App\Http\Controllers\LojaController::class, 'desconectarMp'])->middleware('throttle:10,1')->name('.mp.sair');
-        Route::delete('/', [\App\Http\Controllers\LojaController::class, 'excluir'])->middleware('throttle:10,1')->name('.excluir');
-        Route::post('/resgates', [\App\Http\Controllers\LojaController::class, 'resgatar'])->middleware('throttle:10,1')->name('.resgatar');
+        Route::post('/entrega', [LojaController::class, 'entrega'])->middleware('throttle:30,1')->name('.entrega');
+        Route::post('/mercadopago', [LojaController::class, 'mercadoPago'])->middleware('throttle:10,1')->name('.mp');
+        Route::delete('/mercadopago', [LojaController::class, 'desconectarMp'])->middleware('throttle:10,1')->name('.mp.sair');
+        Route::delete('/', [LojaController::class, 'excluir'])->middleware('throttle:10,1')->name('.excluir');
+        Route::post('/resgates', [LojaController::class, 'resgatar'])->middleware('throttle:10,1')->name('.resgatar');
     });
 
     // Carteira › Marketplaces (Mercado Livre, Shopee, Amazon). Limite de contas vem do plano do dono.
@@ -334,14 +378,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/areas/extra/{id}', [DiversoController::class, 'extra'])->where('id', 'x[a-z0-9]{8}')->name('areas.extra');
 
     // Workflows prontos (painel): área temática com abas, cartões e ambiente em um clique
-    Route::post('/workflows-prontos/{tema}', [\App\Http\Controllers\WorkflowsProntosController::class, 'criar'])
+    Route::post('/workflows-prontos/{tema}', [WorkflowsProntosController::class, 'criar'])
         ->where('tema', '[a-z]+')->middleware('throttle:10,1')->name('workflows.prontos.criar');
     // gerador por tema (App\Support\GeradorWorkflow): abas e cartões por palavra-chave e imagens de bancos livres
-    Route::post('/workflows-gerar', [\App\Http\Controllers\WorkflowsProntosController::class, 'gerar'])
+    Route::post('/workflows-gerar', [WorkflowsProntosController::class, 'gerar'])
         ->middleware('throttle:6,1')->name('workflows.gerar');
 
     // Áreas da conta: esconder, renomear, reordenar, criar/excluir e mover cartões entre áreas
-    Route::prefix('/areas-config')->name('areas.config.')->controller(\App\Http\Controllers\AreasContaController::class)->group(function () {
+    Route::prefix('/areas-config')->name('areas.config.')->controller(AreasContaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::put('/', 'salvar')->middleware('throttle:30,1')->name('salvar');
         Route::post('/extras', 'criar')->middleware('throttle:20,1')->name('criar');
@@ -367,30 +411,30 @@ Route::middleware('auth')->group(function () {
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('corpo.dados.remover');
     // linhas do cartão Banco de dados levado do Diverso (sqlz.*; App\Support\PedacosBanco)
     Route::get('/corpo/dados/{chave}', [CorpoController::class, 'ler'])
-        ->where('chave', \App\Support\PedacosBanco::ROTA)->middleware('throttle:600,1')->name('corpo.dados.ler');
+        ->where('chave', PedacosBanco::ROTA)->middleware('throttle:600,1')->name('corpo.dados.ler');
 
     Route::put('/fundo', [FundoController::class, 'salvar'])->middleware('throttle:30,1')->name('fundo.salvar');
     // imagem ou GIF de um link (arrastado de outro site ou colado), para o fundo geral e o de cada workflow/aba
     Route::post('/fundo/baixar', [FundoController::class, 'baixar'])->middleware('throttle:20,1')->name('fundo.baixar');
     // imagens e GIFs grandes (até 25 MB) em pedaços de ~4 MB, para os fundos da área, das abas e de cada cartão
-    Route::post('/midia', [\App\Http\Controllers\MidiaController::class, 'iniciar'])->middleware('throttle:30,1')->name('midia.iniciar');
-    Route::put('/midia/{token}/{n}', [\App\Http\Controllers\MidiaController::class, 'pedaco'])
+    Route::post('/midia', [MidiaController::class, 'iniciar'])->middleware('throttle:30,1')->name('midia.iniciar');
+    Route::put('/midia/{token}/{n}', [MidiaController::class, 'pedaco'])
         ->where(['token' => '[A-Za-z0-9]{32}', 'n' => '[0-9]{1,3}'])->middleware('throttle:120,1')->name('midia.pedaco');
-    Route::post('/midia/{token}/fim', [\App\Http\Controllers\MidiaController::class, 'concluir'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:30,1')->name('midia.concluir');
-    Route::get('/midia/{token}', [\App\Http\Controllers\MidiaController::class, 'ver'])->where('token', '[A-Za-z0-9]{32}')->name('midia.ver');
-    Route::delete('/midia/{token}', [\App\Http\Controllers\MidiaController::class, 'apagar'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('midia.apagar');
+    Route::post('/midia/{token}/fim', [MidiaController::class, 'concluir'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:30,1')->name('midia.concluir');
+    Route::get('/midia/{token}', [MidiaController::class, 'ver'])->where('token', '[A-Za-z0-9]{32}')->name('midia.ver');
+    Route::delete('/midia/{token}', [MidiaController::class, 'apagar'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('midia.apagar');
 
     // Preferências da conta: teclas de atalho, organização automática dos cartões, tutorial visto
     // métricas públicas de um canal do YouTube (cartão Criador de conteúdo)
-    Route::get('/youtube/canal', [\App\Http\Controllers\YoutubeController::class, 'canal'])->middleware('throttle:30,1')->name('youtube.canal');
+    Route::get('/youtube/canal', [YoutubeController::class, 'canal'])->middleware('throttle:30,1')->name('youtube.canal');
     // banco de questões abertas (cartão Questões) e tarefas da área (cartões Hábitos e RH)
     Route::prefix('/cartoes')->name('cartoes.')->group(function () {
-        Route::get('/questoes/filtros', [\App\Http\Controllers\CartoesController::class, 'bancoFiltros'])->middleware('throttle:60,1')->name('questoes.filtros');
-        Route::get('/questoes', [\App\Http\Controllers\CartoesController::class, 'banco'])->middleware('throttle:120,1')->name('questoes');
-        Route::get('/questoes/simulado', [\App\Http\Controllers\CartoesController::class, 'simulado'])->middleware('throttle:60,1')->name('questoes.simulado');
-        Route::get('/tarefas/{area}', [\App\Http\Controllers\CartoesController::class, 'tarefas'])
+        Route::get('/questoes/filtros', [CartoesController::class, 'bancoFiltros'])->middleware('throttle:60,1')->name('questoes.filtros');
+        Route::get('/questoes', [CartoesController::class, 'banco'])->middleware('throttle:120,1')->name('questoes');
+        Route::get('/questoes/simulado', [CartoesController::class, 'simulado'])->middleware('throttle:60,1')->name('questoes.simulado');
+        Route::get('/tarefas/{area}', [CartoesController::class, 'tarefas'])
             ->whereIn('area', array_keys(Tarefa::AREAS))->middleware('throttle:60,1')->name('tarefas');
-        Route::post('/tarefas/{area}', [\App\Http\Controllers\CartoesController::class, 'criarTarefas'])
+        Route::post('/tarefas/{area}', [CartoesController::class, 'criarTarefas'])
             ->whereIn('area', array_keys(Tarefa::AREAS))->middleware('throttle:30,1')->name('tarefas.criar');
     });
     Route::put('/preferencias', [PreferenciasController::class, 'salvar'])
@@ -398,20 +442,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/fundo/imagem', [FundoController::class, 'imagem'])->name('fundo.imagem');
 
     // Reclame aqui: cada pessoa vê só as próprias mensagens; a administração (SoAdmin) responde em /admin/reclamacoes
-    Route::get('/reclame-aqui', [\App\Http\Controllers\ReclamacaoController::class, 'index'])->name('reclame.index');
-    Route::post('/reclame-aqui', [\App\Http\Controllers\ReclamacaoController::class, 'enviar'])->middleware('throttle:20,1')->name('reclame.enviar');
-    Route::get('/admin/reclamacoes', [\App\Http\Controllers\ReclamacaoController::class, 'admin'])
-        ->middleware(\App\Http\Middleware\SoAdmin::class)->name('reclame.admin');
-    Route::post('/admin/reclamacoes/{reclamacao}', [\App\Http\Controllers\ReclamacaoController::class, 'responder'])
-        ->whereNumber('reclamacao')->middleware(\App\Http\Middleware\SoAdmin::class)->name('reclame.responder');
+    Route::get('/reclame-aqui', [ReclamacaoController::class, 'index'])->name('reclame.index');
+    Route::post('/reclame-aqui', [ReclamacaoController::class, 'enviar'])->middleware('throttle:20,1')->name('reclame.enviar');
+    Route::get('/admin/reclamacoes', [ReclamacaoController::class, 'admin'])
+        ->middleware(SoAdmin::class)->name('reclame.admin');
+    Route::post('/admin/reclamacoes/{reclamacao}', [ReclamacaoController::class, 'responder'])
+        ->whereNumber('reclamacao')->middleware(SoAdmin::class)->name('reclame.responder');
 
     // Ambiente de cada workflow e de cada aba dele (?setor=): fundo próprio e música (arquivo ou YouTube). Só o dono muda.
-    Route::prefix('/ambiente/{area}')->whereIn('area', \App\Support\Ambiente::AREAS)->name('ambiente.')->group(function () {
-        Route::put('/', [\App\Http\Controllers\AmbienteController::class, 'salvar'])->middleware('throttle:30,1')->name('salvar');
-        Route::get('/imagem', [\App\Http\Controllers\AmbienteController::class, 'imagem'])->name('imagem');
-        Route::get('/audio', [\App\Http\Controllers\AmbienteController::class, 'audio'])->name('audio');
-        Route::post('/audio', [\App\Http\Controllers\AmbienteController::class, 'enviarAudio'])->middleware('throttle:10,1')->name('audio.enviar');
-        Route::delete('/audio', [\App\Http\Controllers\AmbienteController::class, 'removerAudio'])->middleware('throttle:30,1')->name('audio.remover');
+    Route::prefix('/ambiente/{area}')->whereIn('area', Ambiente::AREAS)->name('ambiente.')->group(function () {
+        Route::put('/', [AmbienteController::class, 'salvar'])->middleware('throttle:30,1')->name('salvar');
+        Route::get('/imagem', [AmbienteController::class, 'imagem'])->name('imagem');
+        Route::get('/audio', [AmbienteController::class, 'audio'])->name('audio');
+        Route::post('/audio', [AmbienteController::class, 'enviarAudio'])->middleware('throttle:10,1')->name('audio.enviar');
+        Route::delete('/audio', [AmbienteController::class, 'removerAudio'])->middleware('throttle:30,1')->name('audio.remover');
     });
 
     // Workflows compartilhados: convidar pessoas para uma área (limite de pessoas vem do plano do dono)
@@ -456,7 +500,7 @@ Route::middleware('auth')->prefix('mente')->name('mente.')->group(function () {
 
     // linhas do cartão Banco de dados levado do Diverso (sqlz.*; App\Support\PedacosBanco)
     Route::get('/dados/{chave}', [MenteController::class, 'ler'])
-        ->where('chave', \App\Support\PedacosBanco::ROTA)
+        ->where('chave', PedacosBanco::ROTA)
         ->middleware('throttle:600,1')
         ->name('ler');
 
@@ -495,26 +539,26 @@ Route::middleware('auth')->prefix('diverso')->name('diverso.')->group(function (
 });
 
 // Tabletop ao vivo (salas com código). O arquivo é carregado aqui para herdar o grupo "web" (sessão + CSRF).
-require __DIR__ . '/tabletop-vivo.php';
+require __DIR__.'/tabletop-vivo.php';
 
 // Negócios › E-mails (caixas conectadas por IMAP/Gmail). Mesmo motivo: herda o grupo "web".
-require __DIR__ . '/emails.php';
+require __DIR__.'/emails.php';
 // Configurações › Armazenamento (destinos próprios, backups e arquivos fora do banco)
-require __DIR__ . '/armazenamento.php';
+require __DIR__.'/armazenamento.php';
 // Cartões Google Drive, YouTube e Lembretes por e-mail do quadro
-require __DIR__ . '/integracoes-cartoes.php';
+require __DIR__.'/integracoes-cartoes.php';
 // "Publicar no Instagram" do cartão Criador (foto ou carrossel; imagem por link assinado)
-require __DIR__ . '/instagram-publicar.php';
+require __DIR__.'/instagram-publicar.php';
 // Meu Flower: mapa mental com todo o workflow da conta
-require __DIR__ . '/flower.php';
+require __DIR__.'/flower.php';
 // Negócios › Portfólio: editor em /negocios/portfolio e página pública em /p/{slug}
-require __DIR__ . '/portfolio.php';
+require __DIR__.'/portfolio.php';
 
 // Página de vagas. Protegido: se o arquivo faltar ou tiver erro, só /vagas deixa de funcionar.
-if (is_file(__DIR__ . '/vagas.php')) {
+if (is_file(__DIR__.'/vagas.php')) {
     try {
-        require __DIR__ . '/vagas.php';
-    } catch (\Throwable $e) {
+        require __DIR__.'/vagas.php';
+    } catch (Throwable $e) {
         report($e);
     }
 }

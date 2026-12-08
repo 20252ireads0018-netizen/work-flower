@@ -31,7 +31,7 @@
       <h4>Som ambiente</h4>
       <div class="g" data-sons>
         <button class="b" data-som="chuva" type="button">🌧 Chuva</button><button class="b" data-som="cafe" type="button">☕ Café</button><button class="b" data-som="lareira" type="button">🔥 Lareira</button>
-        <button class="b" data-som="floresta" type="button">🌲 Floresta</button><button class="b" data-som="ondas" type="button">🌊 Ondas</button><button class="b" data-som="" type="button">🔇 Silêncio</button>
+        <button class="b" data-som="floresta" type="button">🌲 Floresta</button><button class="b" data-som="ondas" type="button">🌊 Ondas</button><button class="b" data-som="passaros" type="button">🐦 Pássaros</button><button class="b" data-som="rio" type="button">🏞 Rio</button><button class="b" data-som="" type="button">🔇 Silêncio</button>
       </div>
       <label style="display:block;margin-top:.35rem;color:#9a92ad">Volume <input type="range" data-vol min="0" max="1" step="0.01" value="0.5"></label>
       <h4 style="margin-top:.7rem">Inspiração</h4>
@@ -154,7 +154,18 @@
         ctx ??= new (window.AudioContext || window.webkitAudioContext)();
         if (!saida) { saida = ctx.createGain(); saida.connect(ctx.destination); }
         saida.gain.value = +q('[data-vol]').value * .6;
-        ctx.resume(); SONS[qual]();
+        ctx.resume(); somReal(qual);
+    }
+    // sons gravados de verdade (public/sons/ambiente), em laço sem emenda; sem internet, cai no sintetizado
+    const BASE_SONS = (document.currentScript?.src || '').replace(/js\/canto-painel\.js.*$/, 'sons/ambiente/');
+    const buffers = {};
+    async function somReal(qual) {
+        try {
+            buffers[qual] ??= fetch(BASE_SONS + qual + '.mp3').then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((a) => ctx.decodeAudioData(a));
+            const buf = await buffers[qual];
+            if (ativo !== qual) return;
+            const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(saida); s.start(); nos.push(s);
+        } catch (e) { delete buffers[qual]; if (ativo === qual && SONS[qual]) SONS[qual](); }
     }
     p.querySelectorAll('[data-som]').forEach((b) => b.onclick = () => tocar(b.dataset.som === ativo ? '' : b.dataset.som));
     q('[data-vol]').oninput = () => { if (saida) saida.gain.value = +q('[data-vol]').value * .6; };

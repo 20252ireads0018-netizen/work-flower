@@ -67,6 +67,7 @@ class DocumentosController extends Controller
             'titulo' => ['nullable', 'string', 'max:120'],
             'resumo' => ['nullable', 'string', 'max:200'],
             'dados' => ['present', 'array'],
+            'pasta' => ['nullable', 'integer'],
         ]);
         abort_if(strlen((string) json_encode($v['dados'])) > $cfg['max'], 413, 'Arquivo grande demais para guardar.');
         $u = $request->user();
@@ -81,8 +82,10 @@ class DocumentosController extends Controller
         $titulo = Str::limit(trim(strip_tags($v['titulo'] ?? '')) ?: 'Sem título', 120, '');
         Plugins::gravar($u, $p, 'doc.'.$id, ['titulo' => $titulo, 'dados' => $v['dados']]);
         $agora = now()->toIso8601String();
+        $antes = collect($lista)->firstWhere('id', $id) ?? [];
+        $pasta = $request->has('pasta') ? ($v['pasta'] ?: null) : ($antes['pasta'] ?? null); // projeto do arquivo; sem mandar, mantém
         $lista = array_values(array_filter($lista, fn ($d) => (int) $d['id'] !== $id));
-        $lista[] = ['id' => $id, 'titulo' => $titulo, 'resumo' => Str::limit(strip_tags($v['resumo'] ?? ''), 200, '…'), 'updated_at' => $agora];
+        $lista[] = ['id' => $id, 'titulo' => $titulo, 'resumo' => Str::limit(strip_tags($v['resumo'] ?? ''), 200, '…'), 'updated_at' => $agora, 'pasta' => $pasta];
         Plugins::gravar($u, $p, 'docs', $lista);
         Plugins::gravar($u, $p, 'ultimo', $id);
 
@@ -100,5 +103,48 @@ class DocumentosController extends Controller
         Plugins::gravar($u, $p, 'docs', array_values(array_filter(Plugins::ler($u, $p, 'docs', []), fn ($d) => (int) $d['id'] !== $doc)));
 
         return response()->noContent();
+    }
+
+    /** Projetos (pastas) do plugin: lista [{id, nome}] guardada na conta. */
+    public function pastas(Request $request): JsonResponse
+    {
+        return response()->json(Plugins::ler($request->user(), $this->pl($request), 'pastas', []));
+    }
+
+    public function salvarPastas(Request $request): JsonResponse
+    {
+        $v = $request->validate(['pastas' => ['present', 'array', 'max:200'], 'pastas.*.id' => ['required', 'integer', 'min:1'], 'pastas.*.nome' => ['required', 'string', 'max:80']]);
+        $u = $request->user();
+        $p = $this->pl($request);
+        $pastas = collect($v['pastas'])->map(fn ($x) => ['id' => (int) $x['id'], 'nome' => trim(strip_tags($x['nome'])) ?: 'Projeto'])->unique('id')->values()->all();
+        Plugins::gravar($u, $p, 'pastas', $pastas);
+        // arquivos de projetos apagados voltam para "sem projeto"
+        $ids = array_column($pastas, 'id');
+        $lista = array_map(function ($d) use ($ids) {
+            if (! empty($d['pasta']) && ! in_array((int) $d['pasta'], $ids, true)) {
+                $d['pasta'] = null;
+            }
+
+            return $d;
+        }, Plugins::ler($u, $p, 'docs', []));
+        Plugins::gravar($u, $p, 'docs', $lista);
+
+        return response()->json($pastas);
+    }
+
+    /** Põe um arquivo num projeto (ou tira, com pasta vazia). */
+    public function mover(Request $request, int $doc): JsonResponse
+    {
+        $v = $request->validate(['pasta' => ['nullable', 'integer']]);
+        $u = $request->user();
+        $p = $this->pl($request);
+        $lista = Plugins::ler($u, $p, 'docs', []);
+        abort_unless(collect($lista)->contains('id', $doc), 404);
+        $ids = array_column(Plugins::ler($u, $p, 'pastas', []), 'id');
+        $pasta = $v['pasta'] ?? null;
+        abort_if($pasta && ! in_array((int) $pasta, $ids, true), 422, 'Projeto não encontrado.');
+        Plugins::gravar($u, $p, 'docs', array_map(fn ($d) => (int) $d['id'] === $doc ? ['pasta' => $pasta ? (int) $pasta : null] + $d : $d, $lista));
+
+        return response()->json(['ok' => true]);
     }
 }
