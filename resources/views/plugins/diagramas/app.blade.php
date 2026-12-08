@@ -528,7 +528,7 @@
     c.setAttribute('width', L.w); c.setAttribute('height', L.h); c.setAttribute('viewBox', `0 0 ${L.w} ${L.h}`);
     c.insertBefore(Object.assign(document.createElementNS(NS, 'rect'), {}), c.firstChild).setAttribute('style', '');
     const fundo = c.firstChild; fundo.setAttribute('width', '100%'); fundo.setAttribute('height', '100%'); fundo.setAttribute('fill', '#0f131b');
-    return { txt: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c), L };
+    return { txt: '<'+'?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c), L };
   }
   const nomeArq = () => ($('titulo').value.trim() || 'diagrama').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'diagrama';
   function baixar(url, nome) { const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
