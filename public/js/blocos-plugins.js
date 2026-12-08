@@ -25,7 +25,7 @@
             u.searchParams.set('bloco', b.id);
             if (b.dados && b.dados.projeto) u.searchParams.set('projeto', b.dados.projeto);
             if (b.dados && b.dados.hash) u.hash = b.dados.hash;
-            return u.pathname + u.search + u.hash;
+            return u.href;
         },
         /** Simulações: guarda no cartão os ajustes que a página põe no endereço (#...). */
         plCarregou(b, ev) {
@@ -52,9 +52,24 @@
         },
     };
 
+    // "+ Bloco": um grupo por plugin (Artifice, Memória, Agenda…) no lugar de uma lista avulsa
+    const GRUPOS = [...new Set(TIPOS.map(t => t.grupo || 'Plugins'))];
+
     const base = Q.metodos;
     Q.metodos = function (...args) {
         const m = base.apply(this, args);
+        const porSetor = m.blocosPorSetor;
+        m.blocosPorSetor = function () {
+            const lista = porSetor.apply(this, arguments).map(g => ({ ...g, tipos: g.tipos.filter(t => !POR_ID[t.id]) })).filter(g => g.tipos.length && g.setor !== 'Plugins');
+            const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            const q = norm(this.buscaBloco);
+            GRUPOS.forEach(gr => {
+                const tipos = TIPOS.filter(t => (t.grupo || 'Plugins') === gr && (!q || norm(t.nome + ' ' + gr).includes(q)))
+                    .sort((a, b) => (a.loja ? 1 : 0) - (b.loja ? 1 : 0) || a.nome.localeCompare(b.nome, 'pt-BR')).map(t => ({ id: t.id, nome: t.nome }));
+                if (tipos.length) lista.push({ setor: gr, tipos });
+            });
+            return lista;
+        };
         const prep = m.prepararPastas;
         m.prepararPastas = function () {
             const primeira = !this._plPronto;
@@ -73,6 +88,7 @@
                     const novo = this.novoBloco;
                     this.novoBloco = function (sec, tipo, ...resto) {
                         const t = POR_ID[tipo];
+                        if (t && t.loja) { window.top.location.href = t.src; return; }
                         if (t) return this.wfNovoCartao(sec, tipo, t.titulo || t.nome, t.w || 760, t.h || 540, {}, t.nome + ' adicionado. Ele salva na sua conta do Work Flower.');
                         return novo.call(this, sec, tipo, ...resto);
                     };
@@ -80,6 +96,7 @@
             }
             return r;
         };
-        return Object.assign(m, extras);
+        const { blocosPorSetor: _ignora, ...resto } = extras;
+        return Object.assign(m, resto);
     };
 })();

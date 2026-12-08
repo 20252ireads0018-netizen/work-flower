@@ -106,7 +106,7 @@ class FlowerController extends Controller
 
     private const MAX_CARTOES_POR_AREA = 600;
     /** Quantos itens escritos de cada cartão aparecem na flor (lista, texto, tabela, mapa mental), para não lotar a tela. */
-    private const MAX_PREVIA = 5;
+    private const MAX_PREVIA = 0; // a flor mostra só os cartões (o conteúdo de cada um não vira nó)
     /** Teto de nós por aba na flor (cartões, pastas, tarefas e itens escritos): o resto vira um nó "+N". */
     private const MAX_NOS_POR_ABA = 40;
     /** Teto de filhos diretos de uma aba e de um cartão/pasta. */

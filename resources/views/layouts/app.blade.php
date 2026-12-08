@@ -865,9 +865,6 @@
                     <a href="{{ $a['url'] }}" class="nav-link {{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
                 @endforeach
                 @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="nav-link {{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
-                @foreach ($wfPluginsNav as $slugP => $pl)
-                    <a href="{{ $pl['url'] }}" class="nav-link {{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
-                @endforeach
                 @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="nav-link {{ request()->routeIs('plugins.index') ? 'ativo' : '' }}" title="Plugins: outros apps dentro do Work Flower">＋ Plugins</a>@endif
             </nav>
 
@@ -1014,9 +1011,6 @@
                 <a href="{{ $a['url'] }}" class="{{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
             @endforeach
             @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="{{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
-            @foreach ($wfPluginsNav as $slugP => $pl)
-                <a href="{{ $pl['url'] }}" class="{{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
-            @endforeach
             @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="{{ request()->routeIs('plugins.index') ? 'ativo' : '' }}">＋ Plugins</a>@endif
         </nav>
 
@@ -1027,9 +1021,6 @@
                 <a href="{{ $a['url'] }}" class="{{ $wfUrlAqui === $a['url'] ? 'ativo' : '' }}">{{ $a['nome'] }}</a>
             @endforeach
             @if (\Illuminate\Support\Facades\Route::has('flower'))<a href="{{ route('flower') }}" class="{{ request()->routeIs('flower') ? 'ativo' : '' }}">Meu Flower</a>@endif
-            @foreach ($wfPluginsNav as $slugP => $pl)
-                <a href="{{ $pl['url'] }}" class="{{ $wfUrlAqui === $pl['url'] ? 'ativo' : '' }}">{{ $pl['nome'] }}</a>
-            @endforeach
             @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="{{ request()->routeIs('plugins.index') ? 'ativo' : '' }}">＋ Plugins</a>@endif
         </nav>
     </header>

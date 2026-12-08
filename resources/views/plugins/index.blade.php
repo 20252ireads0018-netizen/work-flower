@@ -51,7 +51,7 @@
                 $tem = in_array($p['slug'], $instalados, true);
                 $abre = in_array($p['slug'], $liberados, true);
             @endphp
-            <article class="pl-card {{ $p['pronto'] ? '' : 'breve' }}" style="--c: {{ $p['cor'] }}">
+            <article id="plugin-{{ $p['slug'] }}" class="pl-card {{ $p['pronto'] ? '' : 'breve' }}" style="--c: {{ $p['cor'] }}">
                 <div class="flex items-center gap-3">
                     <span class="pl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $p['icone'] }}"/></svg></span>
                     <div class="min-w-0">
