@@ -37,6 +37,12 @@
                 case 'pixel':
                     $add($pl, 'plugin-pixel', 'Pixel', route('plugins.pixel.app'), ['w' => 860, 'h' => 600]);
                     break;
+                case 'diagramas':
+                    $add($pl, 'plugin-diagramas', 'Editor UML', route('plugins.diagramas.app'), ['w' => 980, 'h' => 620]);
+                    break;
+                case 'animacao':
+                    $add($pl, 'plugin-animacao', 'Estúdio', route('plugins.animacao.app'), ['w' => 1000, 'h' => 660]);
+                    break;
                 case 'simulacoes':
                     foreach ($abas['simulacoes']['abas'] as $k => [$nome, $url]) {
                         $add($pl, 'plugin-sim-' . $k, $nome, url($url));

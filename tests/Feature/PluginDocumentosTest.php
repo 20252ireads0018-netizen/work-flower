@@ -60,4 +60,15 @@ class PluginDocumentosTest extends TestCase
         $this->postJson('/plugins/inspiracao/pastas', ['pastas' => []])->assertOk();
         $this->getJson('/plugins/inspiracao/docs')->assertJsonPath('0.pasta', null);
     }
+
+    public function test_diagramas_e_animacao_abrem_e_salvam(): void
+    {
+        foreach (['diagramas' => ['tipo' => 'classe', 'nos' => [], 'ligacoes' => []], 'animacao' => ['w' => 960, 'h' => 540, 'quadros' => [['data:image/webp;base64,AA']], 'camadas' => [['nome' => 'C1']]]] as $p => $dados) {
+            $u = $this->conta($p);
+            $this->actingAs($u)->get('/plugins/'.$p)->assertOk()->assertSee('/plugins/'.$p.'/app', false)->assertSee('wf-atalho', false);
+            $this->get('/plugins/'.$p.'/app?cartao=1')->assertOk();
+            $id = $this->postJson('/plugins/'.$p.'/docs', ['titulo' => 'X', 'dados' => $dados])->assertOk()->json('id');
+            $this->getJson('/plugins/'.$p.'/docs/'.$id)->assertJsonPath('dados', $dados);
+        }
+    }
 }

@@ -79,6 +79,18 @@ class AbasController extends Controller
                 'cor' => '#f97316',
                 'abas' => ['desenhar' => ['Desenhar', 'plugins.pixel.app']],
             ],
+            'diagramas' => [
+                'titulo' => 'Melhores Diagramas',
+                'subtitulo' => 'Diagramas UML de classes, componentes, casos de uso, sequência, atividades, estados, implantação, pacotes e objetos. Salvos na sua conta.',
+                'cor' => '#38bdf8',
+                'abas' => ['editor' => ['Editor', 'plugins.diagramas.app']],
+            ],
+            'animacao' => [
+                'titulo' => 'Animação',
+                'subtitulo' => 'Animação quadro a quadro com pincéis, camadas, papel-cebola, áudio e exportação em vídeo e GIF. Salva sozinha na sua conta.',
+                'cor' => '#f43f5e',
+                'abas' => ['estudio' => ['Estúdio', 'plugins.animacao.app']],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Escrita',
                 'subtitulo' => 'Mesa com pena-tinteiro, imagens e capítulos, e o Canto com sons ambiente, inspirações e meta de palavras. Tudo salvo na sua conta do Work Flower.',

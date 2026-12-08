@@ -20,6 +20,8 @@ class PluginController extends Controller
     private const PAGINAS = [
         'artifice' => ArtificeController::class,
         'pixel' => AbasController::class,
+        'diagramas' => AbasController::class,
+        'animacao' => AbasController::class,
         'worldbuilder' => AbasController::class,
         'cobrancas' => AbasController::class,
         'agenda' => AbasController::class,
