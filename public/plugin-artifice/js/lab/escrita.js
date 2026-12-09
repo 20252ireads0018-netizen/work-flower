@@ -884,8 +884,52 @@ $('esc-bloco').addEventListener('change', (e) => {
 });
 
 // fonte do trecho (vazio = volta para a fonte escolhida na mesa)
+// cursor sem nada selecionado (linha vazia, começo de palavra): cria um trecho vazio com o estilo e põe o cursor dentro,
+// para o que for digitado já sair na fonte/tamanho escolhidos
+function estiloNoCursor(prop, valor) {
+    const s = getSelection();
+    if (!s.rangeCount || !s.isCollapsed || !ed.contains(s.anchorNode)) return false;
+    const r = s.getRangeAt(0);
+    let sp = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
+    // já está num trecho vazio criado aqui: só troca o estilo
+    if (!(sp && sp.dataset && 'cursor' in sp.dataset && sp.textContent.replace(/\u200B/g, '') === '')) {
+        sp = document.createElement('span');
+        sp.dataset.cursor = '';
+        sp.textContent = '\u200B';
+        r.insertNode(sp);
+        // tira o <br> de linha vazia que ficaria depois do trecho
+        const br = sp.nextSibling;
+        if (br && br.nodeName === 'BR' && !br.nextSibling) br.remove();
+    }
+    sp.style[prop] = valor;
+    const nr = document.createRange();
+    nr.setStart(sp.firstChild, sp.firstChild.length);
+    nr.collapse(true);
+    s.removeAllRanges();
+    s.addRange(nr);
+    ultimoRange = nr.cloneRange();
+    return true;
+}
+// o caractere invisível do trecho some assim que algo é digitado nele
+ed.addEventListener('input', () => {
+    ed.querySelectorAll('span[data-cursor]').forEach((sp) => {
+        const t = sp.textContent;
+        if (t.replace(/\u200B/g, '') === '') return;
+        const s = getSelection();
+        const estava = s.rangeCount && sp.contains(s.anchorNode) ? s.anchorOffset : null;
+        const tn = sp.firstChild;
+        if (sp.childNodes.length === 1 && tn.nodeType === 3) {
+            const antes = tn.nodeValue.slice(0, estava ?? 0).split('\u200B').length - 1;
+            tn.nodeValue = tn.nodeValue.replace(/\u200B/g, '');
+            if (estava !== null) { const r = document.createRange(); r.setStart(tn, Math.max(0, estava - antes)); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+        }
+        delete sp.dataset.cursor;
+    });
+});
+
 $('esc-fonte').addEventListener('change', (e) => {
     voltarSelecao();
+    if (e.target.value && estiloNoCursor('fontFamily', e.target.value)) { const v = e.target.value; depoisDeFormatar(); $('esc-fonte').value = v; ed.focus(); return; }
     if (e.target.value) comCss('fontName', e.target.value);
     else limparEstiloNaSelecao('fontFamily');
     depoisDeFormatar();
@@ -912,6 +956,7 @@ function aplicarTamanho(px) {
     px = limitar(Math.round(+px || 0), 6, 120);
     voltarSelecao();
     const s = getSelection();
+    if (s.rangeCount && s.isCollapsed && estiloNoCursor('fontSize', px + 'px')) { $('esc-tam').value = px; depoisDeFormatar(); $('esc-tam').value = px; ed.focus(); return; }
     if (!s.rangeCount || s.isCollapsed) { $('esc-tam').value = tamanhoAtual(); return; }
     // o fontSize 7 marca o trecho; depois troca por span com o tamanho certo
     document.execCommand('styleWithCSS', false, false);
