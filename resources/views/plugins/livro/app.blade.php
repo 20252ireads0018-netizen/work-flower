@@ -477,5 +477,7 @@
   if (inicial) abrir(+inicial); else listarLivros();
 })();
 </script>
+{{-- Escritorzinho: as palavras escritas nas cenas também contam na meta do dia --}}
+@include('partials.escritorzinho-conta')
 </body>
 </html>
