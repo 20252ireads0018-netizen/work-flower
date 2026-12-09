@@ -21,6 +21,13 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PaymentGateway::class, AsaasGateway::class);
 
+        // Na hospedagem a pasta pública real é public_html/...; sem isso public_path() aponta para a cópia velha
+        // e o ?v={{ filemtime }} dos scripts fica vazio (navegador segura a versão antiga em cache).
+        $publica = env('MONITOR_PUBLIC');
+        if ($publica && is_dir($publica)) {
+            $this->app->usePublicPath($publica);
+        }
+
         $pastaPublicaHospedagem = dirname(base_path(), 2).'/public_html/work-flower';
         if (is_dir($pastaPublicaHospedagem.'/js')) {
             $this->app->usePublicPath($pastaPublicaHospedagem);
