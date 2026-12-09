@@ -24,7 +24,7 @@
         campos: { nome: 'Campos do Work Flower', icone: '🌸' },
         drive: { nome: 'Google Drive', icone: '📄' },
     };
-    const RITMOS = { lento: 34000, normal: 20000, rapido: 11000 };
+    const PADRAO = { qtd: 3, cada: 20, dura: 30 }; // quantos por vez, aparece a cada N s, fica N s
     const CHAVE = 'wf-insp-din';
     const ler = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; } };
     const gravar = (v) => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch (e) {} };
@@ -35,6 +35,7 @@
         const s = document.createElement('style'); s.id = 'wf-insp-din-css';
         s.textContent = `
 .wfid-camada{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.wfid-flut{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}
 .wfid-cartao{position:absolute;width:min(260px,40vw);pointer-events:auto;background:${t.fundo};color:${t.tinta};border:1px solid ${t.borda};border-radius:14px;padding:.7rem .8rem .75rem;
   font:italic 15px/1.5 'Literata','Fraunces',Georgia,serif;box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(6px);cursor:pointer;opacity:0;
   transition:opacity 1.6s ease, transform 1.6s ease, box-shadow .2s;transform:translateY(14px) scale(.97)}
@@ -50,6 +51,7 @@
 .wfid-cfg .wfid-linha{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem}
 .wfid-cfg .wfid-linha button{font:inherit;font-size:.78rem;padding:.2rem .55rem;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.65;cursor:pointer}
 .wfid-cfg .wfid-linha button.on{opacity:1;font-weight:700}
+.wfid-cfg .wfid-faixa{display:block;margin:.45rem 0 .1rem;font-size:.78rem;opacity:.85}.wfid-cfg .wfid-faixa input{width:100%}.wfid-cfg .wfid-faixa b{float:right}
 .wfid-cfg .wfid-nota{font-size:.75rem;opacity:.7;margin-top:.35rem;line-height:1.4}
 @media (prefers-reduced-motion: reduce){.wfid-cartao{transition:opacity .4s}}`;
         document.head.appendChild(s);
@@ -57,9 +59,25 @@
 
     function iniciar(op) {
         css(op.tema);
-        const pref = Object.assign({ ligado: true, ritmo: 'normal', fontes: Object.keys(FONTES) }, ler());
+        const pref = Object.assign({ ligado: true, fontes: Object.keys(FONTES) }, PADRAO, ler());
         const camada = document.createElement('div'); camada.className = 'wfid-camada'; op.palco.appendChild(camada);
         let fila = [], buscandoEm = 0, timer = null, ativos = [];
+        // flutuar como as imagens da Mesa: cada trecho balança em volta do lugar onde nasceu e sobe bem devagar
+        let tAnt = performance.now();
+        function animar(t) {
+            const dt = Math.min(.1, (t - tAnt) / 1000); tAnt = t;
+            const altura = op.palco.clientHeight;
+            for (const a of ativos) {
+                if (!a.parado && !document.hidden) { a.rel += dt; a.y0 -= dt * 3; }
+                if (a.y0 < 8) a.y0 = 8;
+                const x = a.x + Math.cos(a.rel * .5 + a.fase) * 14;
+                const y = Math.min(altura - 40, a.y0 + Math.sin(a.rel * .7 + a.fase) * 16);
+                const rot = Math.sin(a.rel * .45 + a.fase) * 3;
+                a.h.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(2)}deg)`;
+            }
+            requestAnimationFrame(animar);
+        }
+        requestAnimationFrame(animar);
 
         async function buscar() {
             if (!pref.fontes.length) { fila = []; return; }
@@ -104,7 +122,7 @@
             if ((!fila.length || Date.now() - buscandoEm > 600000) && Date.now() - buscandoEm > 15000) { buscar().then(() => fila.length && mostrar()); return; }
             if (!fila.length) return;
             const livres = ativos.filter((a) => !a.el.classList.contains('fixo'));
-            if (livres.length >= 3) sumir(livres[0]);
+            if (livres.length >= pref.qtd) sumir(livres[0]);
             const t = fila.shift(); fila.push(t); // volta para o fim: a lista gira sem repetir em seguida
             const el = document.createElement('div'); el.className = 'wfid-cartao';
             const f = FONTES[t.fonte] || { icone: '✦', nome: '' };
@@ -113,33 +131,33 @@
             el.querySelector('.wfid-txt').textContent = t.texto;
             const acoes = el.querySelector('.wfid-acoes');
             const botao = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = (e) => { e.stopPropagation(); fn(); }; acoes.appendChild(b); };
-            const reg = { el, x: 0, y: 0, t: null };
+            const h = document.createElement('div'); h.className = 'wfid-flut'; h.appendChild(el);
+            const reg = { el, h, x: 0, y: 0, y0: 0, rel: 0, fase: Math.random() * 6.28, parado: false, t: null };
             if (op.inserir) botao('Usar no texto', () => { op.inserir(t.texto); sumir(reg); });
-            botao('Fixar', () => { el.classList.toggle('fixo'); clearTimeout(reg.t); if (!el.classList.contains('fixo')) reg.t = setTimeout(() => sumir(reg), 9000); });
+            botao('Fixar', () => { el.classList.toggle('fixo'); clearTimeout(reg.t); if (!el.classList.contains('fixo')) reg.t = setTimeout(() => sumir(reg), pref.dura * 1000); });
             botao('Copiar', () => { navigator.clipboard?.writeText(t.texto); });
             botao('Fechar', () => sumir(reg));
             el.onclick = () => el.classList.toggle('aberto');
-            el.onmouseenter = () => clearTimeout(reg.t);
-            el.onmouseleave = () => { if (!el.classList.contains('fixo') && !el.classList.contains('aberto')) reg.t = setTimeout(() => sumir(reg), 6000); };
-            camada.appendChild(el);
-            const p = lugar(el); reg.x = p.x; reg.y = p.y;
-            el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+            el.onmouseenter = () => { clearTimeout(reg.t); reg.parado = true; };
+            el.onmouseleave = () => { reg.parado = false; if (!el.classList.contains('fixo') && !el.classList.contains('aberto')) reg.t = setTimeout(() => sumir(reg), Math.min(pref.dura, 8) * 1000); };
+            camada.appendChild(h);
+            const p = lugar(el); reg.x = p.x; reg.y = p.y; reg.y0 = p.y;
             ativos.push(reg);
             requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('ver')));
-            reg.t = setTimeout(() => sumir(reg), Math.max(RITMOS[pref.ritmo] * 1.6, 16000));
+            reg.t = setTimeout(() => sumir(reg), pref.dura * 1000);
         }
 
         function sumir(reg) {
             clearTimeout(reg.t);
             ativos = ativos.filter((a) => a !== reg);
             reg.el.classList.remove('ver');
-            setTimeout(() => reg.el.remove(), 1700);
+            setTimeout(() => reg.h.remove(), 1700);
         }
 
         function ciclo() {
             clearInterval(timer);
             if (!pref.ligado) { ativos.slice().forEach(sumir); return; }
-            timer = setInterval(mostrar, RITMOS[pref.ritmo] || RITMOS.normal);
+            timer = setInterval(mostrar, pref.cada * 1000);
             setTimeout(mostrar, 2500);
         }
 
@@ -160,14 +178,16 @@
                 i.onchange = () => { pref.fontes = Object.keys(FONTES).filter((x) => x === k ? i.checked : pref.fontes.includes(x)); gravar(pref); fila = []; buscandoEm = 0; };
                 c.appendChild(l);
             });
-            const linha = document.createElement('div'); linha.className = 'wfid-linha';
-            Object.keys(RITMOS).forEach((r) => {
-                const b = document.createElement('button'); b.type = 'button'; b.textContent = { lento: 'Devagar', normal: 'Normal', rapido: 'Rápido' }[r];
-                b.className = pref.ritmo === r ? 'on' : '';
-                b.onclick = () => { pref.ritmo = r; gravar(pref); desenharConfig(); ciclo(); };
-                linha.appendChild(b);
-            });
-            c.appendChild(linha);
+            const faixa = (rot, k, min, max, unid) => {
+                const l = document.createElement('label'); l.className = 'wfid-faixa';
+                const v = document.createElement('b'); const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.value = pref[k];
+                const txt = () => { v.textContent = pref[k] + unid; };
+                i.oninput = () => { pref[k] = +i.value; txt(); gravar(pref); if (k === 'cada') ciclo(); if (k === 'qtd') { const l2 = ativos.filter((a) => !a.el.classList.contains('fixo')); while (l2.length > pref.qtd) sumir(l2.shift()); } };
+                l.append(rot, v, i); txt(); c.appendChild(l);
+            };
+            faixa('Quantos por vez', 'qtd', 1, 8, '');
+            faixa('Aparece um novo a cada', 'cada', 4, 120, ' s');
+            faixa('Cada um fica na tela', 'dura', 6, 180, ' s');
             const nota = document.createElement('div'); nota.className = 'wfid-nota';
             nota.textContent = 'Trechos dos seus mundos, de outros textos e do seu Google Drive aparecem sozinhos nas margens. Clique para abrir, fixar ou usar no texto.';
             c.appendChild(nota);
