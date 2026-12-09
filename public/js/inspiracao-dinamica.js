@@ -65,6 +65,10 @@
 .wfid-arq{display:flex;align-items:center;gap:.55rem;padding:.4rem .3rem;border-bottom:1px solid #2a2438;cursor:pointer}.wfid-arq img{width:16px;height:16px}
 .wfid-arq.off{opacity:.45;cursor:default}.wfid-arq span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wfid-arq small{opacity:.6}
 .wfid-dica{font-size:.78rem;opacity:.75;line-height:1.45;margin:.2rem 0 .6rem}
+.wfid-aviso{font-size:.85rem;line-height:1.45;margin:.2rem 0 .7rem;padding:.55rem .7rem;border-radius:.5rem;background:#3b1d24;border:1px solid #7f2f3f}
+.wfid-trilha{padding:.5rem 1rem;border-bottom:1px solid #3a3150;font-size:.82rem;display:flex;flex-wrap:wrap;gap:.2rem;align-items:center}.wfid-trilha button{padding:.15rem .45rem}
+.wfid-pasta{cursor:pointer}.wfid-pasta:hover,.wfid-arq:not(.off):hover{background:#221c2e}.wfid-arq a{color:inherit;text-decoration:none;opacity:.7;padding:0 .3rem}
+.wfid-cont{flex:1;align-self:center;font-size:.8rem;opacity:.7}
 .wfid-cfg .wfid-nota{font-size:.75rem;opacity:.7;margin-top:.35rem;line-height:1.4}
 @media (prefers-reduced-motion: reduce){.wfid-cartao{transition:opacity .4s}}`;
         document.head.appendChild(s);
@@ -191,62 +195,91 @@
 
         async function abrirSeletor() {
             const m = document.createElement('div'); m.className = 'wfid-modal';
-            m.innerHTML = '<div class="wfid-caixa"><header><b>Arquivos do Google Drive para a inspiração</b><button type="button" data-x>✕</button></header><div class="wfid-corpo"></div><div class="wfid-pe"></div></div>';
+            m.innerHTML = '<div class="wfid-caixa"><header><b>Arquivos do Google Drive para a inspiração</b><button type="button" data-x>✕</button></header><div class="wfid-trilha"></div><div class="wfid-corpo"></div><div class="wfid-pe"></div></div>';
             document.body.appendChild(m);
-            const corpo = m.querySelector('.wfid-corpo'), pe = m.querySelector('.wfid-pe');
+            const corpo = m.querySelector('.wfid-corpo'), pe = m.querySelector('.wfid-pe'), trilha = m.querySelector('.wfid-trilha');
             const fechar = () => m.remove();
             m.querySelector('[data-x]').onclick = fechar; m.onclick = (e) => { if (e.target === m) fechar(); };
             const marcados = new Map((pref.drive || []).map((d) => [d.id, d.nome]));
-            let q = '';
-            async function carregar() {
-                corpo.innerHTML = '<p class="wfid-dica">Carregando seu Drive…</p>'; pe.innerHTML = '';
-                let r;
-                try { r = await fetch(urlDrive + (q ? '?q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json()); }
-                catch (e) { corpo.innerHTML = '<p class="wfid-dica">Não deu para falar com o Drive agora. Tente de novo.</p>'; return; }
-                corpo.innerHTML = '';
-                if (!r.conectado) {
-                    const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = 'Seu Google Drive ainda não está conectado ao Work Flower.'; corpo.appendChild(p);
-                    if (r.conectar) { const a = document.createElement('button'); a.className = 'prim'; a.type = 'button'; a.textContent = 'Conectar Google Drive'; a.onclick = () => window.open(r.conectar, '_blank'); pe.appendChild(a); }
-                    return;
-                }
-                const dica = document.createElement('p'); dica.className = 'wfid-dica';
-                dica.textContent = 'Marque os arquivos que devem aparecer flutuando (até 12). Valem Documentos Google e arquivos .txt/.md. O Work Flower só enxerga a pasta "Work Flower" do seu Drive: para usar outro documento, mova-o para essa pasta no Drive ou envie do computador aqui embaixo.';
-                const busca = document.createElement('input'); busca.type = 'search'; busca.placeholder = 'Procurar pelo nome…'; busca.value = q;
-                busca.onkeydown = (e) => { if (e.key === 'Enter') { q = busca.value.trim(); carregar(); } };
-                corpo.append(dica, busca);
-                if (!r.ok) { const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = r.erro || 'O Drive não respondeu.'; corpo.appendChild(p); }
-                const arqs = (r.arquivos || []).filter((a) => a.mime !== 'application/vnd.google-apps.folder');
-                if (!arqs.length) { const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = 'Nenhum arquivo na pasta Work Flower ainda.'; corpo.appendChild(p); }
-                arqs.forEach((a) => {
-                    const ok = LEGIVEL.includes(a.mime);
-                    const l = document.createElement('label'); l.className = 'wfid-arq' + (ok ? '' : ' off');
-                    const c = document.createElement('input'); c.type = 'checkbox'; c.disabled = !ok; c.checked = marcados.has(a.id);
-                    c.onchange = () => { if (c.checked) { if (marcados.size >= 12) { c.checked = false; return; } marcados.set(a.id, a.nome); } else marcados.delete(a.id); };
-                    const ic = document.createElement(a.icone ? 'img' : 'span'); if (a.icone) { ic.src = a.icone; ic.alt = ''; } else ic.textContent = a.mime.includes('document') ? '📄' : '📝';
-                    const n = document.createElement('span'); n.textContent = a.nome;
-                    const t = document.createElement('small'); t.textContent = ok ? '' : 'sem texto';
-                    ic.style.flex = '0 0 auto'; l.append(c, ic, n, t); corpo.appendChild(l);
-                });
-                const up = document.createElement('button'); up.type = 'button'; up.textContent = '⤒ Enviar .txt/.md do computador';
+            let q = '', caminho = []; // [{id, nome}] pastas abertas a partir da pasta Work Flower
+            const pastaAtual = () => (caminho.length ? caminho[caminho.length - 1].id : '');
+            const PASTA = 'application/vnd.google-apps.folder';
+            const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+            function rodape(r) {
+                pe.innerHTML = '';
+                const cont = el('span', 'wfid-cont', marcados.size ? marcados.size + ' marcado(s)' : 'Nenhum marcado');
+                const up = el('button', '', '⤒ Enviar .txt/.md para esta pasta'); up.type = 'button';
                 const arq = document.createElement('input'); arq.type = 'file'; arq.accept = '.txt,.md,text/plain,text/markdown'; arq.hidden = true;
                 up.onclick = () => arq.click();
                 arq.onchange = async () => {
                     const f = arq.files[0]; if (!f) return; up.textContent = 'Enviando…';
-                    const fd = new FormData(); fd.append('arquivo', f);
-                    try { const x = await fetch(urlDrive + '/upload', { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() } }).then((y) => y.json()); if (x.ok && x.id) marcados.set(x.id, f.name); }
-                    catch (e) {}
+                    const fd = new FormData(); fd.append('arquivo', f); if (pastaAtual()) fd.append('pasta', pastaAtual());
+                    try { const x = await fetch(urlDrive + '/upload', { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() } }).then((y) => y.json()); if (x.ok && x.id) marcados.set(x.id, f.name); else alert(x.erro || 'Não deu para enviar.'); }
+                    catch (e) { alert('Não deu para enviar.'); }
                     carregar();
                 };
-                const limpar = document.createElement('button'); limpar.type = 'button'; limpar.textContent = 'Sortear da pasta (sem escolher)';
-                limpar.onclick = () => { marcados.clear(); salvar(); };
-                const usar = document.createElement('button'); usar.type = 'button'; usar.className = 'prim'; usar.textContent = 'Usar estes arquivos';
-                const salvar = () => {
-                    pref.drive = [...marcados].map(([id, nome]) => ({ id, nome }));
-                    if (pref.drive.length && !pref.fontes.includes('drive')) pref.fontes.push('drive');
-                    gravar(pref); fila = []; buscandoEm = 0; fechar(); desenharConfig(); buscar().then(() => setTimeout(mostrar, 300));
+                const limpar = el('button', '', 'Sortear da pasta (sem escolher)'); limpar.type = 'button'; limpar.onclick = () => { marcados.clear(); salvar(); };
+                const usar = el('button', 'prim', 'Usar estes arquivos'); usar.type = 'button'; usar.onclick = salvar;
+                if (r && r.conectado && r.ok) pe.append(up, arq);
+                pe.append(limpar, cont, usar);
+            }
+            function salvar() {
+                pref.drive = [...marcados].map(([id, nome]) => ({ id, nome }));
+                if (pref.drive.length && !pref.fontes.includes('drive')) pref.fontes.push('drive');
+                gravar(pref); fila = []; buscandoEm = 0; fechar(); desenharConfig(); buscar().then(() => setTimeout(mostrar, 300));
+            }
+            function desenharTrilha() {
+                trilha.innerHTML = '';
+                const ir = (n) => { caminho = caminho.slice(0, n); q = ''; carregar(); };
+                const raiz = el('button', '', '📁 Work Flower'); raiz.type = 'button'; raiz.onclick = () => ir(0); trilha.appendChild(raiz);
+                caminho.forEach((p, i) => { trilha.append(' › '); const b = el('button', '', p.nome); b.type = 'button'; b.onclick = () => ir(i + 1); trilha.appendChild(b); });
+            }
+            async function carregar() {
+                desenharTrilha();
+                corpo.innerHTML = '<p class="wfid-dica">Abrindo a pasta…</p>'; rodape(null);
+                const u = new URL(urlDrive, location.href);
+                if (q) u.searchParams.set('q', q);
+                if (pastaAtual()) u.searchParams.set('pasta', pastaAtual());
+                let r;
+                try { r = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json()); }
+                catch (e) { corpo.innerHTML = '<p class="wfid-dica">Não deu para falar com o Drive agora. Tente de novo.</p>'; return; }
+                corpo.innerHTML = '';
+                const reconectar = (msg) => {
+                    corpo.appendChild(el('p', 'wfid-aviso', msg));
+                    if (r.conectar) {
+                        const a = el('button', 'prim', r.conectado ? '🔑 Conectar o Google Drive de novo' : '🔑 Conectar o Google Drive'); a.type = 'button';
+                        a.onclick = () => { window.open(r.conectar, '_blank'); corpo.appendChild(el('p', 'wfid-dica', 'Depois de autorizar na aba que abriu, volte aqui e clique em "Já conectei".')); const de = el('button', '', 'Já conectei'); de.type = 'button'; de.onclick = carregar; corpo.appendChild(de); };
+                        corpo.appendChild(a);
+                    } else if (r.pagina) corpo.appendChild(el('p', 'wfid-dica', 'Conecte o Drive em Configurações › Armazenamento.'));
                 };
-                usar.onclick = salvar;
-                pe.append(up, arq, limpar, usar);
+                if (!r.conectado) { reconectar('Seu Google Drive ainda não está conectado ao Work Flower.'); rodape(r); return; }
+                if (!r.ok) { reconectar(r.erro || 'O Drive não respondeu.'); rodape(r); return; }
+                const busca = el('input'); busca.type = 'search'; busca.placeholder = 'Procurar nesta pasta (Enter)…'; busca.value = q;
+                busca.onkeydown = (e) => { if (e.key === 'Enter') { q = busca.value.trim(); carregar(); } };
+                corpo.append(el('p', 'wfid-dica', 'Abra as pastas e marque os arquivos que devem flutuar (até 12): Documentos Google, .txt e .md. O Work Flower enxerga a pasta "Work Flower" do seu Drive; mova outros documentos para ela no Drive ou envie por aqui.'), busca);
+                const itens = r.arquivos || [];
+                const pastas = itens.filter((a) => a.mime === PASTA), arqs = itens.filter((a) => a.mime !== PASTA);
+                if (caminho.length) { const v = el('div', 'wfid-arq wfid-pasta'); v.append(el('span', '', '↩ Voltar')); v.onclick = () => { caminho.pop(); q = ''; carregar(); }; corpo.appendChild(v); }
+                pastas.forEach((p) => {
+                    const l = el('div', 'wfid-arq wfid-pasta'); l.append(el('b', '', '📁'), el('span', '', p.nome), el('small', '', 'abrir ›'));
+                    l.onclick = () => { caminho.push({ id: p.id, nome: p.nome }); q = ''; carregar(); };
+                    corpo.appendChild(l);
+                });
+                arqs.forEach((a) => {
+                    const ok = LEGIVEL.includes(a.mime);
+                    const l = el('label', 'wfid-arq' + (ok ? '' : ' off'));
+                    const c = document.createElement('input'); c.type = 'checkbox'; c.disabled = !ok; c.checked = marcados.has(a.id);
+                    c.onchange = () => { if (c.checked) { if (marcados.size >= 12) { c.checked = false; return; } marcados.set(a.id, a.nome); } else marcados.delete(a.id); rodape(r); };
+                    const ic = el(a.icone ? 'img' : 'span'); if (a.icone) { ic.src = a.icone; ic.alt = ''; } else ic.textContent = a.mime.includes('document') ? '📄' : '📝';
+                    ic.style.flex = '0 0 auto';
+                    const n = el('span', '', a.nome);
+                    const t = el('small', '', ok ? (a.modificado ? new Date(a.modificado).toLocaleDateString('pt-BR') : '') : 'sem texto');
+                    l.append(c, ic, n, t);
+                    if (ok && a.link) { const ver = el('a', '', '↗'); ver.href = a.link; ver.target = '_blank'; ver.title = 'Abrir no Drive'; ver.onclick = (e) => e.stopPropagation(); l.appendChild(ver); }
+                    corpo.appendChild(l);
+                });
+                if (!pastas.length && !arqs.length) corpo.appendChild(el('p', 'wfid-dica', q ? 'Nada com esse nome nesta pasta.' : 'Esta pasta está vazia. Envie um .txt/.md aqui embaixo ou coloque documentos nela pelo Drive.'));
+                rodape(r);
             }
             carregar();
         }

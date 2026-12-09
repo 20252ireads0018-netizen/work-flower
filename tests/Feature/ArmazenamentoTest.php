@@ -304,6 +304,28 @@ class ArmazenamentoTest extends TestCase
             && str_contains($r->body(), '"parents":["pasta-wf"]'));
     }
 
+    public function test_conectar_google_de_novo_renova_o_destino_que_ja_existe(): void
+    {
+        config(['armazenamento.google.client_id' => 'cliente.apps.googleusercontent.com', 'armazenamento.google.client_secret' => 'segredo', 'services.google.publico' => true]);
+        $idToken = 'x.' . rtrim(strtr(base64_encode(json_encode(['email' => 'pessoa@gmail.com'])), '+/', '-_'), '=') . '.y';
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.novo', 'refresh_token' => '1//novo', 'expires_in' => 3600, 'id_token' => $idToken]),
+            'www.googleapis.com/drive/v3/files*' => Http::response(['id' => 'outra-pasta']),
+        ]);
+        $u = User::factory()->create();
+        $velho = ArmazenamentoDestino::create(['user_id' => $u->id, 'tipo' => 'gdrive', 'nome' => 'Google Drive', 'resumo' => 'x',
+            'credenciais' => ['refresh_token' => '1//velho', 'email' => 'pessoa@gmail.com', 'pasta_id' => 'pasta-wf'], 'erro' => 'O Google recusou renovar o acesso']);
+
+        $this->actingAs($u)->get('/armazenamento/google/conectar');
+        $this->actingAs($u)->get('/armazenamento/google/retorno?state=' . session('armazenamento.google_estado') . '&code=abc')->assertSessionHasNoErrors();
+
+        $this->assertSame(1, ArmazenamentoDestino::where('user_id', $u->id)->where('tipo', 'gdrive')->count());
+        $d = $velho->fresh();
+        $this->assertSame('1//novo', $d->credenciais['refresh_token']);
+        $this->assertSame('pasta-wf', $d->credenciais['pasta_id']);
+        $this->assertNull($d->erro);
+    }
+
     public function test_google_drive_desligado_sem_app_configurado(): void
     {
         config(['armazenamento.google.client_id' => '', 'armazenamento.google.client_secret' => '']);

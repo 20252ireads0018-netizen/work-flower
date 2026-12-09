@@ -159,15 +159,30 @@ class ArmazenamentoController extends Controller
         }
 
         try {
-            $this->exigirVaga($request);
+            // conectar de novo (permissão tirada ou expirada) renova o destino que já existe: o Work Flower usa sempre o
+            // primeiro Google Drive da conta, então criar outro deixaria o antigo, quebrado, na frente
+            $destino = ArmazenamentoDestino::where('user_id', $request->user()->id)->where('tipo', 'gdrive')->orderBy('id')->first();
+            if (! $destino) {
+                $this->exigirVaga($request);
+            }
             $credenciais = GoogleDrive::trocarCodigo((string) $request->query('code'), GoogleDrive::retorno());
-            $destino = new ArmazenamentoDestino([
-                'user_id'     => $request->user()->id,
-                'tipo'        => 'gdrive',
-                'nome'        => 'Google Drive',
-                'credenciais' => $credenciais,
-                'resumo'      => ($credenciais['email'] ?? 'Conta Google') . ' · pasta Work Flower',
-            ]);
+            if ($destino) {
+                $antigas = (array) ($destino->credenciais ?? []);
+                if (! empty($antigas['pasta_id']) && ($antigas['email'] ?? null) === ($credenciais['email'] ?? null)) {
+                    $credenciais['pasta_id'] = $antigas['pasta_id']; // mesma conta: continua na mesma pasta Work Flower
+                }
+                $destino->credenciais = $credenciais;
+                $destino->resumo = ($credenciais['email'] ?? 'Conta Google') . ' · pasta Work Flower';
+                $destino->erro = null;
+            } else {
+                $destino = new ArmazenamentoDestino([
+                    'user_id'     => $request->user()->id,
+                    'tipo'        => 'gdrive',
+                    'nome'        => 'Google Drive',
+                    'credenciais' => $credenciais,
+                    'resumo'      => ($credenciais['email'] ?? 'Conta Google') . ' · pasta Work Flower',
+                ]);
+            }
             $destino->save();
             $destino->cliente()->testar(); // cria a pasta Work Flower
         } catch (RuntimeException $e) {
