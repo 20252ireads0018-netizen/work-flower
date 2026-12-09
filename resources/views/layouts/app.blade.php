@@ -840,6 +840,9 @@
     <style>select[data-wf-idioma] option{color:#111;background:#fff}</style>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'wf-em-cartao' : '' }}">
+@if (config('monitor.ambiente') === 'staging')
+    <div style="position:sticky;top:0;z-index:9999;background:#b45309;color:#fff;text-align:center;font:600 13px system-ui;padding:4px 8px">STAGING · ambiente de testes do Work Flower (dados separados da produção)</div>
+@endif
 
 @auth
     {{-- Camadas do fundo personalizado (ficam atrás de tudo) --}}
@@ -987,6 +990,10 @@
                             <a href="{{ route('admin.sites') }}" class="menu-item" role="menuitem">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
                                 Outros sites (admin)
+                            </a>
+                            <a href="{{ route('admin.monitor') }}" class="menu-item" role="menuitem">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+                                Monitoramento (admin)
                             </a>
                         @endif
                         @if (\App\Support\Anuncios::podeVer(auth()->user()))

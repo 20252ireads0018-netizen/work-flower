@@ -181,6 +181,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware(SoAdmin::class)->group(function () {
         Route::post('/admin/novos-usuarios/visto', [PainelController::class, 'novosVistos'])->middleware('throttle:30,1')->name('admin.novos.visto');
         Route::get('/admin/pix', [PixAdminController::class, 'index'])->name('pix.admin');
+        // monitoramento: métricas, erros, versões (rollback) e staging
+        Route::get('/admin/monitor', [\App\Http\Controllers\MonitorController::class, 'index'])->name('admin.monitor');
+        Route::post('/admin/monitor/publicar', [\App\Http\Controllers\MonitorController::class, 'publicar'])->middleware('throttle:6,1')->name('admin.monitor.publicar');
+        Route::post('/admin/monitor/restaurar', [\App\Http\Controllers\MonitorController::class, 'restaurar'])->middleware('throttle:6,1')->name('admin.monitor.restaurar');
         // quem do Work Flower também se cadastrou nos outros sites da Websight (config/websight.php)
         Route::get('/admin/sites-websight', [SitesWebsightController::class, 'index'])
             ->middleware('throttle:30,1')->name('admin.sites');
@@ -565,3 +569,6 @@ if (is_file(__DIR__.'/vagas.php')) {
         report($e);
     }
 }
+
+// versão publicada (o painel de produção lê a do staging); fechada sem MONITOR_CHAVE
+Route::get('/monitor/versao', [\App\Http\Controllers\MonitorController::class, 'versao'])->middleware('throttle:30,1')->name('monitor.versao');

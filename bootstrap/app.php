@@ -31,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // WAF: recusa POST/PUT/PATCH/DELETE com assinaturas óbvias de SQL injection/XSS (isenta o JSON dos quadros)
         $middleware->web(append: [\App\Http\Middleware\FiltroAtaques::class]);
 
+        // painel de monitoramento do admin: tempo de cada rota, erros e visitantes por dia
+        $middleware->web(append: [\App\Http\Middleware\MedirRequisicao::class]);
+
         // marcado pelo navegador (public/js/app-instalavel.js) quando o Work Flower está aberto como app instalado
         $middleware->encryptCookies(except: ['wf_app']);
         // plugin Agenda: a empresa precisa estar definida antes de resolver os modelos da rota ({agendamento}, {cliente}…)
