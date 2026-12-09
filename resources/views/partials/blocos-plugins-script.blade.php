@@ -29,6 +29,7 @@
                     break;
                 case 'mesa-escrita':
                     $add($pl, 'plugin-mesa-escrita', 'Mesa', route('plugins.mesa-escrita.lab', 'escrita'));
+                    $add($pl, 'plugin-livro', 'Livro', route('plugins.livro.app'), ['w' => 1100, 'h' => 700]);
                     break;
                 case 'escritorzinho':
                     $add($pl, 'plugin-escritorzinho', 'Escritorzinho', route('plugins.abrir', 'escritorzinho'), ['w' => 460, 'h' => 520]);

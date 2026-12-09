@@ -103,6 +103,7 @@ class AbasController extends Controller
                 'cor' => '#a16207',
                 'abas' => [
                     'mesa' => ['Mesa', null],
+                    'livro' => ['Livro', 'plugins.livro.app'],
                 ],
             ],
         ];

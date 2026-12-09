@@ -62,7 +62,7 @@
   <button class="btn" id="foco" type="button" title="Esconde tudo menos o texto (Esc sai)">Foco</button>
 </header>
 <main>
-  <div class="folha"><textarea id="texto" placeholder="Comece por qualquer lugar. Se travar, sorteie uma inspiração ao lado." spellcheck="true"></textarea></div>
+  <div class="folha" id="folha-canto" style="position:relative"><textarea id="texto" placeholder="Comece por qualquer lugar. Se travar, sorteie uma inspiração ao lado." spellcheck="true"></textarea></div>
   <aside>
     <section>
       <h3>Som ambiente</h3>
@@ -98,6 +98,7 @@
       <div id="lista"><span class="pequeno">Carregando…</span></div>
       <button class="btn" id="excluir" type="button" hidden style="margin-top:.5rem">Excluir este texto</button>
     </section>
+    <section id="insp-din-config"></section>
   </aside>
 </main>
 <div id="aviso"></div>
@@ -334,5 +335,17 @@
 })();
 </script>
 @include('partials.escritorzinho-conta')
+<script src="{{ asset('js/inspiracao-dinamica.js') }}?v={{ @filemtime(public_path('js/inspiracao-dinamica.js')) }}"></script>
+<script>
+  // Canto de Escrita: trechos do mundo e de outros textos flutuando na folha
+  WFInspDin.iniciar({
+    url: @json(route('plugins.mesa-escrita.inspiracao-dinamica')),
+    palco: document.getElementById('folha-canto'),
+    evitar: () => { const r = document.getElementById('texto').getBoundingClientRect(); const w = Math.min(r.width, 760); return { left: r.left + (r.width - w) / 2, right: r.left + (r.width + w) / 2, top: r.top, bottom: r.bottom }; },
+    config: document.getElementById('insp-din-config'),
+    sem: () => { const m = location.search.match(/[?&]doc=(\d+)/); return m ? 'canto:' + m[1] : ''; },
+    inserir: (txt) => { const t = document.getElementById('texto'); t.focus(); t.setRangeText(txt, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', { bubbles: true })); },
+  });
+</script>
 </body>
 </html>

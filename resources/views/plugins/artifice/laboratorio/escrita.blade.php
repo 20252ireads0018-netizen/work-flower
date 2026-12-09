@@ -247,6 +247,35 @@
 @endsection
 
 @section('lab_painel')
+    @if ((request()->route()?->defaults['wfPlugin'] ?? null) === 'mesa-escrita' && \Illuminate\Support\Facades\Route::has('plugins.mesa-escrita.inspiracao-dinamica'))
+    <section class="lab-secao"><a class="botao botao-pequeno" href="{{ route('plugins.livro.app') }}" style="display:block;text-align:center;text-decoration:none">📕 Organizar em livro (capa, capítulos e cenas)</a></section>
+    <section class="lab-secao" id="insp-din-config"></section>
+    <script src="{{ asset('js/inspiracao-dinamica.js') }}?v={{ @filemtime(public_path('js/inspiracao-dinamica.js')) }}"></script>
+    <script>
+    (function () {
+        // Mesa de Escrita: trechos flutuando fora da folha; "Usar no texto" entra onde o cursor estava
+        const ed = document.getElementById('esc-texto');
+        let ultimo = null;
+        document.addEventListener('selectionchange', () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) ultimo = s.getRangeAt(0).cloneRange(); });
+        const iniciar = () => WFInspDin.iniciar({
+            url: @json(route('plugins.mesa-escrita.inspiracao-dinamica')),
+            palco: document.getElementById('esc-palco'),
+            evitar: () => document.getElementById('esc-folha').getBoundingClientRect(),
+            config: document.getElementById('insp-din-config'),
+            sem: () => { const m = location.search.match(/[?&]projeto=(\d+)/); return m ? 'lab:' + m[1] : ''; },
+            inserir: (txt) => {
+                ed.focus();
+                const s = getSelection(); s.removeAllRanges();
+                if (ultimo) s.addRange(ultimo); else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); s.addRange(r); }
+                document.execCommand('insertText', false, txt);
+                ed.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+            tema: { fundo: 'rgba(20,16,12,.9)', borda: 'rgba(212,175,95,.5)', tinta: '#f3ead7', destaque: '#e7c77a' },
+        });
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+    })();
+    </script>
+    @endif
     <section class="lab-secao">
         <h3>Mesa de escrita</h3>
         <div class="lab-linha">

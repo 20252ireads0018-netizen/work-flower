@@ -58,6 +58,8 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::delete('/lab/{area}/projetos/{projeto}', [Af::class, 'excluir'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('excluir');
         Route::post('/lab/{area}/projetos/{projeto}/publico', [Af::class, 'publico'])->defaults('wfPlugin', 'mesa-escrita')->whereNumber('projeto')->name('publico');
         Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->defaults('wfPlugin', 'mesa-escrita')->name('preencher');
+        // inspiração dinâmica: trechos do Worldbuilder, de outros textos, dos campos do quadro e do Google Drive
+        Route::get('/inspiracao-dinamica', [\App\Http\Controllers\Plugins\InspiracaoDinamicaController::class, 'index'])->middleware('throttle:60,1')->name('inspiracao-dinamica');
     });
 
     // Memória: treino de memória (textos com revisão espaçada e exercícios)
@@ -174,8 +176,8 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
     });
 
     // Canto de Escrita e Pixel: documentos guardados na conta (DocumentosController)
-    foreach (['inspiracao', 'pixel', 'diagramas', 'animacao', 'telas'] as $pl) {
-        Route::prefix($pl)->name($pl.'.')->middleware('plugin:'.($pl === 'inspiracao' ? 'mesa-escrita' : $pl))->group(function () use ($pl) {
+    foreach (['inspiracao', 'livro', 'pixel', 'diagramas', 'animacao', 'telas'] as $pl) {
+        Route::prefix($pl)->name($pl.'.')->middleware('plugin:'.(in_array($pl, ['inspiracao', 'livro'], true) ? 'mesa-escrita' : $pl))->group(function () use ($pl) {
             Route::get('/app', [Docs::class, 'app'])->defaults('wfPlugin', $pl)->name('app');
             Route::get('/docs', [Docs::class, 'listar'])->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('listar');
             Route::post('/docs', [Docs::class, 'salvar'])->defaults('wfPlugin', $pl)->middleware('throttle:60,1')->name('salvar');

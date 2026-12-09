@@ -69,6 +69,10 @@ class Recepcao
             }
         }
 
+        if ($resto === 'livro' || $resto === 'inspiracao') {
+            return 'mesa-escrita';
+        }
+
         return Plugins::existe($resto) ? $resto : null;
     }
 

@@ -19,6 +19,7 @@ class DocumentosController extends Controller
 {
     public const PLUGINS = [
         'inspiracao' => ['view' => 'plugins.inspiracao.app', 'max' => 400_000, 'teto' => 500],
+        'livro' => ['view' => 'plugins.livro.app', 'max' => 6_000_000, 'teto' => 200],
         'pixel' => ['view' => 'plugins.pixel.app', 'max' => 2_500_000, 'teto' => 300],
         'diagramas' => ['view' => 'plugins.diagramas.app', 'max' => 1_500_000, 'teto' => 300],
         'telas' => ['view' => 'plugins.telas.app', 'max' => 2_000_000, 'teto' => 300],
