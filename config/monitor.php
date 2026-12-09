@@ -4,6 +4,8 @@
  * Painel de monitoramento do admin (/admin/monitor): versões publicadas a partir do GitHub, staging e métricas.
  */
 return [
+    // fuso usado nos rótulos de hora/dia do painel (os dados ficam em UTC)
+    'fuso' => env('MONITOR_FUSO', 'America/Bahia'),
     // repositório público de onde as versões são baixadas (codeload.github.com)
     'repo' => env('MONITOR_REPO', '20252ireads0018-netizen/work-flower'),
     'branch' => env('MONITOR_BRANCH', 'main'),

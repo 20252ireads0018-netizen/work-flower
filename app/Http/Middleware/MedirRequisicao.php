@@ -45,7 +45,7 @@ class MedirRequisicao
                 [$hora, $rota, $erro, $ms, $ms]
             );
             if ($request->isMethod('GET') && ! $request->expectsJson()) {
-                $dia = now()->toDateString();
+                $dia = now(config('monitor.fuso'))->toDateString();
                 DB::table('metricas_visitas')->insertOrIgnore([
                     'dia' => $dia,
                     'visitante' => sha1($dia.'|'.$request->ip().'|'.$request->userAgent().'|'.config('app.key')),

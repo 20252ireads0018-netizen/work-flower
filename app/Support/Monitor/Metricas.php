@@ -22,7 +22,7 @@ class Metricas
             $linhas = (clone $req)->selectRaw('hora, SUM(total) t, SUM(erros) e, SUM(soma_ms) s')->groupBy('hora')->get()->keyBy(fn ($l) => Carbon::parse($l->hora)->format('Y-m-d H'));
             for ($h = $desde->copy(); $h <= now(); $h->addHour()) {
                 $l = $linhas[$h->format('Y-m-d H')] ?? null;
-                $porHora[] = ['hora' => $h->format('H\h'), 'total' => (int) ($l->t ?? 0), 'erros' => (int) ($l->e ?? 0), 'media' => $l && $l->t ? (int) round($l->s / $l->t) : 0];
+                $porHora[] = ['hora' => $h->copy()->setTimezone(config('monitor.fuso'))->format('H\h'), 'total' => (int) ($l->t ?? 0), 'erros' => (int) ($l->e ?? 0), 'media' => $l && $l->t ? (int) round($l->s / $l->t) : 0];
             }
         }
         $rotas = $pronto ? (clone $req)->selectRaw('rota, SUM(total) t, SUM(erros) e, SUM(soma_ms) s, MAX(max_ms) m')->groupBy('rota')
@@ -32,17 +32,17 @@ class Metricas
             ->map(fn ($l) => ['rota' => $l->rota, 'total' => (int) $l->t, 'media' => (int) round($l->s / max(1, $l->t))])->all() : [];
 
         $visitas = Schema::hasTable('metricas_visitas');
-        $vis = fn (int $dias) => $visitas ? DB::table('metricas_visitas')->where('dia', '>=', now()->subDays($dias - 1)->toDateString())->count() : null;
+        $vis = fn (int $dias) => $visitas ? DB::table('metricas_visitas')->where('dia', '>=', now(config('monitor.fuso'))->subDays($dias - 1)->toDateString())->count() : null;
         $visDia = [];
         if ($visitas) {
-            $l = DB::table('metricas_visitas')->where('dia', '>=', now()->subDays(13)->toDateString())->selectRaw('dia, COUNT(*) n, SUM(logado) lg')->groupBy('dia')->get()->keyBy(fn ($x) => (string) Carbon::parse($x->dia)->toDateString());
-            for ($d = now()->subDays(13)->startOfDay(); $d <= now(); $d->addDay()) {
+            $l = DB::table('metricas_visitas')->where('dia', '>=', now(config('monitor.fuso'))->subDays(13)->toDateString())->selectRaw('dia, COUNT(*) n, SUM(logado) lg')->groupBy('dia')->get()->keyBy(fn ($x) => (string) Carbon::parse($x->dia)->toDateString());
+            for ($d = now(config('monitor.fuso'))->subDays(13)->startOfDay(); $d <= now(config('monitor.fuso')); $d->addDay()) {
                 $x = $l[$d->toDateString()] ?? null;
                 $visDia[] = ['dia' => $d->format('d/m'), 'visitantes' => (int) ($x->n ?? 0), 'logados' => (int) ($x->lg ?? 0)];
             }
         }
         $novos = fn (int $dias) => User::where('created_at', '>=', now()->subDays($dias))->count();
-        $cadDia = User::where('created_at', '>=', now()->subDays(13)->startOfDay())->get(['created_at'])->groupBy(fn ($u) => $u->created_at->format('d/m'))->map->count();
+        $cadDia = User::where('created_at', '>=', now()->subDays(13)->startOfDay())->get(['created_at'])->groupBy(fn ($u) => $u->created_at->copy()->setTimezone(config('monitor.fuso'))->format('d/m'))->map->count();
 
         return [
             'pronto' => $pronto,
@@ -57,7 +57,7 @@ class Metricas
             'visitantes' => ['hoje' => $vis(1), 'semana' => $vis(7), 'mes' => $vis(30)],
             'visitas_dia' => $visDia,
             'usuarios' => ['total' => User::count(), 'hoje' => User::whereDate('created_at', today())->count(), 'semana' => $novos(7), 'mes' => $novos(30)],
-            'cadastros_dia' => collect(range(13, 0))->map(fn ($i) => ['dia' => now()->subDays($i)->format('d/m'), 'n' => (int) ($cadDia[now()->subDays($i)->format('d/m')] ?? 0)])->all(),
+            'cadastros_dia' => collect(range(13, 0))->map(fn ($i) => ['dia' => now(config('monitor.fuso'))->subDays($i)->format('d/m'), 'n' => (int) ($cadDia[now(config('monitor.fuso'))->subDays($i)->format('d/m')] ?? 0)])->all(),
         ];
     }
 
