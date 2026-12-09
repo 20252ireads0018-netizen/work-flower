@@ -93,6 +93,11 @@
                 a.h.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(2)}deg)`;
             }
             requestAnimationFrame(animar);
+        // se a janela diminuir e a folha encostar num trecho, ele some (nunca fica por cima do texto)
+        addEventListener('resize', () => {
+            const ev = op.evitar ? op.evitar() : null; if (!ev) return;
+            ativos.slice().forEach((a) => { const r = a.el.getBoundingClientRect(); if (r.right > ev.left && r.left < ev.right) sumir(a); });
+        });
         }
         requestAnimationFrame(animar);
 
@@ -116,16 +121,16 @@
             let w = 260;
             const zonas = [];
             if (ev) {
-                // margens dos lados da folha; o cartão encolhe até 170px para caber nelas
+                // margens dos lados da folha; o cartão encolhe até 150px para caber nelas
                 const esq = ev.left - pr.left, dir = pr.right - ev.right;
                 const cabe = Math.max(esq, dir) - 2 * m;
-                if (cabe >= 170) w = Math.min(260, cabe);
+                if (cabe >= 150) w = Math.min(260, cabe);
                 cartao.style.width = w + 'px';
                 if (esq - 2 * m >= w) zonas.push([m, esq - w - m]);
                 if (dir - 2 * m >= w) zonas.push([ev.right - pr.left + m, pr.width - w - m]);
             }
             const h = cartao.offsetHeight || 140;
-            if (!zonas.length) zonas.push([pr.width - w - m, pr.width - w - m]); // sem margem: canto direito
+            if (!zonas.length) return null; // tela pequena: sem margem livre, o trecho não aparece (nunca cobre o texto)
             const [a, b] = zonas[Math.floor(Math.random() * zonas.length)];
             // não cair em cima de outro trecho
             for (let i = 0; i < 12; i++) {
@@ -159,7 +164,9 @@
             el.onmouseenter = () => { clearTimeout(reg.t); reg.parado = true; };
             el.onmouseleave = () => { reg.parado = false; if (!el.classList.contains('fixo') && !el.classList.contains('aberto')) reg.t = setTimeout(() => sumir(reg), Math.min(pref.dura, 8) * 1000); };
             camada.appendChild(h);
-            const p = lugar(el); reg.x = p.x; reg.y = p.y; reg.y0 = p.y;
+            const p = lugar(el);
+            if (!p) { h.remove(); fila.unshift(fila.pop()); return; }
+            reg.x = p.x; reg.y = p.y; reg.y0 = p.y;
             ativos.push(reg);
             requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('ver')));
             reg.t = setTimeout(() => sumir(reg), pref.dura * 1000);
