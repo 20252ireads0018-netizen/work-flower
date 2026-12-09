@@ -64,4 +64,22 @@ class InspiracaoDinamicaLivroTest extends TestCase
             'credenciais' => ['access_token' => 'ya29.ok', 'expira_em' => time() + 3600, 'refresh_token' => 'r', 'email' => 'a@b.c']]);
         $this->getJson('/google/drive/seletor')->assertJsonPath('ok', true)->assertJsonPath('app_id', '123456')->assertJsonPath('token', 'ya29.ok');
     }
+
+    public function test_pdf_escolhido_vira_trecho_pela_conversao_do_google(): void
+    {
+        $u = $this->usuario();
+        config(['armazenamento.google.client_id' => 'c.apps.googleusercontent.com', 'armazenamento.google.client_secret' => 's']);
+        \App\Models\ArmazenamentoDestino::create(['user_id' => $u->id, 'tipo' => 'gdrive', 'nome' => 'Google Drive', 'resumo' => 'x',
+            'credenciais' => ['access_token' => 'ya29.ok', 'expira_em' => time() + 3600, 'refresh_token' => 'r', 'email' => 'a@b.c', 'pasta_id' => 'pastawf']]);
+        \Illuminate\Support\Facades\Http::fake([
+            'www.googleapis.com/drive/v3/files/pdfescolhido01/copy*' => \Illuminate\Support\Facades\Http::response(['id' => 'copiatemp001']),
+            'www.googleapis.com/drive/v3/files/copiatemp001/export*' => \Illuminate\Support\Facades\Http::response("A muralha de Bunkatsu foi erguida por mãos que nunca viram o mar.\n"),
+            'www.googleapis.com/drive/v3/files/copiatemp001' => \Illuminate\Support\Facades\Http::response('', 204),
+            'www.googleapis.com/drive/v3/files/pdfescolhido01*' => \Illuminate\Support\Facades\Http::response(['id' => 'pdfescolhido01', 'name' => 'Cidades.pdf', 'mimeType' => 'application/pdf']),
+        ]);
+        $r = $this->getJson('/plugins/mesa-escrita/inspiracao-dinamica?fontes=drive&drive=pdfescolhido01')->assertOk()->json();
+        $this->assertSame('Cidades.pdf', $r[0]['titulo'] ?? null);
+        $this->assertStringContainsString('Bunkatsu', $r[0]['texto']);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($q) => $q->method() === 'DELETE' && str_contains($q->url(), 'copiatemp001'));
+    }
 }

@@ -181,7 +181,8 @@
 
         const urlDrive = op.url.replace(/plugins\/mesa-escrita\/inspiracao-dinamica.*$/, 'google/drive');
         const csrf = () => document.querySelector('meta[name=csrf-token]')?.content || '';
-        const LEGIVEL = ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown'];
+        const LEGIVEL = ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown', 'application/pdf',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'application/vnd.oasis.opendocument.text', 'application/rtf', 'text/rtf'];
 
         function blocoDrive() {
             const b = document.createElement('div'); b.className = 'wfid-drive';
@@ -208,8 +209,8 @@
             function rodape(r) {
                 pe.innerHTML = '';
                 const cont = el('span', 'wfid-cont', marcados.size ? marcados.size + ' marcado(s)' : 'Nenhum marcado');
-                const up = el('button', '', '⤒ Enviar .txt/.md para esta pasta'); up.type = 'button';
-                const arq = document.createElement('input'); arq.type = 'file'; arq.accept = '.txt,.md,text/plain,text/markdown'; arq.hidden = true;
+                const up = el('button', '', '⤒ Enviar PDF, Word, .txt ou .md para esta pasta'); up.type = 'button';
+                const arq = document.createElement('input'); arq.type = 'file'; arq.accept = '.txt,.md,.pdf,.docx,.doc,.odt,.rtf,text/plain,text/markdown,application/pdf'; arq.hidden = true;
                 up.onclick = () => arq.click();
                 arq.onchange = async () => {
                     const f = arq.files[0]; if (!f) return; up.textContent = 'Enviando…';
@@ -294,7 +295,7 @@
                 if (!r.ok) { reconectar(r.erro || 'O Drive não respondeu.'); rodape(r); return; }
                 const busca = el('input'); busca.type = 'search'; busca.placeholder = 'Procurar nesta pasta (Enter)…'; busca.value = q;
                 busca.onkeydown = (e) => { if (e.key === 'Enter') { q = busca.value.trim(); carregar(); } };
-                corpo.append(el('p', 'wfid-dica', 'Abra as pastas e marque os arquivos que devem flutuar (até 12): Documentos Google, .txt e .md. O Work Flower enxerga a pasta "Work Flower" do seu Drive; mova outros documentos para ela no Drive ou envie por aqui.'), busca);
+                corpo.append(el('p', 'wfid-dica', 'Abra as pastas e marque os arquivos que devem flutuar (até 12): Documentos Google, PDF, Word (.docx), .txt e .md. O Work Flower enxerga a pasta "Work Flower" do seu Drive; mova outros documentos para ela no Drive ou envie por aqui.'), busca);
                 const itens = r.arquivos || [];
                 const pastas = itens.filter((a) => a.mime === PASTA), arqs = itens.filter((a) => a.mime !== PASTA);
                 if (caminho.length) { const v = el('div', 'wfid-arq wfid-pasta'); v.append(el('span', '', '↩ Voltar')); v.onclick = () => { caminho.pop(); q = ''; carregar(); }; corpo.appendChild(v); }
@@ -308,7 +309,7 @@
                     const l = el('label', 'wfid-arq' + (ok ? '' : ' off'));
                     const c = document.createElement('input'); c.type = 'checkbox'; c.disabled = !ok; c.checked = marcados.has(a.id);
                     c.onchange = () => { if (c.checked) { if (marcados.size >= 12) { c.checked = false; return; } marcados.set(a.id, a.nome); } else marcados.delete(a.id); rodape(r); };
-                    const ic = el(a.icone ? 'img' : 'span'); if (a.icone) { ic.src = a.icone; ic.alt = ''; } else ic.textContent = a.mime.includes('document') ? '📄' : '📝';
+                    const ic = el(a.icone ? 'img' : 'span'); if (a.icone) { ic.src = a.icone; ic.alt = ''; } else ic.textContent = a.mime === 'application/pdf' ? '📕' : a.mime.includes('document') || a.mime.includes('word') ? '📄' : '📝';
                     ic.style.flex = '0 0 auto';
                     const n = el('span', '', a.nome);
                     const t = el('small', '', ok ? (a.modificado ? new Date(a.modificado).toLocaleDateString('pt-BR') : '') : 'sem texto');
@@ -316,7 +317,7 @@
                     if (ok && a.link) { const ver = el('a', '', '↗'); ver.href = a.link; ver.target = '_blank'; ver.title = 'Abrir no Drive'; ver.onclick = (e) => e.stopPropagation(); l.appendChild(ver); }
                     corpo.appendChild(l);
                 });
-                if (!pastas.length && !arqs.length) corpo.appendChild(el('p', 'wfid-dica', q ? 'Nada com esse nome nesta pasta.' : 'Esta pasta está vazia. Envie um .txt/.md aqui embaixo ou coloque documentos nela pelo Drive.'));
+                if (!pastas.length && !arqs.length) corpo.appendChild(el('p', 'wfid-dica', q ? 'Nada com esse nome nesta pasta.' : 'Esta pasta está vazia. Envie um arquivo aqui embaixo ou coloque documentos nela pelo Drive.'));
                 rodape(r);
             }
             carregar();

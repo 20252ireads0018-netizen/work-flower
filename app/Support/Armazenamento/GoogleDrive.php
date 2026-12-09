@@ -147,6 +147,42 @@ class GoogleDrive implements Destino
         return $r->body();
     }
 
+    /** Arquivos que o próprio Google converte em Documento (para tirar o texto): PDF e documentos do Office/LibreOffice. */
+    public const CONVERTIVEIS = [
+        'application/pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/msword',
+        'application/vnd.oasis.opendocument.text',
+        'application/rtf',
+        'text/rtf',
+    ];
+
+    /**
+     * Texto puro de um arquivo do Drive: Documento Google é exportado; .txt/.md baixado; PDF e Word são
+     * copiados como Documento Google (o próprio Google lê o PDF, com OCR se for imagem), exportados e a cópia apagada.
+     */
+    public function texto(string $id, string $mime): string
+    {
+        if ($mime === 'application/vnd.google-apps.document') {
+            return $this->exportar($id, 'text/plain');
+        }
+        if (! in_array($mime, self::CONVERTIVEIS, true)) {
+            return $this->baixar($id);
+        }
+        $r = $this->http()->post(self::API . '/' . rawurlencode($id) . '/copy?fields=id', [
+            'name'     => 'Work Flower · leitura temporária',
+            'mimeType' => 'application/vnd.google-apps.document',
+            'parents'  => [$this->pasta()],
+        ]);
+        $this->conferir($r, 'ler o arquivo');
+        $copia = (string) $r->json('id');
+        try {
+            return $this->exportar($copia, 'text/plain');
+        } finally {
+            try { $this->http()->delete(self::API . '/' . rawurlencode($copia)); } catch (\Throwable $e) {}
+        }
+    }
+
     public function apagar(string $remoto): void
     {
         $r = $this->http()->delete(self::API . '/' . rawurlencode($remoto));

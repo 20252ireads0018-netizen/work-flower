@@ -182,7 +182,10 @@ class InspiracaoDinamicaController extends Controller
                     continue;
                 }
                 try {
-                    $txt = $doc['mime'] === 'application/vnd.google-apps.document' ? $drive->exportar($doc['id'], 'text/plain') : $drive->baixar($doc['id']);
+                    // PDF e Word passam por uma conversão no Google: guarda o texto por 1 dia por arquivo
+                    $txt = in_array($doc['mime'], GoogleDrive::CONVERTIVEIS, true)
+                        ? Cache::remember('insp-din-txt:'.$u->id.':'.$doc['id'], 86400, fn () => mb_substr($drive->texto($doc['id'], $doc['mime']), 0, 200000))
+                        : $drive->texto($doc['id'], $doc['mime']);
                 } catch (Throwable) {
                     continue;
                 }
@@ -200,7 +203,8 @@ class InspiracaoDinamicaController extends Controller
     /** Tipos de arquivo do Drive de onde dá para tirar texto. */
     public static function legivel(string $mime): bool
     {
-        return in_array($mime, ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown'], true);
+        return in_array($mime, ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown'], true)
+            || in_array($mime, GoogleDrive::CONVERTIVEIS, true);
     }
 
     /** Até $max parágrafos com conteúdo (sorteados), sem HTML. */
