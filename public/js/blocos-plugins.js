@@ -11,6 +11,7 @@
     let TIPOS = [];
     try { TIPOS = JSON.parse(TAG.tipos || '[]'); } catch (e) { TIPOS = []; }
     const POR_ID = Object.fromEntries(TIPOS.map(t => [t.id, t]));
+    const SRC = new Map(); // bloco → endereço com que a moldura abriu
     if (!TIPOS.length) return;
 
     const extras = {
@@ -20,11 +21,15 @@
         plSrc(b) {
             const t = POR_ID[b.tipo];
             if (!t) return '';
+            // o endereço da moldura é decidido uma vez: quando o lab avisa outro projeto (Novo, abrir, salvar),
+            // só o cartão guarda para a próxima visita; trocar o src recarregaria a página no meio do trabalho
+            if (SRC.has(b.id)) return SRC.get(b.id);
             const u = new URL(t.src, location.origin);
             u.searchParams.set('cartao', '1');
             u.searchParams.set('bloco', b.id);
             if (b.dados && b.dados.projeto) u.searchParams.set('projeto', b.dados.projeto);
             if (b.dados && b.dados.hash) u.hash = b.dados.hash;
+            SRC.set(b.id, u.href);
             return u.href;
         },
         /** Simulações: guarda no cartão os ajustes que a página põe no endereço (#...). */
