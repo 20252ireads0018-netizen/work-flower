@@ -35,9 +35,9 @@
         const s = document.createElement('style'); s.id = 'wf-insp-din-css';
         s.textContent = `
 .wfid-camada{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
-.wfid-flut{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}
+.wfid-flut{position:absolute;left:0;top:0;pointer-events:none}
 .wfid-cartao{position:absolute;width:min(260px,40vw);pointer-events:auto;background:${t.fundo};color:${t.tinta};border:1px solid ${t.borda};border-radius:14px;padding:.7rem .8rem .75rem;
-  font:italic 15px/1.5 'Literata','Fraunces',Georgia,serif;box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(6px);cursor:pointer;opacity:0;
+  font:italic 15px/1.5 'Literata','Fraunces',Georgia,serif;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;opacity:0;
   transition:opacity 1.6s ease, transform 1.6s ease, box-shadow .2s;transform:translateY(14px) scale(.97)}
 .wfid-cartao.ver{opacity:.92;transform:none}.wfid-cartao:hover{opacity:1;box-shadow:0 16px 40px rgba(0,0,0,.45)}
 .wfid-cartao.fixo{border-style:solid;border-width:2px}
@@ -81,7 +81,13 @@
         let fila = [], buscandoEm = 0, timer = null, ativos = [];
         // flutuar como as imagens da Mesa: cada trecho balança em volta do lugar onde nasceu e sobe bem devagar
         let tAnt = performance.now();
+        // laço só roda com trechos na tela, a ~30 quadros/s e parado com a aba escondida (sem desfoque de fundo:
+        // desfoque + movimento contínuo por horas sobrecarregava a placa de vídeo)
+        let rodando = false;
+        function acordar() { if (!rodando && ativos.length) { rodando = true; tAnt = performance.now(); requestAnimationFrame(animar); } }
         function animar(t) {
+            if (!ativos.length) { rodando = false; return; }
+            if (document.hidden || t - tAnt < 32) { requestAnimationFrame(animar); return; }
             const dt = Math.min(.1, (t - tAnt) / 1000); tAnt = t;
             const altura = op.palco.clientHeight;
             for (const a of ativos) {
@@ -169,6 +175,7 @@
             reg.x = p.x; reg.y = p.y; reg.y0 = p.y;
             ativos.push(reg);
             requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('ver')));
+            acordar();
             reg.t = setTimeout(() => sumir(reg), pref.dura * 1000);
         }
 

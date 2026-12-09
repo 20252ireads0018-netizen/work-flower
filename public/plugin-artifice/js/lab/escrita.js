@@ -798,6 +798,8 @@ new ResizeObserver(medirLayout).observe(folha);
 
 let tAnterior = performance.now(), relogio = 0;
 function animar(t) {
+    // ~30 quadros por segundo e parado com a aba escondida: horas de Mesa aberta não podem pesar na placa de vídeo
+    if (document.hidden || t - tAnterior < 32) { requestAnimationFrame(animar); return; }
     const dt = Math.min(0.1, (t - tAnterior) / 1000);
     tAnterior = t;
     const cfg = mesa.insp;
@@ -838,10 +840,10 @@ function animar(t) {
                     if (lado === 'volta') op *= 0.6;
                 }
                 if (it.parado) { esc = Math.max(esc, 1.06); op = 1; }
-                it.el.style.width = it.el.style.height = tam + 'px';
+                if (it.tam !== tam) { it.tam = tam; it.el.style.width = it.el.style.height = tam + 'px'; } // mudar tamanho a cada quadro refazia o layout da página
                 it.el.style.transform = `translate(${(x - tam / 2).toFixed(1)}px, ${(y - tam / 2).toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${esc.toFixed(3)})`;
-                it.el.style.opacity = op.toFixed(3);
-                it.el.style.zIndex = z;
+                const o = op.toFixed(2); if (it.op !== o) { it.op = o; it.el.style.opacity = o; }
+                if (it.z !== z) { it.z = z; it.el.style.zIndex = z; }
             });
         }
     }

@@ -14,7 +14,7 @@
     .esc-palco.maquina .esc-mesa { padding-bottom: 50vh; }
     .esc-orbita { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
     .esc-insp { position: absolute; left: 0; top: 0; border-radius: 12px; object-fit: cover; pointer-events: auto; cursor: zoom-in;
-        box-shadow: 0 10px 30px #0009, 0 0 0 1px #ffffff1a; will-change: transform, opacity; user-select: none; -webkit-user-drag: none; transition: box-shadow .2s; }
+        box-shadow: 0 10px 30px #0009, 0 0 0 1px #ffffff1a; will-change: transform; user-select: none; -webkit-user-drag: none; transition: box-shadow .2s; }
     .esc-insp:hover { box-shadow: 0 14px 40px #000b, 0 0 0 2px var(--acento); }
 
     .esc-folha { position: relative; z-index: 2; margin: 0 auto; max-width: 100%; width: var(--largura, 720px); min-height: calc(100% - 20px);
@@ -64,7 +64,7 @@
     /* barra de ferramentas do texto e barra da imagem selecionada */
     .esc-ferramentas { position: absolute; z-index: 5; top: 8px; left: 12px; right: 12px; display: flex; flex-wrap: nowrap; gap: 2px; align-items: center;
         overflow-x: auto; scrollbar-width: none; padding: 4px 10px; border-radius: 22px; background: color-mix(in srgb, var(--fundo-2) 94%, transparent); border: 1px solid var(--linha);
-        backdrop-filter: blur(6px); transition: opacity .3s; }
+        transition: opacity .3s; }
     .esc-ferramentas::-webkit-scrollbar { display: none; }
     .esc-ferramentas button, .esc-figbarra button { flex: none; min-width: 28px; height: 28px; padding: 0 5px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--texto-2); font: 600 .9rem var(--sans); cursor: pointer; display: inline-grid; place-items: center; }
     .esc-ferramentas svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -268,7 +268,6 @@
                 const s = getSelection(); s.removeAllRanges();
                 if (ultimo) s.addRange(ultimo); else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); s.addRange(r); }
                 document.execCommand('insertText', false, txt);
-                ed.dispatchEvent(new Event('input', { bubbles: true }));
             },
             tema: { fundo: 'rgba(20,16,12,.9)', borda: 'rgba(212,175,95,.5)', tinta: '#f3ead7', destaque: '#e7c77a' },
         });
