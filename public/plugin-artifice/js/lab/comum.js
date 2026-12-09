@@ -393,6 +393,7 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
     const bExcluir = document.getElementById('lab-excluir');
     const bMais = document.getElementById('lab-mais');
     let atual = null;
+    let docVez = 0; // muda a cada Novo/abrir: salvamento atrasado do documento anterior não volta para ele
     let publico = null; // código do link público, se houver
 
     const aplicar = (dados) => {
@@ -416,7 +417,8 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         return { somenteLeitura: true };
     }
 
-    const definirAtual = (id, codigo = publico) => {
+    const definirAtual = (id, codigo = publico, trocou = false) => {
+        if (trocou) docVez++;
         atual = id;
         publico = codigo;
         bExcluir.hidden = !id;
@@ -452,7 +454,7 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
             const p = await api(raiz.dataset.base + '/' + id);
             aplicar(p.dados);
             nome.value = p.titulo;
-            definirAtual(p.id, p.codigo || null);
+            definirAtual(p.id, p.codigo || null, true);
             alterado = false;
             return true;
         } catch (e) { aviso(e.message, 'erro'); return false; }
@@ -464,8 +466,9 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         if (!confirmarDescarte()) return;
         limpar();
         nome.value = '';
-        definirAtual(null, null);
+        definirAtual(null, null, true);
         alterado = false;
+        nome.focus();
     });
 
     lista.addEventListener('change', async () => {
@@ -483,11 +486,13 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         salvandoAgora = true; bSalvar.disabled = true;
         try {
             const novo = !atual;
+            const meuDoc = docVez; // se o usuário trocar de documento durante o envio, não volta para este
             alterado = false;
             const r = await api(raiz.dataset.salvar, {
                 method: 'POST',
                 body: JSON.stringify({ id: atual, titulo: nomeProjeto(), dados: obterDados() }),
             });
+            if (meuDoc !== docVez) { await recarregarLista(); return true; }
             if (document.activeElement !== nome) nome.value = r.titulo;
             definirAtual(r.id, r.codigo || publico);
             if (novo || !silencioso) await recarregarLista();
