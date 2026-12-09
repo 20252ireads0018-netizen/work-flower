@@ -398,15 +398,22 @@ h1 { display: flex; align-items: center; }
       const k = i.dataset.k, num = i.type === 'number';
       const aplicar = () => {
         let v = i.type === 'checkbox' ? i.checked : num ? (+i.value || 0) : i.value;
-        if (k === 'nome') { v = String(v).replace(/[^\w-]/g, '').replace(/^(\d)/, '_$1') || e.nome; if (doc.els.some((o) => o !== e && o.nome === v)) { aviso('Já existe um componente com esse nome.'); return; } }
+        if (k === 'nome') {
+          // id válido em HTML e JS: sem acento, espaço vira camelCase ("meu botão" -> meuBotao)
+          v = String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[\s-]+(\w)/g, (m, c) => c.toUpperCase()).replace(/[^\w]/g, '').replace(/^(\d)/, '_$1') || e.nome;
+          if (doc.els.some((o) => o !== e && o.nome === v)) { aviso('Já existe um componente com esse nome.'); i.value = e.nome; return; }
+          const antigo = e.nome; i.value = v;
+          if (antigo !== v) doc.els.forEach((o) => Object.keys(o.ev || {}).forEach((ev) => { o.ev[ev] = o.ev[ev].split("'" + antigo + "'").join("'" + v + "'").split('"' + antigo + '"').join('"' + v + '"'); }));
+        }
         e[k] = v; alterado = true; ultimo = Date.now();
         const foco = document.activeElement; render(); if (foco && foco.id && $(foco.id) && foco !== $(foco.id)) $(foco.id).focus();
       };
       i.addEventListener('focus', guardar);
-      i.addEventListener(i.tagName === 'SELECT' || i.type === 'checkbox' || i.type === 'color' ? 'change' : 'input', aplicar);
+      i.addEventListener(i.tagName === 'SELECT' || i.type === 'checkbox' || i.type === 'color' || k === 'nome' ? 'change' : 'input', aplicar);
+      if (k === 'nome') i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') i.blur(); });
       if (i.type === 'color') i.addEventListener('input', aplicar);
     });
-    p.querySelectorAll('[data-ev]').forEach((t) => { t.addEventListener('focus', guardar); t.addEventListener('input', () => { e.ev ??= {}; e.ev[t.dataset.ev] = t.value; alterado = true; ultimo = Date.now(); codigo(); }); });
+    p.querySelectorAll('[data-ev]').forEach((t) => { if (t.value) checarJs(t); t.addEventListener('focus', guardar); t.addEventListener('input', () => { e.ev ??= {}; e.ev[t.dataset.ev] = t.value; alterado = true; ultimo = Date.now(); checarJs(t); codigo(); }); });
     if ($('verAnim')) $('verAnim').onclick = () => { const d = $('tela').querySelector('.el.sel > .ct'); if (!d) return; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; };
     if ($('exemploEv')) $('exemploEv').onclick = () => {
       const campoTxt = doc.els.find((o) => o.tipo === 'campo'), rot = doc.els.find((o) => o.tipo === 'rotulo');
@@ -414,6 +421,15 @@ h1 { display: flex; align-items: center; }
         : `alert('Você clicou em ${e.nome}!');`;
       mudou(); props();
     };
+  }
+
+  function checarJs(t) {
+    let erro = '';
+    try { new Function('evento', t.value); } catch (x) { erro = x.message; }
+    t.style.borderColor = erro ? '#f87171' : '';
+    let m = t.nextElementSibling && t.nextElementSibling.classList.contains('erro-js') ? t.nextElementSibling : null;
+    if (erro && !m) { m = document.createElement('div'); m.className = 'erro-js dica'; m.style.color = '#f87171'; t.after(m); }
+    if (m) { if (erro) m.textContent = 'Erro de sintaxe: ' + erro; else m.remove(); }
   }
 
   /* ================= ações ================= */
