@@ -37,14 +37,16 @@ class InspiracaoDinamicaController extends Controller
         $u = $request->user();
         $pedidas = array_values(array_intersect(self::FONTES, explode(',', (string) $request->query('fontes', implode(',', self::FONTES)))));
         $sem = (string) $request->query('sem', ''); // o texto aberto agora não inspira a si mesmo
+        // arquivos do Drive escolhidos pela pessoa (sem escolha: sorteia documentos da pasta Work Flower)
+        $driveIds = array_slice(array_values(array_filter(explode(',', (string) $request->query('drive', '')), fn ($id) => preg_match('/^[A-Za-z0-9_-]{10,100}$/', $id))), 0, 12);
         $todos = [];
         foreach ($pedidas as $f) {
-            $chave = 'insp-din:'.$u->id.':'.$f;
+            $chave = 'insp-din:'.$u->id.':'.$f.($f === 'drive' && $driveIds ? ':'.md5(implode(',', $driveIds)) : '');
             $lista = Cache::remember($chave, $f === 'drive' ? 1800 : 600, fn () => match ($f) {
                 'mundo' => self::doMundo($u),
                 'mesa' => self::daMesa($u),
                 'campos' => self::dosCampos($u),
-                'drive' => self::doDrive($u),
+                'drive' => self::doDrive($u, $driveIds),
             });
             foreach ($lista as $t) {
                 if ($sem === '' || ($t['ref'] ?? '') !== $sem) {
@@ -147,7 +149,7 @@ class InspiracaoDinamicaController extends Controller
     }
 
     /** Documentos Google da pasta Work Flower (o Drive só deixa o site ver o que ele criou ou recebeu). */
-    private static function doDrive($u): array
+    private static function doDrive($u, array $ids = []): array
     {
         $destino = ArmazenamentoDestino::where('user_id', $u->id)->where('tipo', 'gdrive')->orderBy('id')->first();
         if (! $destino || ! GoogleDrive::configurado()) {
@@ -156,11 +158,35 @@ class InspiracaoDinamicaController extends Controller
         $out = [];
         try {
             $drive = new GoogleDrive($destino);
-            $docs = array_values(array_filter($drive->listar('', 60), fn ($f) => $f['mime'] === 'application/vnd.google-apps.document'));
-            shuffle($docs);
-            foreach (array_slice($docs, 0, 4) as $doc) {
-                $txt = $drive->exportar($doc['id'], 'text/plain');
-                foreach (self::paragrafos(nl2br(e(mb_substr($txt, 0, 60000))), 4) as $par) {
+            if ($ids) {
+                $docs = [];
+                foreach ($ids as $id) {
+                    try {
+                        $i = $drive->info($id);
+                        if (empty($i['trashed'])) {
+                            $docs[] = ['id' => $id, 'nome' => (string) ($i['name'] ?? 'Arquivo'), 'mime' => (string) ($i['mimeType'] ?? '')];
+                        }
+                    } catch (Throwable) {
+                        // arquivo apagado ou sem permissão: segue com os outros
+                    }
+                }
+                $porDoc = max(3, intdiv(30, max(1, count($docs))));
+            } else {
+                $docs = array_values(array_filter($drive->listar('', 60), fn ($f) => self::legivel($f['mime'])));
+                shuffle($docs);
+                $docs = array_slice($docs, 0, 4);
+                $porDoc = 4;
+            }
+            foreach ($docs as $doc) {
+                if (! self::legivel($doc['mime'])) {
+                    continue;
+                }
+                try {
+                    $txt = $doc['mime'] === 'application/vnd.google-apps.document' ? $drive->exportar($doc['id'], 'text/plain') : $drive->baixar($doc['id']);
+                } catch (Throwable) {
+                    continue;
+                }
+                foreach (self::paragrafos(nl2br(e(mb_substr($txt, 0, 80000))), $porDoc) as $par) {
                     $out[] = self::trecho('drive', 'Google Drive', $doc['nome'], $par);
                 }
             }
@@ -169,6 +195,12 @@ class InspiracaoDinamicaController extends Controller
         }
 
         return $out;
+    }
+
+    /** Tipos de arquivo do Drive de onde dá para tirar texto. */
+    public static function legivel(string $mime): bool
+    {
+        return in_array($mime, ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown'], true);
     }
 
     /** Até $max parágrafos com conteúdo (sorteados), sem HTML. */

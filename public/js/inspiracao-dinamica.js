@@ -52,6 +52,19 @@
 .wfid-cfg .wfid-linha button{font:inherit;font-size:.78rem;padding:.2rem .55rem;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.65;cursor:pointer}
 .wfid-cfg .wfid-linha button.on{opacity:1;font-weight:700}
 .wfid-cfg .wfid-faixa{display:block;margin:.45rem 0 .1rem;font-size:.78rem;opacity:.85}.wfid-cfg .wfid-faixa input{width:100%}.wfid-cfg .wfid-faixa b{float:right}
+.wfid-drive{margin:.3rem 0 .4rem 1.4rem;font-size:.78rem;line-height:1.4}
+.wfid-drive button{font:inherit;font-weight:700;margin-top:.3rem;padding:.3rem .6rem;border-radius:.5rem;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;width:100%}
+.wfid-modal{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:grid;place-items:center;font:14px 'DM Sans',system-ui,sans-serif}
+.wfid-caixa{width:min(34rem,94vw);max-height:86vh;display:flex;flex-direction:column;background:#17131f;color:#ece8f5;border:1px solid #3a3150;border-radius:1rem;box-shadow:0 20px 60px #000c}
+.wfid-caixa header{display:flex;align-items:center;gap:.5rem;padding:.8rem 1rem;border-bottom:1px solid #3a3150}.wfid-caixa header b{flex:1;font-size:1rem}
+.wfid-caixa .wfid-corpo{padding:.7rem 1rem;overflow:auto;flex:1}
+.wfid-caixa .wfid-pe{display:flex;gap:.4rem;flex-wrap:wrap;padding:.7rem 1rem;border-top:1px solid #3a3150}
+.wfid-caixa button{font:inherit;cursor:pointer;border-radius:.5rem;border:1px solid #4b4166;background:#221c2e;color:inherit;padding:.4rem .75rem}
+.wfid-caixa button.prim{background:#8b5cf6;border-color:#8b5cf6;color:#fff;font-weight:700}
+.wfid-caixa input[type=search]{width:100%;padding:.45rem .6rem;border-radius:.5rem;border:1px solid #4b4166;background:#0f0c16;color:inherit;margin-bottom:.5rem}
+.wfid-arq{display:flex;align-items:center;gap:.55rem;padding:.4rem .3rem;border-bottom:1px solid #2a2438;cursor:pointer}.wfid-arq img{width:16px;height:16px}
+.wfid-arq.off{opacity:.45;cursor:default}.wfid-arq span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wfid-arq small{opacity:.6}
+.wfid-dica{font-size:.78rem;opacity:.75;line-height:1.45;margin:.2rem 0 .6rem}
 .wfid-cfg .wfid-nota{font-size:.75rem;opacity:.7;margin-top:.35rem;line-height:1.4}
 @media (prefers-reduced-motion: reduce){.wfid-cartao{transition:opacity .4s}}`;
         document.head.appendChild(s);
@@ -85,6 +98,7 @@
             const u = new URL(op.url, location.href);
             u.searchParams.set('fontes', pref.fontes.join(','));
             const sem = op.sem ? op.sem() : ''; if (sem) u.searchParams.set('sem', sem);
+            if ((pref.drive || []).length) u.searchParams.set('drive', pref.drive.map((d) => d.id).join(','));
             try {
                 const r = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
                 if (r.ok) fila = await r.json();
@@ -161,6 +175,82 @@
             setTimeout(mostrar, 2500);
         }
 
+        const urlDrive = op.url.replace(/plugins\/mesa-escrita\/inspiracao-dinamica.*$/, 'google/drive');
+        const csrf = () => document.querySelector('meta[name=csrf-token]')?.content || '';
+        const LEGIVEL = ['application/vnd.google-apps.document', 'text/plain', 'text/markdown', 'text/x-markdown'];
+
+        function blocoDrive() {
+            const b = document.createElement('div'); b.className = 'wfid-drive';
+            const esc = pref.drive || [];
+            const st = document.createElement('div');
+            st.textContent = esc.length ? esc.length + (esc.length === 1 ? ' arquivo escolhido: ' : ' arquivos escolhidos: ') + esc.map((d) => d.nome).join(', ')
+                : 'Nenhum arquivo escolhido: sorteia documentos da pasta Work Flower do seu Drive.';
+            const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = '📄 Escolher arquivos do Google Drive…'; bt.onclick = abrirSeletor;
+            b.append(st, bt); return b;
+        }
+
+        async function abrirSeletor() {
+            const m = document.createElement('div'); m.className = 'wfid-modal';
+            m.innerHTML = '<div class="wfid-caixa"><header><b>Arquivos do Google Drive para a inspiração</b><button type="button" data-x>✕</button></header><div class="wfid-corpo"></div><div class="wfid-pe"></div></div>';
+            document.body.appendChild(m);
+            const corpo = m.querySelector('.wfid-corpo'), pe = m.querySelector('.wfid-pe');
+            const fechar = () => m.remove();
+            m.querySelector('[data-x]').onclick = fechar; m.onclick = (e) => { if (e.target === m) fechar(); };
+            const marcados = new Map((pref.drive || []).map((d) => [d.id, d.nome]));
+            let q = '';
+            async function carregar() {
+                corpo.innerHTML = '<p class="wfid-dica">Carregando seu Drive…</p>'; pe.innerHTML = '';
+                let r;
+                try { r = await fetch(urlDrive + (q ? '?q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json()); }
+                catch (e) { corpo.innerHTML = '<p class="wfid-dica">Não deu para falar com o Drive agora. Tente de novo.</p>'; return; }
+                corpo.innerHTML = '';
+                if (!r.conectado) {
+                    const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = 'Seu Google Drive ainda não está conectado ao Work Flower.'; corpo.appendChild(p);
+                    if (r.conectar) { const a = document.createElement('button'); a.className = 'prim'; a.type = 'button'; a.textContent = 'Conectar Google Drive'; a.onclick = () => window.open(r.conectar, '_blank'); pe.appendChild(a); }
+                    return;
+                }
+                const dica = document.createElement('p'); dica.className = 'wfid-dica';
+                dica.textContent = 'Marque os arquivos que devem aparecer flutuando (até 12). Valem Documentos Google e arquivos .txt/.md. O Work Flower só enxerga a pasta "Work Flower" do seu Drive: para usar outro documento, mova-o para essa pasta no Drive ou envie do computador aqui embaixo.';
+                const busca = document.createElement('input'); busca.type = 'search'; busca.placeholder = 'Procurar pelo nome…'; busca.value = q;
+                busca.onkeydown = (e) => { if (e.key === 'Enter') { q = busca.value.trim(); carregar(); } };
+                corpo.append(dica, busca);
+                if (!r.ok) { const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = r.erro || 'O Drive não respondeu.'; corpo.appendChild(p); }
+                const arqs = (r.arquivos || []).filter((a) => a.mime !== 'application/vnd.google-apps.folder');
+                if (!arqs.length) { const p = document.createElement('p'); p.className = 'wfid-dica'; p.textContent = 'Nenhum arquivo na pasta Work Flower ainda.'; corpo.appendChild(p); }
+                arqs.forEach((a) => {
+                    const ok = LEGIVEL.includes(a.mime);
+                    const l = document.createElement('label'); l.className = 'wfid-arq' + (ok ? '' : ' off');
+                    const c = document.createElement('input'); c.type = 'checkbox'; c.disabled = !ok; c.checked = marcados.has(a.id);
+                    c.onchange = () => { if (c.checked) { if (marcados.size >= 12) { c.checked = false; return; } marcados.set(a.id, a.nome); } else marcados.delete(a.id); };
+                    const ic = document.createElement(a.icone ? 'img' : 'span'); if (a.icone) { ic.src = a.icone; ic.alt = ''; } else ic.textContent = a.mime.includes('document') ? '📄' : '📝';
+                    const n = document.createElement('span'); n.textContent = a.nome;
+                    const t = document.createElement('small'); t.textContent = ok ? '' : 'sem texto';
+                    ic.style.flex = '0 0 auto'; l.append(c, ic, n, t); corpo.appendChild(l);
+                });
+                const up = document.createElement('button'); up.type = 'button'; up.textContent = '⤒ Enviar .txt/.md do computador';
+                const arq = document.createElement('input'); arq.type = 'file'; arq.accept = '.txt,.md,text/plain,text/markdown'; arq.hidden = true;
+                up.onclick = () => arq.click();
+                arq.onchange = async () => {
+                    const f = arq.files[0]; if (!f) return; up.textContent = 'Enviando…';
+                    const fd = new FormData(); fd.append('arquivo', f);
+                    try { const x = await fetch(urlDrive + '/upload', { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() } }).then((y) => y.json()); if (x.ok && x.id) marcados.set(x.id, f.name); }
+                    catch (e) {}
+                    carregar();
+                };
+                const limpar = document.createElement('button'); limpar.type = 'button'; limpar.textContent = 'Sortear da pasta (sem escolher)';
+                limpar.onclick = () => { marcados.clear(); salvar(); };
+                const usar = document.createElement('button'); usar.type = 'button'; usar.className = 'prim'; usar.textContent = 'Usar estes arquivos';
+                const salvar = () => {
+                    pref.drive = [...marcados].map(([id, nome]) => ({ id, nome }));
+                    if (pref.drive.length && !pref.fontes.includes('drive')) pref.fontes.push('drive');
+                    gravar(pref); fila = []; buscandoEm = 0; fechar(); desenharConfig(); buscar().then(() => setTimeout(mostrar, 300));
+                };
+                usar.onclick = salvar;
+                pe.append(up, arq, limpar, usar);
+            }
+            carregar();
+        }
+
         function desenharConfig() {
             const c = op.config; if (!c) return;
             c.classList.add('wfid-cfg');
@@ -177,6 +267,7 @@
                 const i = l.querySelector('input'); i.checked = pref.fontes.includes(k);
                 i.onchange = () => { pref.fontes = Object.keys(FONTES).filter((x) => x === k ? i.checked : pref.fontes.includes(x)); gravar(pref); fila = []; buscandoEm = 0; };
                 c.appendChild(l);
+                if (k === 'drive') c.appendChild(blocoDrive());
             });
             const faixa = (rot, k, min, max, unid) => {
                 const l = document.createElement('label'); l.className = 'wfid-faixa';
