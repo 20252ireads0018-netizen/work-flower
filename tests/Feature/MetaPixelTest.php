@@ -34,9 +34,9 @@ class MetaPixelTest extends TestCase
         $this->post('/registro', [
             'name' => 'Ana Teste', 'email' => 'ana@exemplo.com',
             'password' => 'senhaBoa12345', 'password_confirmation' => 'senhaBoa12345',
-        ])->assertRedirect(route('painel'));
+        ])->assertRedirect(route('recepcao')); // conta nova cai no "Você veio pelo quê?"
 
-        $this->get('/painel')->assertOk()->assertSee("fbq('track', 'CompleteRegistration'", false);
+        $this->get('/boas-vindas')->assertOk()->assertSee("fbq('track', 'CompleteRegistration'", false);
         $this->get('/painel')->assertOk()->assertDontSee('CompleteRegistration', false);
     }
 

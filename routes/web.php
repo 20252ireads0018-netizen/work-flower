@@ -226,6 +226,9 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/painel', [PainelController::class, 'index'])->name('painel');
+    // recepção "Você veio pelo quê?" (logo depois de criar a conta; dá para refazer)
+    Route::get('/boas-vindas', [\App\Http\Controllers\RecepcaoController::class, 'index'])->name('recepcao');
+    Route::post('/boas-vindas', [\App\Http\Controllers\RecepcaoController::class, 'escolher'])->middleware('throttle:10,1')->name('recepcao.escolher');
 
     // Calendário do painel (eventos com repetição e lembretes no navegador e por e-mail)
     Route::prefix('/calendario')->name('calendario.')->group(function () {

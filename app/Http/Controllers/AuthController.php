@@ -150,7 +150,7 @@ class AuthController extends Controller
         // pixel da Meta dispara CompleteRegistration na próxima página (partials/meta-pixel)
         $request->session()->flash('wf_evento_cadastro', true);
 
-        return redirect()->route('painel');
+        return redirect()->route('recepcao'); // "Você veio pelo quê?" monta o primeiro workflow
     }
 
     public function logout(Request $request): RedirectResponse

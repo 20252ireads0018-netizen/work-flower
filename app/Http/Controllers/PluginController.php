@@ -22,6 +22,7 @@ class PluginController extends Controller
         'pixel' => AbasController::class,
         'diagramas' => AbasController::class,
         'animacao' => AbasController::class,
+        'telas' => AbasController::class,
         'worldbuilder' => AbasController::class,
         'cobrancas' => AbasController::class,
         'agenda' => AbasController::class,
@@ -45,6 +46,8 @@ class PluginController extends Controller
             'ilimitado' => $u ? Plugins::ilimitado($u) : false,
             'peloApp' => Plugins::peloApp($request),
             'pronto' => Plugins::tabelasProntas(),
+            // para o aviso de "Tirar plugin": quantos cartões de cada plugin saem do workflow
+            'cartoesPorPlugin' => $u ? collect(Plugins::instalados($u))->mapWithKeys(fn ($p) => [$p => \App\Support\Recepcao::contarCartoes($u, $p)])->all() : [],
         ]);
     }
 
@@ -79,15 +82,23 @@ class PluginController extends Controller
         return redirect()->route('plugins.abrir', $plugin)->with('ok', $p['nome'].' foi baixado e já aparece no menu.');
     }
 
-    /** Tira o plugin do menu. Os dados ficam guardados: baixar de novo traz tudo de volta. */
+    /**
+     * Tira o plugin da conta e do workflow: os cartões dele (e as abas que só tinham cartões dele) saem do quadro.
+     * Os dados de dentro do plugin ficam guardados: baixar de novo traz tudo de volta.
+     */
     public function remover(Request $request, string $plugin): RedirectResponse
     {
         abort_unless(Plugins::existe($plugin), 404);
+        $u = $request->user();
         if (Plugins::tabelasProntas()) {
-            DB::table('plugins_usuario')->where('user_id', $request->user()->id)->whereIn('plugin', $plugin === 'mesa-escrita' ? ['mesa-escrita', 'inspiracao'] : [$plugin])->delete();
+            DB::table('plugins_usuario')->where('user_id', $u->id)->whereIn('plugin', $plugin === 'mesa-escrita' ? ['mesa-escrita', 'inspiracao'] : [$plugin])->delete();
+        }
+        $n = \App\Support\Recepcao::contarCartoes($u, $plugin);
+        if ($valor = \App\Support\Recepcao::removerDoWorkflow($u, $plugin)) {
+            \App\Support\Sincronia::avisarMudanca($request, 'diverso', $u->id, $valor);
         }
 
-        return redirect()->route('plugins.index')->with('ok', Plugins::CATALOGO[$plugin]['nome'].' saiu do menu. O que você fez nele continua guardado se baixar de novo.');
+        return redirect()->route('plugins.index')->with('ok', Plugins::CATALOGO[$plugin]['nome'].' foi tirado'.($n ? ' e '.($n === 1 ? '1 cartão saiu' : $n.' cartões saíram').' do seu workflow' : '').'. O que você fez nele continua guardado se baixar de novo.');
     }
 
     public function abrir(Request $request, string $plugin)

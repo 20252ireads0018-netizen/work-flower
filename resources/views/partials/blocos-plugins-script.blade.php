@@ -39,6 +39,9 @@
                 case 'diagramas':
                     $add($pl, 'plugin-diagramas', 'Editor UML', route('plugins.diagramas.app'), ['w' => 980, 'h' => 620]);
                     break;
+                case 'telas':
+                    $add($pl, 'plugin-telas', 'Editor', route('plugins.telas.app'), ['w' => 1040, 'h' => 660]);
+                    break;
                 case 'animacao':
                     $add($pl, 'plugin-animacao', 'Estúdio', route('plugins.animacao.app'), ['w' => 1000, 'h' => 660]);
                     break;

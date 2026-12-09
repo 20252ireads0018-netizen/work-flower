@@ -91,6 +91,12 @@ class AbasController extends Controller
                 'cor' => '#f43f5e',
                 'abas' => ['estudio' => ['Estúdio', 'plugins.animacao.app']],
             ],
+            'telas' => [
+                'titulo' => 'Editor de Telas',
+                'subtitulo' => 'Monte telas arrastando componentes, programe os eventos e veja o código HTML, CSS e JS ao lado. Salva sozinho na sua conta.',
+                'cor' => '#6366f1',
+                'abas' => ['editor' => ['Editor', 'plugins.telas.app']],
+            ],
             'mesa-escrita' => [
                 'titulo' => 'Escrita',
                 'subtitulo' => 'Mesa com pena-tinteiro, imagens e capítulos. Tudo salvo na sua conta do Work Flower.',

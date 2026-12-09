@@ -289,6 +289,15 @@ class WorkflowsProntos
                 $z = 1;
                 foreach ($cartoes as $i => $c) {
                     [$tipo, $titulo] = $c;
+                    if ($tipo === 'plugin') {
+                        // cartão de plugin (['plugin', título, tipo do cartão, slug]): largura das colunas todas, um abaixo do outro
+                        $bid = self::novoId('b', $usados);
+                        $e->blocos[] = (object) ['id' => $bid, 'secao' => $abaId, 'tipo' => $c[2], 'titulo' => $titulo, 'links' => [], 'dados' => new \stdClass];
+                        $y = max($alturas);
+                        $lay->$bid = (object) ['x' => 0, 'y' => $y, 'w' => self::COLUNAS * self::COL + (self::COLUNAS - 1) * self::GAP, 'h' => 560, 'z' => $z++, 'cor' => $t['cartoes'][($i + $n) % count($t['cartoes'])]];
+                        $alturas = array_fill(0, self::COLUNAS, $y + 560 + self::GAP);
+                        continue;
+                    }
                     $dados = match ($tipo) {
                         'texto'  => ['texto' => implode("\n", $c[2]), 'tam' => 'm'],
                         'lista'  => ['itens' => array_values(array_map(fn ($it) => ['id' => self::uid(), 't' => $it, 'f' => false], array_filter($c[2], fn ($it) => $it !== '')))],

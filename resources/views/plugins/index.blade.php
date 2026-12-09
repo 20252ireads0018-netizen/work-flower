@@ -8,6 +8,7 @@
     $logado = auth()->check();
     $usados = count($instalados);
 @endphp
+@if ($logado)<p class="texto-2 text-sm mb-3">Não sabe por onde começar? <a href="{{ route('recepcao') }}" class="underline">Monte um workflow pelo que você veio fazer</a>.</p>@endif
 <style>
     .pl-grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
     .pl-card { position: relative; display: flex; flex-direction: column; gap: .7rem; padding: 1.1rem; border-radius: 1rem; background: var(--superficie);
@@ -67,9 +68,11 @@
                     @if ($p['pronto'] && $logado)
                         @if ($tem)
                             @if ($abre)<a href="{{ route('plugins.abrir', $p['slug']) }}" class="btn !py-1 text-sm">Abrir</a>@endif
-                            <form method="POST" action="{{ route('plugins.remover', $p['slug']) }}" onsubmit="return confirm('Tirar o {{ $p['nome'] }} do menu? O que você fez nele continua guardado.')">
+                            @php $nCartoes = $cartoesPorPlugin[$p['slug']] ?? 0; @endphp
+                            <form method="POST" action="{{ route('plugins.remover', $p['slug']) }}"
+                                  onsubmit="return confirm({{ json_encode('Tirar o ' . $p['nome'] . '? ' . ($nCartoes ? 'Atenção: ' . ($nCartoes === 1 ? 'o cartão dele vai sair' : 'os ' . $nCartoes . ' cartões dele vão sair') . ' do seu workflow, junto com as abas que só tinham cartões dele. ' : 'Todas as abas e cartões que vieram dele saem do seu workflow. ') . 'O que você fez dentro do plugin continua guardado se baixar de novo.') }})">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="btn-sec !py-1 text-sm">Tirar do menu</button>
+                                <button type="submit" class="btn-sec !py-1 text-sm">Tirar plugin</button>
                             </form>
                         @else
                             <form method="POST" action="{{ route('plugins.instalar', $p['slug']) }}">

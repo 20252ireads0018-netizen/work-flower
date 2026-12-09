@@ -174,7 +174,7 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
     });
 
     // Canto de Escrita e Pixel: documentos guardados na conta (DocumentosController)
-    foreach (['inspiracao', 'pixel', 'diagramas', 'animacao'] as $pl) {
+    foreach (['inspiracao', 'pixel', 'diagramas', 'animacao', 'telas'] as $pl) {
         Route::prefix($pl)->name($pl.'.')->middleware('plugin:'.($pl === 'inspiracao' ? 'mesa-escrita' : $pl))->group(function () use ($pl) {
             Route::get('/app', [Docs::class, 'app'])->defaults('wfPlugin', $pl)->name('app');
             Route::get('/docs', [Docs::class, 'listar'])->defaults('wfPlugin', $pl)->middleware('throttle:120,1')->name('listar');
