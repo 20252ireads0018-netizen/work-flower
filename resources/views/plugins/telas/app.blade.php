@@ -295,7 +295,7 @@ h1 { display: flex; align-items: center; }
     $('tela').style.marginRight = escala < 1 ? (-(1 - escala) * doc.w + 20) + 'px' : '';
   }
   addEventListener('resize', ajustarZoom);
-  function render() {
+  function render(semProps) {
     const tela = $('tela');
     tela.style.width = doc.w + 'px'; tela.style.height = doc.h + 'px'; tela.style.background = doc.fundo;
     tela.innerHTML = '';
@@ -310,7 +310,7 @@ h1 { display: flex; align-items: center; }
       if (e.id === sel) { const a = document.createElement('div'); a.className = 'alca'; a.addEventListener('pointerdown', (ev) => iniciar(ev, e, 'tam')); d.appendChild(a); }
       tela.appendChild(d);
     });
-    props(); codigo(); arvore(); ajustarZoom();
+    if (!semProps) props(); codigo(); arvore(); ajustarZoom();
   }
   function codigo() {
     const g = gerar(), e = porId(sel);
@@ -355,7 +355,8 @@ h1 { display: flex; align-items: center; }
   }
   function props() {
     const p = $('props'), e = porId(sel);
-    if (document.activeElement && p.contains(document.activeElement) && e && document.activeElement.dataset.k) return; // não perde o foco ao digitar
+    if (document.activeElement && p.contains(document.activeElement) && e && document.activeElement.dataset.k && p.dataset.sel === String(sel) && p.dataset.aba === abaProp) return; // não perde o foco ao digitar
+    p.dataset.sel = String(sel); p.dataset.aba = abaProp;
     if (!e) {
       p.innerHTML = `<h3>Tela</h3><label>Largura</label><input class="campo" type="number" data-t="w" value="${doc.w}"><label>Altura</label><input class="campo" type="number" data-t="h" value="${doc.h}">
         <label>Cor de fundo</label><input class="campo" type="color" data-t="fundo" value="${doc.fundo}">
@@ -406,7 +407,7 @@ h1 { display: flex; align-items: center; }
           if (antigo !== v) doc.els.forEach((o) => Object.keys(o.ev || {}).forEach((ev) => { o.ev[ev] = o.ev[ev].split("'" + antigo + "'").join("'" + v + "'").split('"' + antigo + '"').join('"' + v + '"'); }));
         }
         e[k] = v; alterado = true; ultimo = Date.now();
-        const foco = document.activeElement; render(); if (foco && foco.id && $(foco.id) && foco !== $(foco.id)) $(foco.id).focus();
+        render(true); // o painel fica como está: refazê-lo tiraria o foco do campo em que a pessoa está
       };
       i.addEventListener('focus', guardar);
       i.addEventListener(i.tagName === 'SELECT' || i.type === 'checkbox' || i.type === 'color' || k === 'nome' ? 'change' : 'input', aplicar);
