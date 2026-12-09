@@ -96,6 +96,31 @@ class GoogleDriveController extends Controller
         return response()->json(['ok' => true, 'arquivos' => $arquivos, 'raiz' => $raiz] + $info + $base);
     }
 
+    /**
+     * GET /google/drive/seletor: dados para abrir o seletor oficial do Google (Google Picker) no navegador.
+     * O que a pessoa escolher nele fica liberado para o Work Flower (escopo drive.file), mesmo fora da pasta.
+     */
+    public function seletor(Request $request): JsonResponse
+    {
+        $chave = (string) config('armazenamento.google.picker_key');
+        $cliente = (string) config('armazenamento.google.client_id');
+        if ($chave === '' || $cliente === '') {
+            return response()->json(['ok' => false, 'motivo' => 'O seletor do Google ainda não foi configurado no Work Flower.']);
+        }
+        $destino = $this->destino($request);
+        if (! $destino) {
+            return response()->json(['ok' => false, 'motivo' => 'Conecte o Google Drive primeiro.']);
+        }
+        try {
+            $token = $destino->cliente()->tokenParaSeletor();
+        } catch (RuntimeException $e) {
+            return response()->json(['ok' => false, 'motivo' => $e->getMessage()]);
+        }
+
+        return response()->json(['ok' => true, 'chave' => $chave, 'app_id' => explode('-', $cliente)[0], 'token' => $token, 'email' => $destino->credenciais['email'] ?? null])
+            ->header('Cache-Control', 'no-store');
+    }
+
     /** GET /google/drive/pastas: pastas que o site enxerga (destino do "Mover"). */
     public function pastas(Request $request): JsonResponse
     {

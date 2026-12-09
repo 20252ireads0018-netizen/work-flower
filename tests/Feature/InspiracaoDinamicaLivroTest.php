@@ -52,4 +52,16 @@ class InspiracaoDinamicaLivroTest extends TestCase
         $r = $this->getJson('/plugins/mesa-escrita/inspiracao-dinamica?fontes=mesa')->json();
         $this->assertSame('Cais', $r[0]['titulo'] ?? null);
     }
+
+    public function test_seletor_do_google_so_abre_configurado_e_conectado(): void
+    {
+        $u = $this->usuario();
+        config(['armazenamento.google.client_id' => '123456-abc.apps.googleusercontent.com', 'armazenamento.google.picker_key' => '']);
+        $this->getJson('/google/drive/seletor')->assertJsonPath('ok', false);
+        config(['armazenamento.google.picker_key' => 'chave-teste']);
+        $this->getJson('/google/drive/seletor')->assertJsonPath('ok', false)->assertJsonPath('motivo', 'Conecte o Google Drive primeiro.');
+        \App\Models\ArmazenamentoDestino::create(['user_id' => $u->id, 'tipo' => 'gdrive', 'nome' => 'Google Drive', 'resumo' => 'x',
+            'credenciais' => ['access_token' => 'ya29.ok', 'expira_em' => time() + 3600, 'refresh_token' => 'r', 'email' => 'a@b.c']]);
+        $this->getJson('/google/drive/seletor')->assertJsonPath('ok', true)->assertJsonPath('app_id', '123456')->assertJsonPath('token', 'ya29.ok');
+    }
 }

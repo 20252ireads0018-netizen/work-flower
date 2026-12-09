@@ -288,6 +288,12 @@ class GoogleDrive implements Destino
         return str_replace(['\\', "'"], ['\\\\', "\\'"], $s);
     }
 
+    /** Token de acesso atual (escopo drive.file) para o seletor do Google abrir no navegador da própria pessoa. */
+    public function tokenParaSeletor(): string
+    {
+        return $this->token();
+    }
+
     /** Tira a permissão do site no Google (ao desconectar). Falha aqui não impede desconectar. */
     public function revogar(): void
     {

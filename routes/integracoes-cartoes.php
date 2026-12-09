@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/arquivos', 'enviar')->middleware('throttle:20,1,gd-enviar')->name('.enviar');
         Route::post('/upload', 'upload')->middleware('throttle:30,1,gd-upload')->name('.upload');
         // mexer no Drive pelo cartão (escopo drive.file): pastas, arquivos novos do Google, mover, lixeira, apagar e baixar
+        Route::get('/seletor', 'seletor')->middleware('throttle:30,1,gd-seletor')->name('.seletor');
         Route::get('/pastas', 'pastas')->middleware('throttle:30,1,gd-pastas')->name('.pastas');
         Route::post('/novo', 'criar')->middleware('throttle:20,1,gd-novo')->name('.novo');
         Route::patch('/arquivos/{id}/mover', 'mover')->where('id', '[A-Za-z0-9_-]{10,100}')->middleware('throttle:30,1,gd-mover')->name('.mover');

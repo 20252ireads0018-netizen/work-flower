@@ -9,6 +9,9 @@ return [
     'google' => [
         'client_id'     => env('GOOGLE_CLIENT_ID', ''),
         'client_secret' => env('GOOGLE_CLIENT_SECRET', ''),
+        // seletor oficial do Google (Google Picker API ativada + chave de API restrita a ela): escolher qualquer
+        // arquivo do Drive e liberar só ele para o Work Flower, ainda dentro do escopo drive.file
+        'picker_key'    => env('GOOGLE_PICKER_KEY', ''),
     ],
 
     // backups automáticos guardados por destino (os mais antigos são apagados do destino)

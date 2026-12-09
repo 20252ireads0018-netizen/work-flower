@@ -220,6 +220,10 @@
                 };
                 const limpar = el('button', '', 'Sortear da pasta (sem escolher)'); limpar.type = 'button'; limpar.onclick = () => { marcados.clear(); salvar(); };
                 const usar = el('button', 'prim', 'Usar estes arquivos'); usar.type = 'button'; usar.onclick = salvar;
+                const tudo = el('button', 'prim', '🔎 Escolher em todo o meu Drive'); tudo.type = 'button';
+                tudo.title = 'Abre o seletor do próprio Google: os arquivos escolhidos ficam liberados para o Work Flower, estejam onde estiverem';
+                tudo.onclick = () => abrirPickerGoogle(tudo);
+                if (r && r.conectado) pe.append(tudo);
                 if (r && r.conectado && r.ok) pe.append(up, arq);
                 pe.append(limpar, cont, usar);
             }
@@ -227,6 +231,40 @@
                 pref.drive = [...marcados].map(([id, nome]) => ({ id, nome }));
                 if (pref.drive.length && !pref.fontes.includes('drive')) pref.fontes.push('drive');
                 gravar(pref); fila = []; buscandoEm = 0; fechar(); desenharConfig(); buscar().then(() => setTimeout(mostrar, 300));
+            }
+            async function abrirPickerGoogle(botao) {
+                const txt = botao.textContent; botao.textContent = 'Abrindo o Google…'; botao.disabled = true;
+                const volta = () => { botao.textContent = txt; botao.disabled = false; };
+                let cfg;
+                try { cfg = await fetch(urlDrive + '/seletor', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json()); }
+                catch (e) { volta(); alert('Não deu para falar com o servidor.'); return; }
+                if (!cfg.ok) { volta(); alert(cfg.motivo || 'O seletor do Google não está disponível.'); return; }
+                try {
+                    if (!window.gapi) await new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js'; sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc); });
+                    await new Promise((ok) => gapi.load('picker', ok));
+                } catch (e) { volta(); alert('Não deu para carregar o seletor do Google (bloqueador de scripts?).'); return; }
+                const P = google.picker;
+                const tipos = LEGIVEL.join(',');
+                const docs = new P.DocsView(P.ViewId.DOCS).setMimeTypes(tipos).setIncludeFolders(true).setSelectFolderEnabled(false).setOwnedByMe(true);
+                const compartilhados = new P.DocsView(P.ViewId.DOCS).setMimeTypes(tipos).setOwnedByMe(false);
+                const recentes = new P.DocsView(P.ViewId.RECENTLY_PICKED);
+                const picker = new P.PickerBuilder()
+                    .setAppId(cfg.app_id).setDeveloperKey(cfg.chave).setOAuthToken(cfg.token)
+                    .addView(docs).addView(compartilhados).addView(recentes)
+                    .enableFeature(P.Feature.MULTISELECT_ENABLED).setMaxItems(12)
+                    .setLocale('pt-BR').setTitle('Escolha os arquivos para a inspiração')
+                    .setOrigin(location.protocol + '//' + location.host)
+                    .setCallback((d) => {
+                        if (d[P.Response.ACTION] === P.Action.PICKED) {
+                            (d[P.Response.DOCUMENTS] || []).forEach((doc) => { if (marcados.size < 12) marcados.set(doc[P.Document.ID], doc[P.Document.NAME]); });
+                            salvar();
+                        }
+                        if (d[P.Response.ACTION] === P.Action.CANCEL || d[P.Response.ACTION] === P.Action.PICKED) volta();
+                    }).build();
+                m.style.display = 'none'; // o seletor do Google abre por cima; a janela volta se cancelar
+                let visto = false, voltas = 0;
+                const vigia = setInterval(() => { const pd = document.querySelector('.picker-dialog'); const aberto = pd && pd.style.display !== 'none'; if (aberto) visto = true; if ((visto && !aberto) || (!visto && ++voltas > 25)) { if (document.body.contains(m)) m.style.display = ''; clearInterval(vigia); } }, 800);
+                picker.setVisible(true);
             }
             function desenharTrilha() {
                 trilha.innerHTML = '';
