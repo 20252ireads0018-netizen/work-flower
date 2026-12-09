@@ -26,7 +26,7 @@
   .pequeno { font-size: .78rem; color: var(--tinta2); }
   main { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr) 15rem minmax(16rem, 28%); min-height: 0; }
   main.sem-codigo { grid-template-columns: 10.5rem minmax(0, 1fr) 15rem; } main.sem-codigo #codigo { display: none; }
-  @media (max-width: 1100px) { main, main.sem-codigo { grid-template-columns: 9rem minmax(0, 1fr) 13.5rem; } #codigo { display: none; } main.ver-codigo #codigo { display: flex; position: fixed; inset: 3rem 0 0 auto; width: min(32rem, 92vw); z-index: 8; } }
+  @media (max-width: 1100px) { main { grid-template-columns: 9rem minmax(0, 1fr) 13.5rem; grid-template-rows: minmax(0, 1fr) 38%; } main #codigo { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--linha); } main.sem-codigo { grid-template-rows: 1fr; } }
   @media (max-width: 700px), (max-height: 520px) {
     header { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .3rem .4rem; gap: .25rem; }
     header::-webkit-scrollbar { display: none; }
@@ -45,9 +45,14 @@
   #tela { position: relative; margin: 1.2rem; box-shadow: 0 8px 30px #0008; overflow: hidden; }
   #tela .el { position: absolute; }
   #tela .el.sel { outline: 2px solid var(--cor); outline-offset: 1px; }
-  #tela .el > * { pointer-events: none; }
-  .capa { position: absolute; inset: 0; cursor: move; }
-  .alca { position: absolute; width: 10px; height: 10px; right: -6px; bottom: -6px; background: var(--cor); border: 2px solid #fff; border-radius: 2px; cursor: nwse-resize; z-index: 3; }
+  #tela .el > .ct { pointer-events: none; }
+  #tela .el .capa { position: absolute; inset: 0; cursor: move; touch-action: none; z-index: 2; }
+  #tela .el:hover { outline: 1px dashed #6366f1aa; }
+  #tela { transform-origin: 0 0; }
+  .fantasma { position: fixed; z-index: 40; pointer-events: none; padding: .3rem .6rem; border-radius: .45rem; background: var(--cor); color: #fff; font-size: .82rem; opacity: .9; transform: translate(-50%, -50%); }
+  #fonte .ln-sel { background: #6366f133; display: inline-block; width: 100%; }
+  .rapidos { display: flex; gap: .25rem; flex-wrap: wrap; }
+  #tela .el .alca { position: absolute; width: 10px; height: 10px; right: -6px; bottom: -6px; background: var(--cor); border: 2px solid #fff; border-radius: 2px; cursor: nwse-resize; z-index: 3; }
   .prop label { display: block; margin: .35rem 0 .12rem; font-size: .74rem; color: var(--tinta2); }
   .prop input, .prop select, .prop textarea { width: 100%; }
   .prop .duas { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
@@ -171,22 +176,37 @@
   function nomeLivre(pref) { let i = 1; while (doc.els.some((e) => e.nome === pref + i)) i++; return pref + i; }
   function adicionar(tipo, x, y) {
     const c = COMP[tipo]; guardar();
-    const el = { id: doc.prox++, tipo, nome: nomeLivre(c.pref), x: snap(x), y: snap(y), ...JSON.parse(JSON.stringify(c)), anim: '', dur: 1, rep: false, ev: {} };
+    const el = { ...JSON.parse(JSON.stringify(c)), id: doc.prox++, tipo, nome: nomeLivre(c.pref), x: snap(Math.max(0, Math.min(doc.w - c.w, x))), y: snap(Math.max(0, Math.min(doc.h - c.h, y))), anim: '', dur: 1, rep: false, ev: {} };
     delete el.pref;
     doc.els.push(el); sel = el.id; mudou();
   }
 
   /* ================= paleta ================= */
   Object.entries(COMP).forEach(([k, c]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = c.nome; b.draggable = true;
-    b.ondragstart = (ev) => ev.dataTransfer.setData('text/wf-tela', k);
-    b.onclick = () => adicionar(k, 20 + (doc.els.length * 20) % 200, 20 + (doc.els.length * 20) % 200);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '＋ ' + c.nome; b.title = 'Clique para pôr no meio da tela ou arraste até onde quiser';
+    b.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return; ev.preventDefault();
+      const x0 = ev.clientX, y0 = ev.clientY; let f = null;
+      const mover = (m) => {
+        if (!f && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
+        if (!f) { f = document.createElement('div'); f.className = 'fantasma'; f.textContent = c.nome; document.body.appendChild(f); }
+        f.style.left = m.clientX + 'px'; f.style.top = m.clientY + 'px';
+      };
+      const soltar = (u) => {
+        removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+        if (!f) { // clique: no meio do que está visível
+          const a = $('area'), r = $('tela').getBoundingClientRect(), ra = a.getBoundingClientRect();
+          const cx = (Math.max(r.left, ra.left) + Math.min(r.right, ra.right)) / 2, cy = (Math.max(r.top, ra.top) + Math.min(r.bottom, ra.bottom)) / 2;
+          adicionar(k, Math.max(0, (cx - r.left) / escala - c.w / 2 + (doc.els.length % 5) * 10), Math.max(0, (cy - r.top) / escala - c.h / 2 + (doc.els.length % 5) * 10)); return;
+        }
+        f.remove();
+        const r = $('tela').getBoundingClientRect();
+        if (u.clientX >= r.left && u.clientX <= r.right && u.clientY >= r.top && u.clientY <= r.bottom) adicionar(k, (u.clientX - r.left) / escala - c.w / 2, (u.clientY - r.top) / escala - c.h / 2);
+        else aviso('Solte o componente em cima da tela.');
+      };
+      addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+    });
     $('paleta').appendChild(b);
-  });
-  $('area').addEventListener('dragover', (ev) => ev.preventDefault());
-  $('area').addEventListener('drop', (ev) => {
-    const k = ev.dataTransfer.getData('text/wf-tela'); if (!COMP[k]) return; ev.preventDefault();
-    const r = $('tela').getBoundingClientRect(); adicionar(k, ev.clientX - r.left, ev.clientY - r.top);
   });
 
   /* ================= HTML/CSS de cada componente ================= */
@@ -244,7 +264,7 @@ progress, input[type=range] { padding: 0; }
 h1 { display: flex; align-items: center; }
 `;
   // o componente gerado: o próprio elemento leva id, posição e estilo
-  function htmlEl(e) { return interno(e).replace(/^<(\w+)/, `<$1 style="${estilo(e)}"`); }
+  function htmlEl(e) { return interno(e).replace(/^<(\w+)( id="[^"]*")?/, (m, t, id) => `<${t}${id || ''} style="${estilo(e)}"`); }
   function gerar() {
     const corpo = doc.els.map((e) => '    ' + htmlEl(e)).join('\n');
     const keyf = [...new Set(doc.els.map((e) => e.anim).filter(Boolean))].map((a) => [...$('anims').sheet.cssRules].find((r) => r.name === 'wf-' + a)?.cssText).filter(Boolean).join('\n');
@@ -265,24 +285,42 @@ h1 { display: flex; align-items: center; }
   }
 
   /* ================= desenho ================= */
+  let escala = 1;
+  function ajustarZoom() {
+    const a = $('area'); if (!a) return;
+    const w = a.clientWidth - 40, h = a.clientHeight - 40;
+    escala = Math.max(.25, Math.min(1, w / doc.w, h / doc.h));
+    $('tela').style.transform = escala < 1 ? `scale(${escala})` : '';
+    $('tela').style.marginBottom = escala < 1 ? (-(1 - escala) * doc.h + 20) + 'px' : '';
+    $('tela').style.marginRight = escala < 1 ? (-(1 - escala) * doc.w + 20) + 'px' : '';
+  }
+  addEventListener('resize', ajustarZoom);
   function render() {
     const tela = $('tela');
     tela.style.width = doc.w + 'px'; tela.style.height = doc.h + 'px'; tela.style.background = doc.fundo;
     tela.innerHTML = '';
-    const st = document.createElement('style'); st.textContent = BASE_CSS.replace(/#tela > \*/g, '#tela .el > *') + '#tela .el > * { width: 100%; height: 100%; position: static; }'; tela.appendChild(st);
+    const st = document.createElement('style'); st.textContent = BASE_CSS.replace(/#tela > \*/g, '#tela .el > *') + '#tela .el > .ct { width: 100%; height: 100%; position: static; }'; tela.appendChild(st);
     doc.els.forEach((e) => {
       const d = document.createElement('div'); d.className = 'el' + (e.id === sel ? ' sel' : '');
       d.style.cssText = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px`;
-      d.innerHTML = interno(e).replace(/^<(\w+)/, `<$1 style="${estilo(e, false)}"`);
+      d.innerHTML = interno(e).replace(/^<(\w+)/, `<$1 class="ct" style="${estilo(e, false)}"`);
       const capa = document.createElement('div'); capa.className = 'capa'; d.appendChild(capa);
       capa.addEventListener('pointerdown', (ev) => iniciar(ev, e, 'mover'));
       capa.addEventListener('dblclick', () => { const c = $('p-texto') || $('p-itens'); if (c) { c.focus(); c.select?.(); } });
       if (e.id === sel) { const a = document.createElement('div'); a.className = 'alca'; a.addEventListener('pointerdown', (ev) => iniciar(ev, e, 'tam')); d.appendChild(a); }
       tela.appendChild(d);
     });
-    props(); codigo(); arvore();
+    props(); codigo(); arvore(); ajustarZoom();
   }
-  function codigo() { const g = gerar(); $('fonte').innerHTML = realce(g[aba], aba); }
+  function codigo() {
+    const g = gerar(), e = porId(sel);
+    const linhas = realce(g[aba], aba).split('\n');
+    const marca = e ? (aba === 'js' ? `'${e.nome}'` : aba === 'css' ? null : `id="${e.nome}"`) : null;
+    let primeira = -1;
+    const html = linhas.map((l, i) => { const txt = l.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); if (marca && txt.includes(marca)) { if (primeira < 0) primeira = i; return '<span class="ln-sel">' + l + '</span>'; } return l; }).join('\n');
+    $('fonte').innerHTML = html;
+    if (primeira >= 0) { const alvo = $('fonte').querySelectorAll('.ln-sel')[0]; if (alvo) $('fonte').scrollTop = Math.max(0, alvo.offsetTop - $('fonte').clientHeight / 3); }
+  }
   function arvore() {
     let a = $('arvore'); if (!a) return;
     a.innerHTML = '';
@@ -299,7 +337,7 @@ h1 { display: flex; align-items: center; }
   }
   addEventListener('pointermove', (ev) => {
     if (!arrasto) return;
-    const { e, x0, y0 } = arrasto, dx = ev.clientX - x0, dy = ev.clientY - y0;
+    const { e, x0, y0 } = arrasto, dx = (ev.clientX - x0) / escala, dy = (ev.clientY - y0) / escala;
     if (arrasto.modo === 'mover') { e.x = Math.max(0, Math.min(doc.w - 10, snap(arrasto.ox + dx))); e.y = Math.max(0, Math.min(doc.h - 10, snap(arrasto.oy + dy))); }
     else { e.w = Math.max(20, snap(arrasto.ow + dx)); e.h = Math.max(14, snap(arrasto.oh + dy)); }
     arrasto.mexeu = true;
@@ -322,7 +360,7 @@ h1 { display: flex; align-items: center; }
       p.innerHTML = `<h3>Tela</h3><label>Largura</label><input class="campo" type="number" data-t="w" value="${doc.w}"><label>Altura</label><input class="campo" type="number" data-t="h" value="${doc.h}">
         <label>Cor de fundo</label><input class="campo" type="color" data-t="fundo" value="${doc.fundo}">
         <h3 class="so-grande">Componentes da tela</h3><div id="arvore" class="so-grande"></div>
-        <p class="dica so-grande">Arraste componentes da paleta para a tela. Clique para selecionar, arraste para mover e use o quadradinho do canto para redimensionar. Na aba “Eventos” você programa o que acontece ao clicar, digitar ou mudar, em JavaScript de verdade.</p>`;
+        <p class="dica so-grande">Clique num componente da paleta para pô-lo na tela, ou arraste até o lugar certo. Clique para selecionar, arraste para mover e use o quadradinho do canto para redimensionar. Na aba “Eventos” você programa o que acontece ao clicar, digitar ou mudar, em JavaScript de verdade.</p>`;
       p.querySelectorAll('[data-t]').forEach((i) => i.onchange = () => { guardar(); doc[i.dataset.t] = i.type === 'number' ? Math.max(120, Math.min(4000, +i.value || 0)) : i.value; mudou(); });
       arvore(); return;
     }
@@ -369,7 +407,7 @@ h1 { display: flex; align-items: center; }
       if (i.type === 'color') i.addEventListener('input', aplicar);
     });
     p.querySelectorAll('[data-ev]').forEach((t) => { t.addEventListener('focus', guardar); t.addEventListener('input', () => { e.ev ??= {}; e.ev[t.dataset.ev] = t.value; alterado = true; ultimo = Date.now(); codigo(); }); });
-    if ($('verAnim')) $('verAnim').onclick = () => { const d = $('tela').querySelector('.el.sel > *'); if (!d) return; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; };
+    if ($('verAnim')) $('verAnim').onclick = () => { const d = $('tela').querySelector('.el.sel > .ct'); if (!d) return; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; };
     if ($('exemploEv')) $('exemploEv').onclick = () => {
       const campoTxt = doc.els.find((o) => o.tipo === 'campo'), rot = doc.els.find((o) => o.tipo === 'rotulo');
       e.ev ??= {}; e.ev.clique = campoTxt && rot ? `const valor = document.getElementById('${campoTxt.nome}').value;\ndocument.getElementById('${rot.nome}').textContent = 'Olá, ' + valor + '!';`
@@ -388,8 +426,8 @@ h1 { display: flex; align-items: center; }
   $('desfazer').onclick = desfazer; $('refazer').onclick = refazer;
   $('grade').onclick = () => { grade = !grade; $('grade').classList.toggle('on', grade); $('area').classList.toggle('grade', grade); };
   $('tam').onchange = () => { const [w, h] = $('tam').value.split('x').map(Number); guardar(); doc.w = w; doc.h = h; mudou(); };
-  $('verCodigo').onclick = () => { const m = $('main'); const pequeno = matchMedia('(max-width: 1100px)').matches; if (pequeno) m.classList.toggle('ver-codigo'); else m.classList.toggle('sem-codigo'); $('verCodigo').classList.toggle('on', pequeno ? m.classList.contains('ver-codigo') : !m.classList.contains('sem-codigo')); };
-  if (document.body.classList.contains('cartao') || matchMedia('(max-width: 1100px)').matches) { $('main').classList.add('sem-codigo'); $('verCodigo').classList.remove('on'); }
+  $('verCodigo').onclick = () => { const m = $('main'); m.classList.toggle('sem-codigo'); $('verCodigo').classList.toggle('on', !m.classList.contains('sem-codigo')); setTimeout(ajustarZoom, 30); };
+
   document.querySelectorAll('#codigo [data-aba]').forEach((b) => b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll('#codigo [data-aba]').forEach((o) => o.classList.toggle('on', o === b)); codigo(); });
   $('copiar').onclick = async () => { try { await navigator.clipboard.writeText(gerar()[aba]); aviso('Código copiado.'); } catch (e) { aviso('Não deu para copiar.'); } };
   const nomeArq = () => ($('titulo').value || 'tela').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'tela';
@@ -452,7 +490,7 @@ h1 { display: flex; align-items: center; }
   // tela de exemplo: um formulário de boas-vindas que já funciona ao executar
   function exemplo() {
     if (doc.els.length) return;
-    const add = (tipo, nome, x, y, extra = {}) => doc.els.push({ id: doc.prox++, tipo, nome, x, y, ...JSON.parse(JSON.stringify(COMP[tipo])), anim: '', dur: 1, rep: false, ev: {}, ...extra });
+    const add = (tipo, nome, x, y, extra = {}) => doc.els.push({ ...JSON.parse(JSON.stringify(COMP[tipo])), id: doc.prox++, tipo, nome, x, y, anim: '', dur: 1, rep: false, ev: {}, ...extra });
     add('titulo', 'titulo1', 40, 30, { texto: 'Boas-vindas!', anim: 'deslizar', dur: .8 });
     add('rotulo', 'rotulo1', 40, 100, { texto: 'Como você se chama?' });
     add('campo', 'campoNome', 40, 130, { w: 260 });
