@@ -148,7 +148,7 @@
 
         function mostrar() {
             if (!pref.ligado || document.hidden) return;
-            if ((!fila.length || Date.now() - buscandoEm > 600000) && Date.now() - buscandoEm > 15000) { buscar().then(() => fila.length && mostrar()); return; }
+            if ((!fila.length || Date.now() - buscandoEm > 240000) && Date.now() - buscandoEm > 15000) { buscar().then(() => fila.length && mostrar()); return; }
             if (!fila.length) return;
             const livres = ativos.filter((a) => !a.el.classList.contains('fixo'));
             if (livres.length >= pref.qtd) sumir(livres[0]);

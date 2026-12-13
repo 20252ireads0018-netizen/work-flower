@@ -57,7 +57,7 @@ async function comprimir(arquivo, max) {
 
 const MESA_PADRAO = {
     papel: 'noite', fundo: 'escuro', fonte: 'fraunces', tamanho: 19, entrelinha: 1.75, largura: 720, meta: 1000,
-    foco: false, maquina: false, som: 'nenhum', volume: 0.45, teclas: false,
+    foco: false, maquina: false, skin: 'nenhuma', som: 'nenhum', volume: 0.45, teclas: false,
     insp: { modo: 'orbita', vel: 1, tam: 120, opac: 0.85, pausado: matchMedia('(prefers-reduced-motion: reduce)').matches },
     expansor: { ativo: true, imediato: false },
 };
@@ -80,8 +80,11 @@ function aplicarMesa() {
     palco.style.setProperty('--lh', (tam * lh).toFixed(2) + 'px');
     document.body.classList.toggle('esc-foco', !!mesa.foco);
     palco.classList.toggle('maquina', !!mesa.maquina);
+    // skin de máquina de escrever: muda só o visual (papel, tipos e o corpo da máquina), o texto continua o mesmo
+    palco.dataset.skin = ['maquina', 'maquina-verde', 'maquina-vermelha'].includes(mesa.skin) ? mesa.skin : 'nenhuma';
+    $('esc-bt-skin')?.classList.toggle('ativo', palco.dataset.skin !== 'nenhuma');
     // campos do painel
-    const campos = { 'esc-papel': mesa.papel, 'esc-fundo': mesa.fundo, 'esc-fonte': mesa.fonte, 'esc-tamanho': tam, 'esc-entrelinha': lh,
+    const campos = { 'esc-skin': mesa.skin, 'esc-papel': mesa.papel, 'esc-fundo': mesa.fundo, 'esc-fonte': mesa.fonte, 'esc-tamanho': tam, 'esc-entrelinha': lh,
         'esc-largura': mesa.largura, 'esc-meta-n': mesa.meta, 'esc-som': mesa.som, 'esc-volume': mesa.volume, 'esc-insp-modo': mesa.insp.modo,
         'esc-insp-vel': mesa.insp.vel, 'esc-insp-tam': mesa.insp.tam, 'esc-insp-opac': mesa.insp.opac };
     for (const [id, v] of Object.entries(campos)) if ($(id) && document.activeElement !== $(id)) $(id).value = v;
@@ -115,6 +118,8 @@ function mudarMesa(alteracao, { projeto = true } = {}) {
 
 const ligarCampo = (id, chave, conv = (v) => v, evento = 'input') => $(id).addEventListener(evento, (e) => mudarMesa((m) => { m[chave] = conv(e.target.value); }));
 ligarCampo('esc-papel', 'papel', String, 'change');
+ligarCampo('esc-skin', 'skin', String, 'change');
+$('esc-bt-skin')?.addEventListener('click', () => mudarMesa((m) => { m.skin = m.skin && m.skin !== 'nenhuma' ? 'nenhuma' : 'maquina'; }));
 ligarCampo('esc-fundo', 'fundo', String, 'change');
 ligarCampo('esc-fonte', 'fonte', String, 'change');
 ligarCampo('esc-tamanho', 'tamanho', Number);
@@ -595,8 +600,22 @@ function marcarParagrafoAtual() {
     if (n && n.nodeType === 1) n.classList.add('esc-atual');
 }
 
+// a tela acompanha o cursor quando o texto passa da parte de baixo (ou de cima) da mesa
+function acompanharCursor() {
+    const s = getSelection();
+    if (!s.rangeCount || !ed.contains(s.anchorNode)) return;
+    const rg = s.getRangeAt(0);
+    let r = rg.getClientRects()[0];
+    if (!r || !r.height) { const el = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement; r = el?.getBoundingClientRect(); }
+    if (!r) return;
+    const m = mesaEl.getBoundingClientRect();
+    const folgaBaixo = Math.min(160, m.height * 0.25), folgaCima = 70;
+    if (r.bottom > m.bottom - folgaBaixo) mesaEl.scrollTop += r.bottom - (m.bottom - folgaBaixo);
+    else if (r.top < m.top + folgaCima) mesaEl.scrollTop -= (m.top + folgaCima) - r.top;
+}
+
 function rolarMaquina() {
-    if (!mesa.maquina) return;
+    if (!mesa.maquina) { acompanharCursor(); return; }
     const s = getSelection();
     if (!s.rangeCount) return;
     const r = s.getRangeAt(0).getClientRects()[0] || s.anchorNode?.parentElement?.getBoundingClientRect();
@@ -665,8 +684,15 @@ function expandir(delimitador) {
     return false;
 }
 
+ed.addEventListener('keyup', (e) => { if (/^(Arrow|Page|Home|End|Enter)/.test(e.key)) requestAnimationFrame(rolarMaquina); });
+
 ed.addEventListener('keydown', (e) => {
     if (mesa.teclas && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) Som.tecla(e.key);
+    if (palco.dataset.skin && palco.dataset.skin !== 'nenhuma' && e.key.length === 1) {
+        const ts = palco.querySelectorAll('.esc-maq-corpo .teclas i');
+        const t = ts[(e.key.toLowerCase().charCodeAt(0) * 7) % (ts.length || 1)];
+        if (t) { t.classList.add('bat'); setTimeout(() => t.classList.remove('bat'), 90); }
+    }
     if (!mesa.expansor.ativo || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'Tab') {
         if (expandir(e.key)) { e.preventDefault(); marcarAlterado(); contar(); }
@@ -1365,7 +1391,9 @@ aplicarMesa();
 iniciarLab({ obterDados, aplicarDados, limpar });
 
 // recupera o rascunho local se a página abriu vazia (sem ?projeto, sem arquivo importado)
-if (!somenteLeitura && !new URLSearchParams(location.search).get('projeto')) {
+let temUltimo = false;
+try { temUltimo = !!localStorage.getItem('lab-ultimo:' + location.pathname); } catch (e) { /* sem storage */ }
+if (!somenteLeitura && !new URLSearchParams(location.search).get('projeto') && (!temUltimo || new URLSearchParams(location.search).has('novo'))) {
     setTimeout(() => {
         const r = lerLocal('artifice-escrita-rascunho', null);
         if (!r?.dados || !('vazio' in ed.dataset) || inspiracoes.length) return;

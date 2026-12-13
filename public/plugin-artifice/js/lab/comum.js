@@ -395,6 +395,9 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
     let atual = null;
     let docVez = 0; // muda a cada Novo/abrir: salvamento atrasado do documento anterior não volta para ele
     let publico = null; // código do link público, se houver
+    const chaveUltimo = 'lab-ultimo:' + location.pathname;
+    let temImportacao = false;
+    try { temImportacao = !!sessionStorage.getItem('artifice-importar'); } catch (e) { /* sem storage */ }
 
     const aplicar = (dados) => {
         limpar();
@@ -426,6 +429,8 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
         const u = new URL(location.href);
         if (id) { u.searchParams.set('projeto', id); u.searchParams.delete('novo'); } else { u.searchParams.delete('projeto'); u.searchParams.set('novo', '1'); }
         history.replaceState(null, '', u);
+        // lembra o último arquivo aberto nesta mesa: ao voltar, ele reabre sozinho
+        try { if (id) localStorage.setItem(chaveUltimo, String(id)); else localStorage.removeItem(chaveUltimo); } catch (e) { /* sem storage */ }
     };
 
     const recarregarLista = async () => {
@@ -598,7 +603,12 @@ export function iniciarLab({ obterDados, aplicarDados, limpar }) {
     window.addEventListener('beforeunload', (e) => { if (alterado) { e.preventDefault(); e.returnValue = ''; } });
 
     recarregarLista().then(() => {
-        const pedido = new URLSearchParams(location.search).get('projeto');
+        const q = new URLSearchParams(location.search);
+        let pedido = q.get('projeto');
+        if (!pedido && !q.has('novo') && !q.has('pronto')) {
+            let ultimo = null;
+            try { ultimo = localStorage.getItem(chaveUltimo); if (!temImportacao && ultimo && [...lista.options].some((o) => o.value === ultimo)) pedido = ultimo; } catch (e) { /* sem storage */ }
+        }
         if (pedido) abrir(pedido);
     });
 

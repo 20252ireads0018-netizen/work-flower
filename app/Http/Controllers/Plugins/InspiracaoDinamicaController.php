@@ -57,7 +57,24 @@ class InspiracaoDinamicaController extends Controller
         }
         shuffle($todos);
 
-        return response()->json(array_slice($todos, 0, 60));
+        // rodízio: guarda o que já apareceu para esta pessoa e prefere o que ainda não apareceu,
+        // assim recarregar a página não traz sempre os mesmos trechos (principalmente dos PDFs)
+        $chaveVistos = 'insp-din-vistos:'.$u->id;
+        $vistos = array_flip((array) Cache::get($chaveVistos, []));
+        $novos = $repetidos = [];
+        foreach ($todos as $t) {
+            if (isset($vistos[md5($t['texto'])])) {
+                $repetidos[] = $t;
+            } else {
+                $novos[] = $t;
+            }
+        }
+        $saida = array_slice(array_merge($novos, $repetidos), 0, 60);
+        shuffle($saida);
+        $lista = array_merge(array_keys($vistos), array_map(fn ($t) => md5($t['texto']), $saida));
+        Cache::put($chaveVistos, array_slice(array_values(array_unique($lista)), -max(120, (int) (count($todos) * 0.8))), 86400);
+
+        return response()->json($saida);
     }
 
     /** Lugares, NPCs, eras e mundos do Worldbuilder (os que a pessoa criou ou em que joga). */
@@ -170,12 +187,12 @@ class InspiracaoDinamicaController extends Controller
                         // arquivo apagado ou sem permissão: segue com os outros
                     }
                 }
-                $porDoc = max(3, intdiv(30, max(1, count($docs))));
+                $porDoc = max(12, intdiv(160, max(1, count($docs))));
             } else {
                 $docs = array_values(array_filter($drive->listar('', 60), fn ($f) => self::legivel($f['mime'])));
                 shuffle($docs);
-                $docs = array_slice($docs, 0, 4);
-                $porDoc = 4;
+                $docs = array_slice($docs, 0, 8);
+                $porDoc = 20;
             }
             foreach ($docs as $doc) {
                 if (! self::legivel($doc['mime'])) {

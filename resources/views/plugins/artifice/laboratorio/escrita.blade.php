@@ -131,6 +131,27 @@
     .esc-luz img { max-width: 90vw; max-height: 78vh; border-radius: 10px; box-shadow: 0 20px 60px #000; }
     .esc-luz div { display: flex; gap: 8px; margin-top: 14px; justify-content: center; }
 
+    /* skin de máquina de escrever (escolhida pelo usuário): papel datilografado, tipos Courier e o corpo da máquina embaixo */
+    .esc-palco:not([data-skin="nenhuma"]) { --maq: #1d1f22; --maq-2: #33363b; --maq-brilho: #5a5e66; }
+    .esc-palco[data-skin="maquina-verde"] { --maq: #3f4a35; --maq-2: #56644a; --maq-brilho: #7d8c6c; }
+    .esc-palco[data-skin="maquina-vermelha"] { --maq: #6b1d1d; --maq-2: #8c2a2a; --maq-brilho: #b9504a; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-mesa { padding-bottom: 190px; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-folha { background: #f7f2e4 linear-gradient(#0000 0 0) !important; color: #24201a !important;
+        background-image: radial-gradient(ellipse at 30% 20%, #fff8 0, #0000 60%), repeating-linear-gradient(0deg, #00000005 0 1px, #0000 1px 3px) !important;
+        box-shadow: 0 18px 50px #0009, 0 0 0 1px #0002 !important; border-radius: 2px; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-texto { font-family: 'Courier New', Courier, monospace !important; text-shadow: 0 0 .6px #24201a99; letter-spacing: .02em; caret-color: #9b1c1c; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-folha::before { content: ''; position: absolute; left: -46px; right: -46px; top: -26px; height: 30px; border-radius: 14px;
+        background: linear-gradient(var(--maq-brilho), var(--maq) 45%, var(--maq-2)); box-shadow: 0 6px 14px #0008; }
+    .esc-maq-corpo { display: none; position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); width: min(820px, 96%); height: 150px; pointer-events: none;
+        border-radius: 34px 34px 0 0; background: linear-gradient(var(--maq-brilho) 0, var(--maq-2) 8%, var(--maq) 60%); box-shadow: 0 -10px 40px #000a, inset 0 2px 0 #fff3; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-maq-corpo { display: block; }
+    .esc-maq-corpo .teclas { position: absolute; left: 8%; right: 8%; top: 42px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 7px 9px; }
+    .esc-maq-corpo .teclas i { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f5f0e1, #cfc6ad 70%); box-shadow: 0 3px 0 #0009, 0 0 0 2px #111; }
+    .esc-maq-corpo .teclas i.bat { transform: translateY(3px); box-shadow: 0 0 0 #0009, 0 0 0 2px #111; }
+    .esc-maq-corpo .marca { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font: 700 .8rem/1 Georgia, serif; letter-spacing: .35em; color: #e7c77a; opacity: .8; }
+    html.lab-compacto .esc-maq-corpo { height: 90px; }
+    html.lab-compacto .esc-maq-corpo .teclas { top: 30px; gap: 4px 5px; }
+
     @media (max-width: 900px) {
         .esc-mesa { padding: 52px 8px 60px; }
         .esc-folha { padding: 34px 22px 60px; }
@@ -216,6 +237,7 @@
             <button type="button" data-cmd="removeFormat" class="esc-extra" title="Limpar formatação (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 5h12M12 5l-3 14M4 20 20 4"/></svg></button>
             <span class="esc-sep"></span>
             <button type="button" id="esc-bt-foco" title="Modo foco (Ctrl+Shift+F)">◎</button>
+            <button type="button" id="esc-bt-skin" title="Skin de máquina de escrever (liga/desliga; escolha a cor no painel)">⌨</button>
             <button type="button" id="esc-bt-pausa" class="esc-extra" title="Pausar ou soltar as imagens de inspiração">❚❚</button>
             <button type="button" id="esc-bt-baixar" title="Baixar o texto">⤓</button>
         </div>
@@ -233,6 +255,8 @@
             <button type="button" id="esc-fig-leg" title="Mostrar ou esconder a legenda">Legenda</button>
             <button type="button" id="esc-fig-del" title="Remover imagem (Delete)">✕</button>
         </div>
+
+        <div class="esc-maq-corpo" aria-hidden="true"><span class="marca">WEB·SIGHT</span><span class="teclas">@for ($i = 0; $i < 36; $i++)<i></i>@endfor</span></div>
 
         <button type="button" class="botao botao-fantasma botao-pequeno esc-sair-foco" id="esc-sair-foco">Sair do foco (Esc)</button>
 
@@ -277,6 +301,14 @@
     @endif
     <section class="lab-secao">
         <h3>Mesa de escrita</h3>
+        <label class="lab-campo">Skin
+            <select id="esc-skin">
+                <option value="nenhuma">Sem skin (folha comum)</option>
+                <option value="maquina">Máquina de escrever clássica (preta)</option>
+                <option value="maquina-verde">Máquina de escrever vintage (verde-oliva)</option>
+                <option value="maquina-vermelha">Máquina de escrever retrô (vermelha)</option>
+            </select>
+        </label>
         <div class="lab-linha">
             <label class="lab-campo">Papel
                 <select id="esc-papel">
