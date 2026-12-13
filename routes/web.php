@@ -230,6 +230,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/painel', [PainelController::class, 'index'])->name('painel');
+    // conector do Claude (MCP): página para gerar o endereço
+    Route::get('/conectar-claude', [\App\Http\Controllers\ClaudeMcpController::class, 'pagina'])->name('claude.conectar');
+    Route::post('/conectar-claude', [\App\Http\Controllers\ClaudeMcpController::class, 'gerar'])->middleware('throttle:10,1')->name('claude.conectar.gerar');
+    Route::post('/conectar-claude/desligar', [\App\Http\Controllers\ClaudeMcpController::class, 'desligar'])->middleware('throttle:10,1')->name('claude.conectar.desligar');
     // recepção "Você veio pelo quê?" (logo depois de criar a conta; dá para refazer)
     Route::get('/boas-vindas', [\App\Http\Controllers\RecepcaoController::class, 'index'])->name('recepcao');
     Route::post('/boas-vindas', [\App\Http\Controllers\RecepcaoController::class, 'escolher'])->middleware('throttle:10,1')->name('recepcao.escolher');
@@ -572,3 +576,8 @@ if (is_file(__DIR__.'/vagas.php')) {
 
 // versão publicada (o painel de produção lê a do staging); fechada sem MONITOR_CHAVE
 Route::get('/monitor/versao', [\App\Http\Controllers\MonitorController::class, 'versao'])->middleware('throttle:30,1')->name('monitor.versao');
+
+// conector do Claude (MCP por HTTP): o token secreto no endereço identifica a conta; sem sessão nem CSRF
+Route::match(['get', 'post'], '/mcp/{token}', [\App\Http\Controllers\ClaudeMcpController::class, 'mcp'])
+    ->where('token', '[A-Za-z0-9]{40,80}')
+    ->middleware('throttle:120,1')->name('claude.mcp');

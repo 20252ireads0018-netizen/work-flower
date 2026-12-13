@@ -36,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // marcado pelo navegador (public/js/app-instalavel.js) quando o Work Flower está aberto como app instalado
         $middleware->encryptCookies(except: ['wf_app']);
+        $middleware->validateCsrfTokens(except: ['mcp/*']); // conector do Claude: autentica pelo token do endereço
         // plugin Agenda: a empresa precisa estar definida antes de resolver os modelos da rota ({agendamento}, {cliente}…)
         $middleware->prependToPriorityList(before: \Illuminate\Routing\Middleware\SubstituteBindings::class, prepend: \App\Http\Middleware\AgendaEmpresa::class);
         $middleware->prependToPriorityList(before: \Illuminate\Routing\Middleware\SubstituteBindings::class, prepend: \App\Http\Middleware\CobrancasEmpresa::class);
