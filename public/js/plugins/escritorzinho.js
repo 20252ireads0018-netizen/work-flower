@@ -235,9 +235,14 @@
     const cartao = document.querySelector('section[aria-label="Seu dia"]'), lugar = document.createComment('ez');
     $('ez-flutuar').onclick = async () => {
         if (janela) { janela.close(); return; }
-        if (!('documentPictureInPicture' in window)) { $('ez-flutuar-dica').textContent = 'Este navegador ainda não abre janelas por cima de tudo. Use o Chrome ou o Edge do computador.'; return; }
+        // dentro do bloco do Work Flower a página roda num iframe, e o Chrome só abre a janela por cima de tudo
+        // a partir da página principal: pede pela janela de cima (mesmo site; o clique vale para ela também)
+        let dono = window;
+        try { if (window.top !== window && window.top.location.origin === location.origin && 'documentPictureInPicture' in window.top) dono = window.top; } catch (_) { /* outro site em volta */ }
+        if (!('documentPictureInPicture' in dono)) { $('ez-flutuar-dica').textContent = 'Este navegador ainda não abre janelas por cima de tudo. Use o Chrome ou o Edge do computador.'; return; }
         try {
-            janela = await documentPictureInPicture.requestWindow({ width: 300, height: 430 });
+            if (dono.documentPictureInPicture.window) dono.documentPictureInPicture.window.close();
+            janela = await dono.documentPictureInPicture.requestWindow({ width: 300, height: 430 });
             for (const css of document.querySelectorAll('style, link[rel=stylesheet]')) janela.document.head.appendChild(css.cloneNode(true));
             janela.document.documentElement.style.cssText = document.documentElement.style.cssText;
             janela.document.body.style.cssText = 'margin:0;padding:.6rem;background:var(--papel);color:var(--tinta);font-family:DM Sans,system-ui,sans-serif';
