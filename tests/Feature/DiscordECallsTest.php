@@ -201,6 +201,7 @@ class DiscordECallsTest extends TestCase
     public function test_call_entra_no_calendario_de_cada_participante_avisa_o_discord_e_some_ao_cancelar(): void
     {
         Mail::fake();
+        $dia = now()->addMonth()->format('Y-m-d'); // sempre no futuro: a lista de calls só mostra as que ainda vão acontecer
         $dono = $this->conta();
         $m = $this->conta('gratuito');
         $estranho = $this->conta('gratuito');
@@ -210,7 +211,7 @@ class DiscordECallsTest extends TestCase
         $j = $this->actingAs($dono)->getJson('/calls')->assertOk()->json();
         $this->assertEqualsCanonicalizing([$dono->id, $m->id], array_column($j['pessoas'], 'id'));
 
-        $base = ['titulo' => 'Planejamento', 'inicio' => '2026-11-10T14:00', 'duracao_min' => 45, 'plataforma' => 'jitsi', 'lembrete_min' => 15];
+        $base = ['titulo' => 'Planejamento', 'inicio' => $dia.'T14:00', 'duracao_min' => 45, 'plataforma' => 'jitsi', 'lembrete_min' => 15];
         $this->actingAs($dono)->postJson('/calls', $base + ['participantes' => [$estranho->id]])->assertJsonValidationErrors('participantes.0');
 
         // sem link no Jitsi: o servidor gera uma sala
@@ -220,7 +221,7 @@ class DiscordECallsTest extends TestCase
         $eventos = Evento::where('call_id', $c['id'])->orderBy('user_id')->get();
         $this->assertSame([$dono->id, $m->id], $eventos->pluck('user_id')->all());
         $this->assertSame('📞 Planejamento', $eventos[1]->titulo);
-        $this->assertSame('2026-11-10 14:45', $eventos[1]->fim->format('Y-m-d H:i'));
+        $this->assertSame($dia.' 14:45', $eventos[1]->fim->format('Y-m-d H:i'));
         $this->assertTrue($eventos[1]->lembrar_email);
         $this->assertStringContainsString($c['link'], $eventos[1]->descricao);
 
@@ -232,7 +233,7 @@ class DiscordECallsTest extends TestCase
         // o participante vê a call (sem poder mudar) e o evento aparece no calendário dele
         $doM = $this->actingAs($m)->getJson('/calls')->assertOk()->json('calls');
         $this->assertSame([[$c['id'], false]], array_map(fn ($x) => [$x['id'], $x['meu']], $doM));
-        $this->actingAs($m)->getJson('/calendario?de=2026-11-10&ate=2026-11-10')->assertOk()->assertJsonPath('eventos.0.titulo', '📞 Planejamento');
+        $this->actingAs($m)->getJson("/calendario?de={$dia}&ate={$dia}")->assertOk()->assertJsonPath('eventos.0.titulo', '📞 Planejamento');
         $this->actingAs($m)->putJson("/calls/{$c['id']}", $base)->assertNotFound();
         $this->actingAs($m)->deleteJson("/calls/{$c['id']}")->assertNotFound();
 
