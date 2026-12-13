@@ -6,6 +6,7 @@ use App\Http\Controllers\Plugins\AbasController;
 use App\Http\Controllers\Plugins\ArtificeController;
 use App\Http\Controllers\Plugins\EmbutidoController;
 use App\Http\Controllers\Plugins\EscritorzinhoController;
+use App\Http\Controllers\Plugins\NavegadorController;
 use App\Support\Plugins;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class PluginController extends Controller
         'simulacoes' => AbasController::class,
         'mesa-escrita' => AbasController::class,
         'escritorzinho' => EscritorzinhoController::class,
+        'navegador' => NavegadorController::class,
     ];
 
     /** Plugins que são outros sites da Web-Sight mostrados dentro da aba (Plugins\EmbutidoController). */

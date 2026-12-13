@@ -178,6 +178,13 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         });
     });
 
+    // Navegador: abas da web dentro dos blocos (cada bloco guarda as suas)
+    Route::prefix('navegador')->name('navegador.')->middleware('plugin:navegador')->group(function () {
+        Route::get('/app', [\App\Http\Controllers\Plugins\NavegadorController::class, 'app'])->name('app');
+        Route::post('/estado', [\App\Http\Controllers\Plugins\NavegadorController::class, 'estado'])->middleware('throttle:60,1')->name('estado');
+        Route::get('/conferir', [\App\Http\Controllers\Plugins\NavegadorController::class, 'conferir'])->middleware('throttle:60,1')->name('conferir');
+    });
+
     // Canto de Escrita e Pixel: documentos guardados na conta (DocumentosController)
     foreach (['inspiracao', 'livro', 'pixel', 'diagramas', 'animacao', 'telas'] as $pl) {
         Route::prefix($pl)->name($pl.'.')->middleware('plugin:'.(in_array($pl, ['inspiracao', 'livro'], true) ? 'mesa-escrita' : $pl))->group(function () use ($pl) {

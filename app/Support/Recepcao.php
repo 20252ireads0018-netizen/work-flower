@@ -39,7 +39,7 @@ class Recepcao
     public static function tipoCartao(string $plugin): ?string
     {
         return match ($plugin) {
-            'escritorzinho', 'mesa-escrita', 'pixel', 'diagramas', 'animacao', 'telas' => 'plugin-' . $plugin,
+            'escritorzinho', 'mesa-escrita', 'pixel', 'diagramas', 'animacao', 'telas', 'navegador' => 'plugin-' . $plugin,
             'worldbuilder' => 'plugin-wb-mundos',
             'memoria' => 'plugin-mem-painel',
             'agenda' => 'plugin-ag-agenda',

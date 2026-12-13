@@ -46,6 +46,9 @@
                 case 'animacao':
                     $add($pl, 'plugin-animacao', 'Estúdio', route('plugins.animacao.app'), ['w' => 1000, 'h' => 660]);
                     break;
+                case 'navegador':
+                    $add($pl, 'plugin-navegador', 'Abas da web', route('plugins.navegador.app'), ['w' => 900, 'h' => 600]);
+                    break;
                 case 'simulacoes':
                     foreach ($abas['simulacoes']['abas'] as $k => [$nome, $url]) {
                         $add($pl, 'plugin-sim-' . $k, $nome, url($url));
