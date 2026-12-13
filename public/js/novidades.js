@@ -75,6 +75,10 @@
     /* ---------- conferência ---------- */
     const url = meta('wf-novidades-url');
     if (!url) return;
+    // dentro de um bloco (iframe do mesmo site) quem consulta é a janela principal: cada bloco consultando
+    // sozinho multiplicava as requisições e estourava o limite (429 too many requests)
+    try { if (window.top !== window && window.top.location.origin === location.origin) return; } catch (e) { /* outro site em volta: segue */ }
+
     // workflow desta tela (o quadro dela já se atualiza sozinho)
     const aqui = meta('wf-area') ? `${meta('wf-area')}:${meta('wf-dono') || meta('wf-eu')}` : '';
     let ocupado = false, intervalo = RAPIDO, timer = null, ultima = 0;

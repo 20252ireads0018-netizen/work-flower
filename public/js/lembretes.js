@@ -5,6 +5,9 @@
    Com permissão, usa a notificação do sistema; sem ela, mostra um aviso no canto da página.
 */
 (function () {
+    // dentro de um bloco (iframe do mesmo site) quem consulta é a janela principal: cada bloco consultando
+    // sozinho multiplicava as requisições e estourava o limite (429 too many requests)
+    try { if (window.top !== window && window.top.location.origin === location.origin) return; } catch (e) { /* outro site em volta: segue */ }
     const URL_ = document.currentScript && document.currentScript.dataset.url;
     const PAINEL = document.currentScript && document.currentScript.dataset.painel;
     if (!URL_ || window.wfLembretes) return;
