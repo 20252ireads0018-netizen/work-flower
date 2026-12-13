@@ -31,6 +31,8 @@
     .esc-texto { outline: none; min-height: 60vh; font-family: var(--fonte, var(--serif)); font-size: var(--tamanho, 19px); line-height: var(--entrelinha, 1.75);
         overflow-wrap: break-word; caret-color: var(--acento); }
     .esc-texto::after { content: ''; display: block; clear: both; }
+    /* texto grande: o navegador só desenha os parágrafos perto da tela (os de longe ficam reservados pelo tamanho) */
+    .esc-texto.esc-grande > p:not(.esc-atual) { content-visibility: auto; contain-intrinsic-size: auto 3em; }
     .esc-texto { position: relative; }
     .esc-texto[data-vazio]::before { content: 'Comece a escrever… (dica: digite ;data e espaço)'; position: absolute; left: 0; top: 0; opacity: .38; pointer-events: none; }
     .esc-texto p, .esc-texto div { margin: 0 0 .8em; }

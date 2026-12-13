@@ -150,10 +150,19 @@
                 pilha: [], lixeira: false, mover: null, escrever: null, ytEd: null, ytPls: null, ytPl: '', novaPl: null, alvo: null, progresso: '' };
             return this.igEstado[b.id];
         },
-        igIniciar(b) {
+        igIniciar(b, el) {
             b.dados ??= {};
             const ui = this.igUI(b);
-            if (!ui.d && !ui.carregando) this.igCarregar(b);
+            if (ui.d || ui.carregando) return;
+            // Drive, Gmail e YouTube só são buscados quando o cartão aparece na tela (abas escondidas e cartões
+            // fora da vista não pesam no carregamento da página)
+            if (!el || !('IntersectionObserver' in window)) { this.igCarregar(b); return; }
+            const obs = new IntersectionObserver((es) => {
+                if (!es.some((e) => e.isIntersecting)) return;
+                obs.disconnect();
+                if (!ui.d && !ui.carregando) this.igCarregar(b);
+            }, { rootMargin: '300px' });
+            obs.observe(el);
         },
         async igCarregar(b, forcar) {
             const ui = this.igUI(b), d = b.dados || {};

@@ -4,7 +4,7 @@
 
 {{-- ============================== Google Drive ============================== --}}
 <template x-if="b.tipo === 'gdrive'">
-    <div class="ig" x-init="igIniciar(b)">
+    <div class="ig" x-init="igIniciar(b, $el)">
         <p class="ig-vazio" x-show="!igUI(b).d && igUI(b).carregando">Abrindo o seu Drive…</p>
         <p class="ig-erro" x-show="igUI(b).erro" x-text="igUI(b).erro"></p>
 
@@ -119,7 +119,7 @@
 
 {{-- ============================== Gmail ============================== --}}
 <template x-if="b.tipo === 'gmail'">
-    <div class="ig" x-init="igIniciar(b)">
+    <div class="ig" x-init="igIniciar(b, $el)">
         <p class="ig-vazio" x-show="!igUI(b).d && igUI(b).carregando">Abrindo a caixa de entrada…</p>
         <p class="ig-erro" x-show="igUI(b).erro" x-text="igUI(b).erro"></p>
 
@@ -233,7 +233,7 @@
 
 {{-- ============================== YouTube ============================== --}}
 <template x-if="b.tipo === 'youtube'">
-    <div class="ig" x-init="igIniciar(b)">
+    <div class="ig" x-init="igIniciar(b, $el)">
         {{-- cartão de um vídeo só (vídeo arrastado de outro cartão YouTube) --}}
         <template x-if="b.dados.video">
             <div class="ig-corpo">
@@ -403,7 +403,7 @@
 
 {{-- ============================== Lembretes por e-mail ============================== --}}
 <template x-if="b.tipo === 'lembretes'">
-    <div class="ig" x-init="igIniciar(b)">
+    <div class="ig" x-init="igIniciar(b, $el)">
         <p class="ig-vazio" x-show="!igUI(b).d && igUI(b).carregando">Lendo o calendário…</p>
         <p class="ig-erro" x-show="igUI(b).erro" x-text="igUI(b).erro"></p>
         <template x-if="igUI(b).d && igUI(b).d.lembretes">

@@ -83,7 +83,12 @@ class InspiracaoDinamicaController extends Controller
         $out = [];
         $mundos = World::query()->where('user_id', $u->id)
             ->orWhereHas('players', fn ($q) => $q->where('users.id', $u->id))
-            ->with(['features' => fn ($q) => $q->whereNotNull('description')->where('description', '!=', '')])
+            ->with([
+                // tudo numa leva só (antes eram 2 consultas extras por mundo: eras e NPCs)
+                'features' => fn ($q) => $q->whereNotNull('description')->where('description', '!=', ''),
+                'features.npcs' => fn ($q) => $q->whereNotNull('description')->where('description', '!=', ''),
+                'eras' => fn ($q) => $q->whereNotNull('description'),
+            ])
             ->limit(20)->get();
         foreach ($mundos as $w) {
             if (trim((string) $w->description) !== '') {
@@ -94,11 +99,10 @@ class InspiracaoDinamicaController extends Controller
                     $out[] = self::trecho('mundo', $w->name, $f->name ?: 'Lugar', $f->description);
                 }
             }
-            foreach ($w->eras()->whereNotNull('description')->limit(20)->get() as $x) {
+            foreach ($w->eras->take(20) as $x) {
                 $out[] = self::trecho('mundo', $w->name, 'Era · '.$x->name, $x->description);
             }
-            $ids = $w->features->pluck('id');
-            foreach (\App\Plugins\Worldbuilder\Models\Npc::whereIn('feature_id', $ids)->whereNotNull('description')->limit(40)->get() as $x) {
+            foreach ($w->features->flatMap->npcs->take(40) as $x) {
                 $out[] = self::trecho('mundo', $w->name, trim($x->name.($x->role ? ' · '.$x->role : '')), $x->description);
             }
         }

@@ -563,19 +563,36 @@ function atualizarVazio() {
 }
 
 let palavrasInicio = null, metaAvisada = false;
+// conta direto nos nós de texto (sem clonar a folha inteira a cada pausa): em textos longos clonar travava a digitação
+const BLOCOS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'LI', 'BR']);
 function contarPalavras() {
-    const clone = ed.cloneNode(true);
-    clone.querySelectorAll('.esc-fig').forEach((f) => f.remove());
-    clone.querySelectorAll('br').forEach((b) => b.replaceWith('\n'));
-    clone.querySelectorAll('p,div,h1,h2,h3,blockquote,li').forEach((b) => b.append('\n'));
-    const txt = clone.textContent || '';
+    let txt = '';
+    const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+        acceptNode: (n) => (n.nodeType === 1 && n.classList.contains('esc-fig') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+        if (n.nodeType === 3) txt += n.data; else if (BLOCOS.has(n.nodeName)) txt += '\n';
+    }
+    tamanhoTexto = txt.length;
     return { palavras: (txt.match(/[\p{L}\p{N}]+(?:[’'\-][\p{L}\p{N}]+)*/gu) || []).length, caracteres: txt.replace(/\n/g, '').length };
+}
+// texto grande: espera mais para contar/medir/guardar rascunho e liga o modo leve da folha
+let tamanhoTexto = 0;
+const GRANDE = 60000, ENORME = 250000;
+const espera = (base) => (tamanhoTexto > ENORME ? base * 8 : tamanhoTexto > GRANDE ? base * 3 : base);
+const quandoOcioso = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1));
+function modoLeve() {
+    ed.classList.toggle('esc-grande', tamanhoTexto > GRANDE);
+    // o corretor do navegador relê o documento inteiro a cada tecla: em textos enormes ele trava, então desliga
+    const corretor = tamanhoTexto <= ENORME;
+    if (ed.spellcheck !== corretor) ed.spellcheck = corretor;
 }
 let tContar = 0;
 function contar() {
     clearTimeout(tContar);
-    tContar = setTimeout(() => {
+    tContar = setTimeout(() => quandoOcioso(() => {
         const { palavras, caracteres } = contarPalavras();
+        modoLeve();
         if (palavrasInicio === null) palavrasInicio = palavras;
         const min = Math.max(1, Math.round(palavras / 200));
         const sessao = palavras - palavrasInicio;
@@ -589,7 +606,7 @@ function contar() {
         $('esc-meta-txt').textContent = meta ? `${Math.round(k * 100)}% de ${meta.toLocaleString('pt-BR')}` : 'sem meta';
         if (meta && k >= 1 && !metaAvisada && sessao > 0) { metaAvisada = true; aviso(`Meta de ${meta.toLocaleString('pt-BR')} palavras alcançada!`); }
         if (k < 1) metaAvisada = false;
-    }, 150);
+    }), espera(150));
 }
 
 function marcarParagrafoAtual() {
@@ -1328,15 +1345,20 @@ function limpar() {
 }
 
 function medirUso() {
+    // estimativa sem montar o JSON inteiro (que repetia o texto em base64 e todas as imagens a cada pausa)
     let tam = 0;
-    try { tam = JSON.stringify(obterDados()).length; } catch (e) { return; }
+    try {
+        tam = Math.ceil(serializar().length * 1.37) + 400; // base64 do corpo
+        for (const f of ed.querySelectorAll('.esc-fig')) tam += (imagens.get(f.dataset.id) || '').length;
+        for (const i of inspiracoes) tam += (i.src || '').length;
+    } catch (e) { return; }
     const k = tam / LIMITE;
     $('esc-uso').querySelector('i').style.width = Math.min(100, k * 100).toFixed(1) + '%';
     $('esc-uso').classList.toggle('cheio', k > 0.9);
     $('esc-uso-txt').textContent = `Tamanho do projeto: ${(tam / 1024).toFixed(0)} KB de ${(LIMITE / 1024).toFixed(0)} KB` + (k > 1 ? ' · grande demais para salvar: tire ou diminua imagens' : '');
 }
 let tUso = 0;
-const usoDepois = () => { clearTimeout(tUso); tUso = setTimeout(medirUso, 900); };
+const usoDepois = () => { clearTimeout(tUso); tUso = setTimeout(() => quandoOcioso(medirUso), espera(900)); };
 
 // rascunho local do texto ainda não salvo (o navegador pode fechar sem aviso)
 let tRasc = 0;
@@ -1344,12 +1366,12 @@ function rascunhoDepois() {
     usoDepois();
     if (somenteLeitura) return;
     clearTimeout(tRasc);
-    tRasc = setTimeout(() => {
+    tRasc = setTimeout(() => quandoOcioso(() => {
         if (new URLSearchParams(location.search).get('projeto')) { try { localStorage.removeItem('artifice-escrita-rascunho'); } catch (e) { /* sem storage */ } return; }
         if (!gravarLocal('artifice-escrita-rascunho', { titulo: $('lab-nome')?.value || '', dados: obterDados(), em: Date.now() })) {
             gravarLocal('artifice-escrita-rascunho', { titulo: $('lab-nome')?.value || '', dados: { ...obterDados(), imagens: {}, inspiracoes: [] }, em: Date.now() });
         }
-    }, 2500);
+    }), espera(2500));
 }
 
 // menu do botão direito: só sobre imagens (no texto fica o menu nativo, com as sugestões do corretor)
