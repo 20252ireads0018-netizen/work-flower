@@ -83,13 +83,46 @@
     const aqui = meta('wf-area') ? `${meta('wf-area')}:${meta('wf-dono') || meta('wf-eu')}` : '';
     let ocupado = false, intervalo = RAPIDO, timer = null, ultima = 0;
 
+    /* ---------- bonequinho do Claude: aparece no canto quando o Claude mexe no Work Flower pelo conector ---------- */
+    let claudeAtivo = false, bonecoEl = null, ultimaFrase = 0;
+    function bonequinho(c) {
+        claudeAtivo = !!(c && Date.now() - c.em < 90000);
+        if (!claudeAtivo) { if (bonecoEl) { bonecoEl.classList.add('wfcl-sai'); setTimeout(() => { bonecoEl?.remove(); bonecoEl = null; }, 600); } return; }
+        if (!bonecoEl) {
+            if (!document.getElementById('wfcl-css')) {
+                const st = document.createElement('style'); st.id = 'wfcl-css';
+                st.textContent = '.wfcl{position:fixed;right:18px;bottom:18px;z-index:9998;display:flex;align-items:flex-end;gap:8px;pointer-events:none;animation:wfcl-entra .5s ease-out}'
+                    + '.wfcl.wfcl-sai{animation:wfcl-sai .6s ease-in forwards}'
+                    + '.wfcl-fala{max-width:220px;padding:8px 11px;border-radius:12px 12px 2px 12px;background:#1f1a17;color:#f5ede4;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px #0007;border:1px solid #d97757}'
+                    + '.wfcl-corpo{width:56px;height:64px;image-rendering:pixelated;animation:wfcl-pula 1.1s ease-in-out infinite}'
+                    + '.wfcl-corpo .br{animation:wfcl-digita .35s steps(2) infinite}'
+                    + '@keyframes wfcl-pula{50%{transform:translateY(-3px)}}@keyframes wfcl-digita{50%{transform:translateY(2px)}}'
+                    + '@keyframes wfcl-entra{from{transform:translateY(40px);opacity:0}}@keyframes wfcl-sai{to{transform:translateY(40px);opacity:0}}'
+                    + '@media (prefers-reduced-motion:reduce){.wfcl,.wfcl-corpo,.wfcl-corpo .br{animation:none}}';
+                document.head.appendChild(st);
+            }
+            bonecoEl = document.createElement('div'); bonecoEl.className = 'wfcl'; bonecoEl.setAttribute('role', 'status');
+            // personagem em pixel art (14x16): cabeça laranja com o asterisco do Claude, corpo e bracinhos digitando num notebook
+            bonecoEl.innerHTML = '<div class="wfcl-fala"></div><svg class="wfcl-corpo" viewBox="0 0 14 16" shape-rendering="crispEdges" aria-hidden="true">'
+                + '<rect x="3" y="0" width="8" height="7" fill="#d97757"/><rect x="2" y="1" width="10" height="5" fill="#d97757"/>'
+                + '<rect x="6" y="1" width="2" height="5" fill="#fbe3d6"/><rect x="4" y="3" width="6" height="1" fill="#fbe3d6"/><rect x="5" y="2" width="1" height="1" fill="#fbe3d6"/><rect x="8" y="4" width="1" height="1" fill="#fbe3d6"/><rect x="8" y="2" width="1" height="1" fill="#fbe3d6"/><rect x="5" y="4" width="1" height="1" fill="#fbe3d6"/>'
+                + '<rect x="4" y="7" width="6" height="5" fill="#3b2f2a"/><rect x="5" y="8" width="4" height="3" fill="#57463e"/>'
+                + '<g class="br"><rect x="2" y="9" width="2" height="2" fill="#d97757"/><rect x="10" y="9" width="2" height="2" fill="#d97757"/></g>'
+                + '<rect x="1" y="11" width="12" height="1" fill="#9aa3b2"/><rect x="2" y="12" width="10" height="3" fill="#c7cdd8"/><rect x="6" y="13" width="2" height="1" fill="#8fb3ff"/>'
+                + '<rect x="4" y="15" width="2" height="1" fill="#3b2f2a"/><rect x="8" y="15" width="2" height="1" fill="#3b2f2a"/></svg>';
+            document.body.appendChild(bonecoEl);
+        }
+        if (c.em !== ultimaFrase) { ultimaFrase = c.em; bonecoEl.querySelector('.wfcl-fala').textContent = 'Claude: ' + c.frase; }
+    }
+
     async function conferir() {
         if (ocupado || document.hidden || Date.now() - ultima < 3000) return;
         ocupado = true; ultima = Date.now();
         try {
             const r = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-WF-Dono': '' } });
             if (!r.ok) return;
-            const { novidades = [] } = await r.json();
+            const { novidades = [], claude = null } = await r.json();
+            bonequinho(claude);
             const visto = ler();
             for (const n of novidades) {
                 const antes = visto[n.chave];
@@ -100,7 +133,7 @@
                 window.wfAvisoSutil(`${quem} fez mudanças ${onde}.`, { rotulo: 'Ver', url: n.url, chave: n.chave });
             }
             gravar(visto);
-            const novo = novidades.length ? RAPIDO : LENTO;
+            const novo = novidades.length || claudeAtivo ? RAPIDO : LENTO;
             if (novo !== intervalo) { intervalo = novo; agendar(); }
         } catch { /* sem rede: tenta de novo depois */ } finally { ocupado = false; }
     }

@@ -120,8 +120,20 @@ class ClaudeMcpController extends Controller
         ];
     }
 
+    /** Frase do que o Claude está fazendo agora (o bonequinho dele aparece na tela por ~1 minuto). */
+    private const FRASES = [
+        'listar_tarefas' => 'Olhando suas tarefas…', 'criar_tarefa' => 'Criando a tarefa “%s”', 'atualizar_tarefa' => 'Atualizando uma tarefa',
+        'ler_quadros' => 'Lendo seus quadros…', 'listar_textos' => 'Procurando seus textos…', 'ler_texto' => 'Lendo um texto da Mesa de Escrita',
+    ];
+
     private function chamar(User $u, string $nome, array $a): array
     {
+        if (isset(self::FRASES[$nome])) {
+            \Illuminate\Support\Facades\Cache::put('claude-atividade:'.$u->id, [
+                'frase' => sprintf(self::FRASES[$nome], Str::limit((string) ($a['titulo'] ?? ''), 60)),
+                'acao' => $nome, 'em' => (int) floor(microtime(true) * 1000),
+            ], 120);
+        }
         $txt = fn ($dados) => ['content' => [['type' => 'text', 'text' => is_string($dados) ? $dados : json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]]];
         $areas = array_keys(Tarefa::AREAS);
 

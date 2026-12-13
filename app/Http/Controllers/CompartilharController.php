@@ -120,6 +120,11 @@ class CompartilharController extends Controller
     /** GET /sincronia: o que outras pessoas mudaram nos workflows compartilhados (aviso em qualquer página). */
     public function novidades(Request $request): JsonResponse
     {
-        return response()->json(['agora' => (int) floor(microtime(true) * 1000), 'novidades' => Sincronia::novidades($request->user())]);
+        return response()->json([
+            'agora' => (int) floor(microtime(true) * 1000),
+            'novidades' => Sincronia::novidades($request->user()),
+            // o que o Claude está fazendo pelo conector (bonequinho no canto da tela)
+            'claude' => \Illuminate\Support\Facades\Cache::get('claude-atividade:'.$request->user()->id),
+        ]);
     }
 }
