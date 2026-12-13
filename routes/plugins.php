@@ -60,6 +60,9 @@ Route::middleware('auth')->prefix('plugins')->name('plugins.')->group(function (
         Route::post('/lab/{area}/preencher', [Af::class, 'preencher'])->defaults('wfPlugin', 'mesa-escrita')->name('preencher');
         // inspiração dinâmica: trechos do Worldbuilder, de outros textos, dos campos do quadro e do Google Drive
         Route::get('/inspiracao-dinamica', [\App\Http\Controllers\Plugins\InspiracaoDinamicaController::class, 'index'])->middleware('throttle:60,1')->name('inspiracao-dinamica');
+        // Mesa ligada a um arquivo do Drive: abre o original e grava sempre numa cópia
+        Route::get('/drive/abrir', [\App\Http\Controllers\Plugins\MesaDriveController::class, 'abrir'])->middleware('throttle:30,1')->name('drive.abrir');
+        Route::post('/drive/salvar', [\App\Http\Controllers\Plugins\MesaDriveController::class, 'salvar'])->middleware('throttle:30,1')->name('drive.salvar');
     });
 
     // Memória: treino de memória (textos com revisão espaçada e exercícios)

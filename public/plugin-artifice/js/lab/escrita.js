@@ -1280,7 +1280,7 @@ function obterDados() {
     for (const id of usados) if (imagens.has(id)) imgs[id] = imagens.get(id);
     return {
         v: 1,
-        b64: b64.de(JSON.stringify({ html: serializar(), mesa, atalhos })),
+        b64: b64.de(JSON.stringify({ html: serializar(), mesa, atalhos, drive: driveLigado })),
         imagens: imgs,
         inspiracoes: inspiracoes.map(({ id, src }) => ({ id, src })),
     };
@@ -1291,6 +1291,7 @@ function aplicarDados(d) {
     try { corpo = d.b64 ? JSON.parse(b64.para(d.b64)) : { html: '' }; } catch (e) { corpo = {}; }
     for (const [id, src] of Object.entries(d.imagens || {})) if (/^[\w-]{1,40}$/.test(id) && RE_IMG.test(src)) imagens.set(id, src);
     carregarHtml(corpo.html);
+    ligarDrive(corpo.drive && /^[\w-]{10,100}$/.test(corpo.drive.id || '') ? corpo.drive : null);
     if (corpo.mesa) { mesa = misturarMesa({ ...corpo.mesa, som: mesa.som, volume: mesa.volume, teclas: mesa.teclas, foco: mesa.foco }); }
     if (Array.isArray(corpo.atalhos)) {
         for (const a of corpo.atalhos) {
@@ -1312,6 +1313,7 @@ function aplicarDados(d) {
 }
 
 function limpar() {
+    ligarDrive(null);
     selecionarFigura(null);
     imagens.clear();
     ed.replaceChildren();
@@ -1373,6 +1375,131 @@ menuContexto(ed, (e) => {
         { rotulo: 'Remover imagem', perigo: true, acao: () => removerFigura(f) },
     ];
 });
+
+/* ---------- Google Drive (grava sempre numa cópia) e PDF do computador ---------- */
+
+let driveLigado = null; // { id, nome } do arquivo de origem
+const driveCfg = $('esc-drive')?.dataset || null;
+const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+const htmlSeguro = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function ligarDrive(d) {
+    driveLigado = d ? { id: d.id, nome: String(d.nome || 'Documento').slice(0, 200) } : null;
+    if (!driveCfg) return;
+    $('esc-drive-ligado').hidden = !driveLigado;
+    $('esc-drive-auto-l').hidden = !driveLigado;
+    $('esc-drive-estado').textContent = driveLigado ? `Ligado a "${driveLigado.nome}" (as mudanças vão para a cópia).` : '';
+}
+
+async function salvarNoDrive(silencioso = false) {
+    if (!driveLigado || !driveCfg || somenteLeitura) return;
+    const est = $('esc-drive-estado');
+    if (!silencioso) est.textContent = 'Salvando a cópia no Drive…';
+    try {
+        const r = await fetch(driveCfg.salvar, { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            body: JSON.stringify({ origem: driveLigado.id, nome: driveLigado.nome, html: serializar() }) }).then((x) => x.json());
+        if (!r.ok) throw new Error(r.erro || r.message || 'erro');
+        est.innerHTML = '';
+        est.append(`Cópia salva no Drive às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. `);
+        if (r.copia?.link) { const a = document.createElement('a'); a.href = r.copia.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir cópia'; est.append(a); }
+    } catch (e) { est.textContent = 'Não salvou no Drive: ' + e.message; }
+}
+let tDrive = 0;
+ed.addEventListener('input', () => {
+    if (!driveLigado || !$('esc-drive-auto')?.checked) return;
+    clearTimeout(tDrive); tDrive = setTimeout(() => salvarNoDrive(true), 20000);
+});
+
+async function abrirDoDrive(id, nome) {
+    const est = $('esc-drive-estado');
+    est.textContent = `Abrindo "${nome}"… (PDF e Word levam alguns segundos)`;
+    try {
+        const r = await fetch(driveCfg.abrir + '?id=' + encodeURIComponent(id), { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json());
+        if (!r.ok) throw new Error(r.erro || 'erro');
+        carregarHtml(r.html);
+        ligarDrive({ id, nome: r.nome });
+        if ($('lab-nome') && !$('lab-nome').value) $('lab-nome').value = r.nome;
+        atualizarVazio(); contar(); medirUso(); marcarAlterado();
+        aviso('Arquivo aberto. As mudanças vão para uma cópia no seu Drive.');
+    } catch (e) { est.textContent = 'Não abriu: ' + e.message; }
+}
+
+function escolherDoDrive() {
+    const dlg = document.createElement('dialog');
+    dlg.style.cssText = 'width:min(520px,92vw);max-height:80vh;padding:14px;border-radius:12px;border:1px solid var(--linha-forte);background:var(--painel);color:var(--texto)';
+    dlg.innerHTML = '<div style="display:flex;gap:6px;margin-bottom:8px"><input type="search" placeholder="Buscar no Drive…" style="flex:1;padding:6px 8px"><button type="button" class="botao botao-fantasma botao-pequeno" data-x>Fechar</button></div><div class="pequeno" data-trilha style="margin-bottom:6px"></div><div data-lista style="overflow:auto;max-height:55vh"></div>';
+    document.body.appendChild(dlg); dlg.showModal();
+    const lista = dlg.querySelector('[data-lista]'), busca = dlg.querySelector('input'), trilha = dlg.querySelector('[data-trilha]');
+    const caminho = [];
+    dlg.querySelector('[data-x]').onclick = () => dlg.close();
+    dlg.addEventListener('close', () => dlg.remove());
+    const LEGIVEIS = /google-apps\.document|pdf|wordprocessingml|msword|opendocument\.text|rtf|text\/(plain|markdown|x-markdown)/;
+    async function carregar() {
+        trilha.textContent = '📁 Work Flower' + caminho.map((c) => ' › ' + c.nome).join('');
+        lista.textContent = 'Carregando…';
+        const u = new URL(driveCfg.lista, location.href);
+        if (busca.value.trim()) u.searchParams.set('q', busca.value.trim());
+        if (caminho.length) u.searchParams.set('pasta', caminho[caminho.length - 1].id);
+        let r;
+        try { r = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((x) => x.json()); } catch (e) { lista.textContent = 'Não deu para falar com o Drive.'; return; }
+        lista.innerHTML = '';
+        if (!r.conectado) { lista.innerHTML = '<p>O Google Drive não está conectado. ' + (r.pagina ? '<a href="' + htmlSeguro(r.pagina) + '" target="_blank">Conectar em Armazenamento</a>' : '') + '</p>'; return; }
+        if (!r.ok) { lista.textContent = r.erro || 'Erro no Drive.'; return; }
+        if (caminho.length) { const v = document.createElement('button'); v.type = 'button'; v.className = 'botao botao-fantasma botao-pequeno'; v.textContent = '← Voltar'; v.onclick = () => { caminho.pop(); carregar(); }; lista.appendChild(v); }
+        const itens = (r.arquivos || []).filter((a) => /folder/.test(a.mime) || LEGIVEIS.test(a.mime));
+        if (!itens.length) lista.append(Object.assign(document.createElement('p'), { textContent: 'Nada que a Mesa abra aqui (Documentos, PDF, Word, .txt, .md).' }));
+        for (const a of itens) {
+            const b = document.createElement('button'); b.type = 'button';
+            b.style.cssText = 'display:block;width:100%;text-align:left;padding:7px 8px;border:0;border-bottom:1px solid var(--linha);background:none;color:inherit;cursor:pointer';
+            b.textContent = (/folder/.test(a.mime) ? '📁 ' : /pdf/.test(a.mime) ? '📕 ' : '📄 ') + a.nome;
+            b.onclick = () => { if (/folder/.test(a.mime)) { caminho.push({ id: a.id, nome: a.nome }); carregar(); } else { dlg.close(); abrirDoDrive(a.id, a.nome); } };
+            lista.appendChild(b);
+        }
+    }
+    let tb = 0; busca.oninput = () => { clearTimeout(tb); tb = setTimeout(carregar, 400); };
+    carregar();
+}
+
+// PDF do computador: o pdf.js (cdnjs, o mesmo do editor de PDF) tira o texto de cada página em parágrafos
+async function abrirPdfLocal(arq) {
+    const est = $('esc-drive-estado');
+    est.textContent = 'Lendo o PDF…';
+    try {
+        if (!window.pdfjsLib) {
+            await new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc); });
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        const pdf = await window.pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
+        const partes = [];
+        for (let n = 1; n <= Math.min(pdf.numPages, 600); n++) {
+            const c = await (await pdf.getPage(n)).getTextContent();
+            let linha = '', ultY = null, pars = [], ultAlt = 12;
+            for (const it of c.items) {
+                const y = it.transform[5], alt = Math.abs(it.transform[3]) || ultAlt;
+                if (ultY !== null && Math.abs(y - ultY) > alt * 1.8 && linha.trim()) { pars.push(linha.trim()); linha = ''; }
+                linha += it.str + (it.hasEOL ? ' ' : '');
+                ultY = y; ultAlt = alt;
+            }
+            if (linha.trim()) pars.push(linha.trim());
+            partes.push(pars.map((p) => '<p>' + htmlSeguro(p.replace(/\s+/g, ' ')) + '</p>').join(''));
+            if (n % 20 === 0) est.textContent = `Lendo o PDF… página ${n} de ${pdf.numPages}`;
+        }
+        carregarHtml(partes.join('<hr>'));
+        ligarDrive(null);
+        if ($('lab-nome') && !$('lab-nome').value) $('lab-nome').value = arq.name.replace(/\.pdf$/i, '');
+        atualizarVazio(); contar(); medirUso(); marcarAlterado();
+        est.textContent = `PDF aberto (${pdf.numPages} páginas). Salve para guardar como projeto.`;
+    } catch (e) { est.textContent = 'Não consegui ler este PDF (se for escaneado, abra pelo Drive: o Google faz o OCR).'; }
+}
+
+if (driveCfg && !somenteLeitura) {
+    $('esc-drive-abrir').onclick = () => (driveCfg.lista ? escolherDoDrive() : aviso('Google Drive indisponível.', 'erro'));
+    $('esc-drive-salvar').onclick = () => salvarNoDrive();
+    $('esc-drive-soltar').onclick = () => { ligarDrive(null); marcarAlterado(); };
+    $('esc-pdf-abrir').onclick = () => $('esc-pdf-arq').click();
+    $('esc-pdf-arq').onchange = (e) => { if (e.target.files[0]) abrirPdfLocal(e.target.files[0]); e.target.value = ''; };
+} else if (driveCfg) { $('esc-drive').hidden = true; }
 
 /* ---------- início ---------- */
 

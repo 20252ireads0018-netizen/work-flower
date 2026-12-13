@@ -273,6 +273,22 @@
 @section('lab_painel')
     @if ((request()->route()?->defaults['wfPlugin'] ?? null) === 'mesa-escrita' && \Illuminate\Support\Facades\Route::has('plugins.mesa-escrita.inspiracao-dinamica'))
     <section class="lab-secao"><a class="botao botao-pequeno" href="{{ route('plugins.livro.app') }}" style="display:block;text-align:center;text-decoration:none">📕 Organizar em livro (capa, capítulos e cenas)</a></section>
+    <section class="lab-secao" id="esc-drive" data-abrir="{{ route('plugins.mesa-escrita.drive.abrir') }}" data-salvar="{{ route('plugins.mesa-escrita.drive.salvar') }}" data-lista="{{ \Illuminate\Support\Facades\Route::has('google.drive') ? route('google.drive') : '' }}">
+        <h3>Google Drive e PDF</h3>
+        <p>Abra um Documento Google, PDF ou Word do seu Drive e escreva nele aqui. O original nunca é alterado: a Mesa grava numa cópia "(Mesa de Escrita)" no seu Drive.</p>
+        <div class="lab-linha">
+            <button type="button" class="botao botao-pequeno" id="esc-drive-abrir">Abrir do Drive</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-pdf-abrir">Abrir PDF do computador</button>
+        </div>
+        <p class="pequeno" id="esc-drive-estado" style="margin-top:6px"></p>
+        <div class="lab-linha" id="esc-drive-ligado" hidden>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-drive-salvar">Salvar cópia no Drive agora</button>
+            <button type="button" class="botao botao-fantasma botao-pequeno" id="esc-drive-soltar">Desligar do Drive</button>
+        </div>
+        <label class="esc-caixa" id="esc-drive-auto-l" hidden><input type="checkbox" id="esc-drive-auto" checked> Atualizar a cópia sozinha enquanto escrevo</label>
+        <p class="nota">PDF do computador: o texto vira editável na folha; para gerar o PDF de novo use Exportar → Imprimir / PDF.</p>
+        <input type="file" id="esc-pdf-arq" accept="application/pdf" hidden>
+    </section>
     <section class="lab-secao" id="insp-din-config"></section>
     <script src="{{ asset('js/inspiracao-dinamica.js') }}?v={{ @filemtime(public_path('js/inspiracao-dinamica.js')) }}"></script>
     <script>

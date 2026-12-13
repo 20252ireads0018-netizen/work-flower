@@ -183,6 +183,53 @@ class GoogleDrive implements Destino
         }
     }
 
+    /** HTML de um arquivo do Drive (Documento Google exportado; PDF e Word convertidos numa cópia temporária). */
+    public function html(string $id, string $mime): string
+    {
+        if ($mime === 'application/vnd.google-apps.document') {
+            return $this->exportar($id, 'text/html');
+        }
+        if (! in_array($mime, self::CONVERTIVEIS, true)) {
+            return nl2br(e($this->baixar($id)));
+        }
+        $r = $this->http()->post(self::API . '/' . rawurlencode($id) . '/copy?fields=id', [
+            'name'     => 'Work Flower · leitura temporária',
+            'mimeType' => 'application/vnd.google-apps.document',
+            'parents'  => [$this->pasta()],
+        ]);
+        $this->conferir($r, 'ler o arquivo');
+        $copia = (string) $r->json('id');
+        try {
+            return $this->exportar($copia, 'text/html');
+        } finally {
+            try { $this->http()->delete(self::API . '/' . rawurlencode($copia)); } catch (\Throwable $e) {}
+        }
+    }
+
+    /** Documento Google novo a partir de HTML (o Drive converte). Devolve id e link. */
+    public function criarDocDeHtml(string $nome, string $html, ?string $pai = null): array
+    {
+        $limite = 'wf' . bin2hex(random_bytes(8));
+        $meta = json_encode(['name' => $nome, 'mimeType' => 'application/vnd.google-apps.document', 'parents' => [$pai ?: $this->pasta()]]);
+        $corpo = "--{$limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{$meta}\r\n"
+               . "--{$limite}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n{$html}\r\n--{$limite}--";
+        $r = $this->http()->withBody($corpo, 'multipart/related; boundary=' . $limite)
+            ->post(self::UP . '?uploadType=multipart&fields=id,webViewLink');
+        $this->conferir($r, 'criar o documento');
+
+        return ['id' => (string) $r->json('id'), 'link' => $r->json('webViewLink')];
+    }
+
+    /** Troca o conteúdo de um Documento Google (feito pelo Work Flower) pelo HTML dado. */
+    public function atualizarDocDeHtml(string $id, string $html): array
+    {
+        $r = $this->http()->withBody($html, 'text/html; charset=UTF-8')
+            ->patch(self::UP . '/' . rawurlencode($id) . '?uploadType=media&fields=id,webViewLink');
+        $this->conferir($r, 'salvar o documento');
+
+        return ['id' => (string) $r->json('id'), 'link' => $r->json('webViewLink')];
+    }
+
     public function apagar(string $remoto): void
     {
         $r = $this->http()->delete(self::API . '/' . rawurlencode($remoto));
