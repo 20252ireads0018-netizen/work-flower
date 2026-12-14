@@ -138,22 +138,43 @@
     .esc-palco:not([data-skin="nenhuma"]) { --maq: #1d1f22; --maq-2: #33363b; --maq-brilho: #5a5e66; }
     .esc-palco[data-skin="maquina-verde"] { --maq: #3f4a35; --maq-2: #56644a; --maq-brilho: #7d8c6c; }
     .esc-palco[data-skin="maquina-vermelha"] { --maq: #6b1d1d; --maq-2: #8c2a2a; --maq-brilho: #b9504a; }
-    .esc-palco:not([data-skin="nenhuma"]) .esc-mesa { padding-bottom: 190px; }
+    .esc-palco:not([data-skin="nenhuma"]) .esc-mesa { padding-bottom: 250px; }
     .esc-palco:not([data-skin="nenhuma"]) .esc-folha { background: #f7f2e4 linear-gradient(#0000 0 0) !important; color: #24201a !important;
         background-image: radial-gradient(ellipse at 30% 20%, #fff8 0, #0000 60%), repeating-linear-gradient(0deg, #00000005 0 1px, #0000 1px 3px) !important;
         box-shadow: 0 18px 50px #0009, 0 0 0 1px #0002 !important; border-radius: 2px; }
     .esc-palco:not([data-skin="nenhuma"]) .esc-texto { font-family: 'Courier New', Courier, monospace !important; text-shadow: 0 0 .6px #24201a99; letter-spacing: .02em; caret-color: #9b1c1c; }
-    .esc-palco:not([data-skin="nenhuma"]) .esc-folha::before { content: ''; position: absolute; left: -46px; right: -46px; top: -26px; height: 30px; border-radius: 14px;
-        background: linear-gradient(var(--maq-brilho), var(--maq) 45%, var(--maq-2)); box-shadow: 0 6px 14px #0008; }
-    .esc-maq-corpo { display: none; position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); width: min(820px, 96%); height: 150px; pointer-events: none;
-        border-radius: 34px 34px 0 0; background: linear-gradient(var(--maq-brilho) 0, var(--maq-2) 8%, var(--maq) 60%); box-shadow: 0 -10px 40px #000a, inset 0 2px 0 #fff3; }
+    /* máquina de escrever em 3D (CSS com perspectiva): rolo cilíndrico de onde sai o papel, corpo inclinado, teclas redondas
+       com haste em 4 fileiras desencontradas, botões do rolo e alavanca de retorno. O papel continua sendo o editor de verdade. */
+    .esc-maq-corpo { display: none; position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); width: min(860px, 98%); height: 235px; pointer-events: none; perspective: 900px; perspective-origin: 50% -40%; }
     .esc-palco:not([data-skin="nenhuma"]) .esc-maq-corpo { display: block; }
-    .esc-maq-corpo .teclas { position: absolute; left: 8%; right: 8%; top: 42px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 7px 9px; }
-    .esc-maq-corpo .teclas i { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f5f0e1, #cfc6ad 70%); box-shadow: 0 3px 0 #0009, 0 0 0 2px #111; }
-    .esc-maq-corpo .teclas i.bat { transform: translateY(3px); box-shadow: 0 0 0 #0009, 0 0 0 2px #111; }
-    .esc-maq-corpo .marca { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font: 700 .8rem/1 Georgia, serif; letter-spacing: .35em; color: #e7c77a; opacity: .8; }
-    html.lab-compacto .esc-maq-corpo { height: 90px; }
-    html.lab-compacto .esc-maq-corpo .teclas { top: 30px; gap: 4px 5px; }
+    .esc-maq-corpo .maq-rolo { position: absolute; left: 4%; right: 4%; top: 0; height: 46px; border-radius: 23px; z-index: 2;
+        background: linear-gradient(#0b0b0c 0, #3a3c40 18%, #7c8088 34%, #2a2c30 55%, #111 78%, #000 100%); box-shadow: 0 10px 18px #000b, inset 0 0 0 1px #fff1; }
+    .esc-maq-corpo .maq-rolo::before { content: ''; position: absolute; left: 7%; right: 7%; top: 30px; height: 10px; border-radius: 5px; background: linear-gradient(#c9ccd2, #6d7077); box-shadow: 0 2px 4px #0009; }
+    .esc-maq-corpo .maq-rolo .bot { position: absolute; top: -8px; width: 62px; height: 62px; border-radius: 50%;
+        background: radial-gradient(circle at 38% 32%, #9a9da4, #3b3d42 45%, #111 75%); box-shadow: 0 6px 12px #000c, inset 0 0 0 4px #0006; }
+    .esc-maq-corpo .maq-rolo .bot::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e6e8ec, #8a8d94); }
+    .esc-maq-corpo .maq-rolo .e { left: -40px; } .esc-maq-corpo .maq-rolo .d { right: -40px; }
+    .esc-maq-corpo .maq-rolo .alav { position: absolute; left: -96px; top: -30px; width: 86px; height: 12px; border-radius: 6px; transform: rotate(-24deg); transform-origin: right center;
+        background: linear-gradient(#f2f3f5, #9da1a8 50%, #5f6268); box-shadow: 0 4px 8px #0009; }
+    .esc-maq-corpo .maq-3d { position: absolute; left: 0; right: 0; top: 30px; bottom: 0; transform-style: preserve-3d; }
+    .esc-maq-corpo .maq-topo { position: absolute; left: 0; right: 0; top: 0; height: 175px; transform-origin: 50% 100%; transform: rotateX(42deg);
+        border-radius: 40px 40px 10px 10px; background: linear-gradient(var(--maq-brilho) 0, var(--maq-2) 10%, var(--maq) 70%, color-mix(in srgb, var(--maq) 70%, #000));
+        box-shadow: inset 0 3px 0 #fff3, inset 0 -18px 30px #0007; }
+    .esc-maq-corpo .maq-frente { position: absolute; left: 1.5%; right: 1.5%; bottom: 0; height: 62px; border-radius: 0 0 24px 24px;
+        background: linear-gradient(var(--maq-2), var(--maq) 40%, color-mix(in srgb, var(--maq) 55%, #000)); box-shadow: 0 -2px 0 #fff2 inset, 0 -16px 40px #000a; }
+    .esc-maq-corpo .maq-frente::after { content: ''; position: absolute; left: 30%; right: 30%; top: 22px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #0000, #e7c77a99, #0000); }
+    .esc-maq-corpo .marca { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font: 700 .8rem/1 Georgia, serif; letter-spacing: .35em; color: #e7c77a; opacity: .85; text-shadow: 0 1px 0 #000; }
+    .esc-maq-corpo .teclas { position: absolute; left: 7%; right: 7%; top: 38px; display: flex; flex-direction: column; gap: 9px; }
+    .esc-maq-corpo .fila { display: flex; justify-content: center; gap: 10px; }
+    .esc-maq-corpo .fila:nth-child(2) { padding-left: 22px; } .esc-maq-corpo .fila:nth-child(3) { padding-left: 44px; } .esc-maq-corpo .fila:nth-child(4) { padding-left: 66px; }
+    .esc-maq-corpo .teclas i { width: 30px; height: 30px; flex: none; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #fffaf0, #d8cfb6 60%, #a89f86);
+        box-shadow: 0 0 0 2.5px #1b1b1b, 0 3px 0 #2a2a2a, 0 6px 0 #111, 0 9px 10px #000a; transition: transform .05s, box-shadow .05s; }
+    .esc-maq-corpo .teclas i.bat { transform: translateY(5px); box-shadow: 0 0 0 2.5px #1b1b1b, 0 1px 0 #2a2a2a, 0 2px 0 #111, 0 3px 5px #000a; }
+    .esc-maq-corpo .teclas .espaco { width: 46%; height: 16px; margin: 2px auto 0; border-radius: 8px; background: linear-gradient(#f2ecdc, #b9b09a); box-shadow: 0 0 0 2px #1b1b1b, 0 5px 0 #111, 0 7px 8px #000a; }
+    html.lab-compacto .esc-maq-corpo { height: 150px; }
+    html.lab-compacto .esc-maq-corpo .teclas i { width: 18px; height: 18px; }
+    html.lab-compacto .esc-maq-corpo .fila { gap: 6px; } html.lab-compacto .esc-maq-corpo .teclas { gap: 5px; top: 26px; }
+    @media (max-width: 900px) { .esc-maq-corpo .teclas i { width: 20px; height: 20px; } .esc-maq-corpo .fila { gap: 6px; } .esc-maq-corpo .maq-rolo .alav { display: none; } }
 
     @media (max-width: 900px) {
         .esc-mesa { padding: 52px 8px 60px; }
@@ -265,7 +286,10 @@
             <button type="button" id="esc-fig-del" title="Remover imagem (Delete)">✕</button>
         </div>
 
-        <div class="esc-maq-corpo" aria-hidden="true"><span class="marca">WEB·SIGHT</span><span class="teclas">@for ($i = 0; $i < 36; $i++)<i></i>@endfor</span></div>
+        <div class="esc-maq-corpo" aria-hidden="true">
+            <div class="maq-rolo"><b class="bot e"></b><b class="bot d"></b><i class="alav"></i></div>
+            <div class="maq-3d"><div class="maq-topo"><span class="marca">WEB·SIGHT</span><span class="teclas">@foreach ([11, 11, 10, 9] as $n)<span class="fila">@for ($i = 0; $i < $n; $i++)<i></i>@endfor</span>@endforeach<span class="espaco"></span></span></div><div class="maq-frente"></div></div>
+        </div>
 
         <button type="button" class="botao botao-fantasma botao-pequeno esc-sair-foco" id="esc-sair-foco">Sair do foco (Esc)</button>
 
