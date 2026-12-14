@@ -76,6 +76,7 @@
     .esc-ferramentas select:hover { background: var(--painel-2); }
     .esc-ferramentas select option { background: var(--fundo-2); color: var(--texto); }
     .esc-ferramentas .esc-estreito { max-width: 76px; }
+    .esc-ferramentas .esc-skin-barra { max-width: 150px; border: 1px solid var(--linha-forte, #444); font-weight: 600; }
     #esc-tam { flex: none; width: 38px; height: 26px; padding: 0; text-align: center; font: .84rem var(--sans); border: 1px solid var(--linha-forte); border-radius: 5px; background: transparent; color: var(--texto); }
     .esc-cor { flex: none; position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; color: var(--texto-2); cursor: pointer; font-size: .9rem; line-height: 1; }
     .esc-cor svg { width: 15px; height: 15px; }
@@ -180,6 +181,13 @@
 
         {{-- barra no estilo do Google Docs: uma linha só, rolando para o lado em telas estreitas --}}
         <div class="esc-ferramentas" id="esc-ferramentas" role="toolbar" aria-label="Formatação do texto">
+            <select id="esc-skin-barra" class="esc-skin-barra" aria-label="Skin da mesa" title="Skin da mesa: máquina de escrever">
+                <option value="nenhuma">⌨ Skin: folha comum</option>
+                <option value="maquina">⌨ Máquina clássica</option>
+                <option value="maquina-verde">⌨ Máquina verde</option>
+                <option value="maquina-vermelha">⌨ Máquina vermelha</option>
+            </select>
+            <span class="esc-sep"></span>
             <button type="button" data-cmd="undo" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             <button type="button" data-cmd="redo" title="Refazer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
             <button type="button" id="esc-bt-imprimir" class="esc-extra" title="Imprimir (Ctrl+P)"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg></button>
@@ -239,7 +247,6 @@
             <button type="button" data-cmd="removeFormat" class="esc-extra" title="Limpar formatação (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 5h12M12 5l-3 14M4 20 20 4"/></svg></button>
             <span class="esc-sep"></span>
             <button type="button" id="esc-bt-foco" title="Modo foco (Ctrl+Shift+F)">◎</button>
-            <button type="button" id="esc-bt-skin" title="Skin de máquina de escrever (liga/desliga; escolha a cor no painel)">⌨</button>
             <button type="button" id="esc-bt-pausa" class="esc-extra" title="Pausar ou soltar as imagens de inspiração">❚❚</button>
             <button type="button" id="esc-bt-baixar" title="Baixar o texto">⤓</button>
         </div>
@@ -319,7 +326,7 @@
     @endif
     <section class="lab-secao">
         <h3>Mesa de escrita</h3>
-        <label class="lab-campo">Skin
+        <label class="lab-campo">Skin da mesa (máquina de escrever)
             <select id="esc-skin">
                 <option value="nenhuma">Sem skin (folha comum)</option>
                 <option value="maquina">Máquina de escrever clássica (preta)</option>

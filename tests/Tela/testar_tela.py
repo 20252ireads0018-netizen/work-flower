@@ -93,12 +93,13 @@ def t_contagem(page):
     ok(txt.startswith('6 palavras'), 'contagem errada: ' + txt)
 
 
-@caso('Mesa: skin de máquina de escrever liga, muda de cor e desliga')
+@caso('Mesa: skin de máquina de escrever à vista na barra; liga, muda de cor e desliga')
 def t_skin(page):
     abrir_mesa(page, '?novo=1')
     ok(page.get_attribute('#esc-palco', 'data-skin') == 'nenhuma', 'começou com skin')
-    page.click('#esc-bt-skin')
-    ok(page.get_attribute('#esc-palco', 'data-skin') == 'maquina', 'botão não ligou a skin')
+    ok(page.is_visible('#esc-skin-barra'), 'seletor de skin não aparece na barra')
+    page.select_option('#esc-skin-barra', 'maquina')
+    ok(page.get_attribute('#esc-palco', 'data-skin') == 'maquina', 'seletor da barra não ligou a skin')
     ok(page.is_visible('.esc-maq-corpo'), 'corpo da máquina não apareceu')
     fonte = page.eval_on_selector('#esc-texto', 'e => getComputedStyle(e).fontFamily')
     ok('Courier' in fonte, 'fonte não é de máquina: ' + fonte)
@@ -106,7 +107,8 @@ def t_skin(page):
     ok(page.get_attribute('#esc-palco', 'data-skin') == 'maquina-verde', 'painel não trocou a cor')
     page.click('#esc-texto')
     page.keyboard.type('a')
-    page.click('#esc-bt-skin')
+    ok(page.input_value('#esc-skin-barra') == 'maquina-verde', 'barra não acompanhou o painel')
+    page.select_option('#esc-skin-barra', 'nenhuma')
     ok(page.get_attribute('#esc-palco', 'data-skin') == 'nenhuma', 'não desligou')
     ok(not page.is_visible('.esc-maq-corpo'), 'corpo continuou na tela')
 

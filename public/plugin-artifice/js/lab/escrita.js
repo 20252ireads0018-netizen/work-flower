@@ -82,7 +82,7 @@ function aplicarMesa() {
     palco.classList.toggle('maquina', !!mesa.maquina);
     // skin de máquina de escrever: muda só o visual (papel, tipos e o corpo da máquina), o texto continua o mesmo
     palco.dataset.skin = ['maquina', 'maquina-verde', 'maquina-vermelha'].includes(mesa.skin) ? mesa.skin : 'nenhuma';
-    $('esc-bt-skin')?.classList.toggle('ativo', palco.dataset.skin !== 'nenhuma');
+    if ($('esc-skin-barra')) $('esc-skin-barra').value = palco.dataset.skin;
     // campos do painel
     const campos = { 'esc-skin': mesa.skin, 'esc-papel': mesa.papel, 'esc-fundo': mesa.fundo, 'esc-fonte': mesa.fonte, 'esc-tamanho': tam, 'esc-entrelinha': lh,
         'esc-largura': mesa.largura, 'esc-meta-n': mesa.meta, 'esc-som': mesa.som, 'esc-volume': mesa.volume, 'esc-insp-modo': mesa.insp.modo,
@@ -119,7 +119,7 @@ function mudarMesa(alteracao, { projeto = true } = {}) {
 const ligarCampo = (id, chave, conv = (v) => v, evento = 'input') => $(id).addEventListener(evento, (e) => mudarMesa((m) => { m[chave] = conv(e.target.value); }));
 ligarCampo('esc-papel', 'papel', String, 'change');
 ligarCampo('esc-skin', 'skin', String, 'change');
-$('esc-bt-skin')?.addEventListener('click', () => mudarMesa((m) => { m.skin = m.skin && m.skin !== 'nenhuma' ? 'nenhuma' : 'maquina'; }));
+$('esc-skin-barra')?.addEventListener('change', (e) => mudarMesa((m) => { m.skin = e.target.value; }));
 ligarCampo('esc-fundo', 'fundo', String, 'change');
 ligarCampo('esc-fonte', 'fonte', String, 'change');
 ligarCampo('esc-tamanho', 'tamanho', Number);
