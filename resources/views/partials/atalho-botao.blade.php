@@ -15,7 +15,8 @@
                 if (t) nome = nome + ' · ' + t;
             }
         } catch (e) { /* outra origem: usa esta página */ }
-        open(@json(route('atalho')) + '?u=' + encodeURIComponent(alvo) + '&n=' + encodeURIComponent(nome), '_blank');
+        if (window.wfCriarAtalho) wfCriarAtalho(alvo, nome);
+        else open(@json(route('atalho')) + '?u=' + encodeURIComponent(alvo) + '&n=' + encodeURIComponent(nome), '_blank');
     };
 })();
 </script>

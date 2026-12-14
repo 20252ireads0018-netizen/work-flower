@@ -1425,6 +1425,11 @@
                 <p class="text-xs texto-2" x-show="!temQuadro">Disponível nas páginas com quadro: Corpo, Mente, Carteira e Diverso.</p>
             </div>
 
+            <a href="{{ route('atalhos') }}" class="cartao p-3 flex items-center gap-3 text-sm" style="text-decoration:none">
+                <span class="text-xl" aria-hidden="true">📌</span>
+                <span class="flex-1"><b>Atalhos na tela</b><br><span class="texto-2">Ícone no computador ou celular que abre direto uma aba ou um cartão (ex.: quadro de hábitos).</span></span>
+            </a>
+
             <div class="space-y-3" style="border-top: 1px solid var(--linha); padding-top: 1rem">
                 <div class="flex items-center justify-between gap-2">
                     <p class="font-semibold text-sm">Teclas de atalho</p>

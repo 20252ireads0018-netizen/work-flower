@@ -93,6 +93,7 @@ Route::middleware(['auth', 'throttle:60,1'])->controller(AtalhoController::class
     Route::get('/atalhos', 'lista')->name('atalhos');
     Route::get('/atalho/manifesto', 'manifesto')->name('atalho.manifesto');
     Route::get('/atalho/arquivo', 'arquivo')->name('atalho.arquivo');
+    Route::delete('/atalhos/meus', 'esquecer')->name('atalhos.esquecer');
 });
 
 // Work Flower como app instalável (PWA): manifesto, service worker e página "sem conexão".

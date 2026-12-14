@@ -31,4 +31,14 @@ class AtalhosTest extends TestCase
         $alvo = parse_url(route('areas.show', 'corpo'), PHP_URL_PATH).'?aba=treino&foco=12';
         $this->actingAs($u)->get(route('atalho', ['u' => $alvo, 'n' => 'Hábitos · Corpo']))->assertOk()->assertSee('Hábitos');
     }
+
+    public function test_atalho_criado_entra_em_meus_atalhos_e_sai(): void
+    {
+        $u = User::factory()->create();
+        $alvo = parse_url(route('areas.show', 'corpo'), PHP_URL_PATH).'?aba=treino&foco=12';
+        $this->actingAs($u)->get(route('atalho.arquivo', ['u' => $alvo, 'n' => 'Quadro de hábitos']))->assertOk();
+        $this->actingAs($u)->get(route('atalhos'))->assertSee('Meus atalhos')->assertSee('Quadro de hábitos');
+        $this->actingAs($u)->delete(route('atalhos.esquecer'), ['u' => $alvo])->assertRedirect(route('atalhos'));
+        $this->actingAs($u)->get(route('atalhos'))->assertDontSee('Meus atalhos');
+    }
 }

@@ -34,6 +34,31 @@ class AtalhoController extends Controller
         return Str::limit($n !== '' ? $n : 'Work Flower', 40, '');
     }
 
+    /** Guarda o atalho criado em "Meus atalhos" (preferências da conta, chave atalhosTela): os últimos 12, sem repetir. */
+    public static function lembrar(Request $request): void
+    {
+        $u = $request->user();
+        $caminho = (string) $request->query('u');
+        if (! $u || $caminho === '') return;
+        $prefs = PreferenciasController::de($u->id);
+        $lista = array_values(array_filter((array) ($prefs['atalhosTela'] ?? []), fn ($a) => is_array($a) && ($a['u'] ?? '') !== $caminho));
+        array_unshift($lista, ['u' => $caminho, 'n' => self::nome($request->query('n'))]);
+        $prefs['atalhosTela'] = array_slice($lista, 0, 12);
+        \App\Models\CorpoDado::updateOrCreate(['user_id' => $u->id, 'chave' => PreferenciasController::CHAVE], ['valor' => json_encode($prefs, JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /** Tira um atalho de "Meus atalhos" (o ícone já criado no aparelho continua funcionando). */
+    public function esquecer(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $u = $request->user();
+        $caminho = (string) $request->input('u');
+        $prefs = PreferenciasController::de($u->id);
+        $prefs['atalhosTela'] = array_values(array_filter((array) ($prefs['atalhosTela'] ?? []), fn ($a) => is_array($a) && ($a['u'] ?? '') !== $caminho));
+        \App\Models\CorpoDado::updateOrCreate(['user_id' => $u->id, 'chave' => PreferenciasController::CHAVE], ['valor' => json_encode($prefs, JSON_UNESCAPED_UNICODE)]);
+
+        return redirect()->route('atalhos');
+    }
+
     /** Página "Atalhos na tela": todas as áreas e telas principais, um clique para criar o atalho de cada uma. */
     public function lista(Request $request): View
     {
@@ -51,13 +76,22 @@ class AtalhoController extends Controller
             $it['atalho'] = route('atalho', ['u' => $caminho, 'n' => $it['nome']]);
         }
 
-        return view('atalhos', ['itens' => $itens]);
+        $meus = [];
+        foreach ((array) (PreferenciasController::de($u->id)['atalhosTela'] ?? []) as $a) {
+            $c = (string) ($a['u'] ?? '');
+            if ($c === '' || ! str_starts_with($c, '/') || str_starts_with($c, '//')) continue;
+            $meus[] = ['nome' => self::nome($a['n'] ?? ''), 'caminho' => $c, 'url' => url(substr($c, strlen($base)) ?: '/'),
+                'atalho' => route('atalho', ['u' => $c, 'n' => $a['n'] ?? ''])];
+        }
+
+        return view('atalhos', ['itens' => $itens, 'meus' => $meus]);
     }
 
     public function pagina(Request $request): View
     {
         $alvo = self::destino($request->query('u'));
         $nome = self::nome($request->query('n'));
+        self::lembrar($request);
 
         return view('atalho', [
             'alvo' => $alvo,
@@ -92,6 +126,7 @@ class AtalhoController extends Controller
     {
         $alvo = self::destino($request->query('u'));
         $nome = self::nome($request->query('n'));
+        self::lembrar($request);
         $txt = "[InternetShortcut]\r\nURL={$alvo}\r\nIconFile=".asset('icons/work-flower.ico')."\r\nIconIndex=0\r\n";
 
         return response($txt, 200, [
