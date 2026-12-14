@@ -233,8 +233,23 @@
     /* ---------- na tela: janela flutuante por cima de tudo (Document Picture-in-Picture) ---------- */
     let janela = null;
     const cartao = document.querySelector('section[aria-label="Seu dia"]'), lugar = document.createComment('ez');
-    $('ez-flutuar').onclick = async () => {
+    // Com o app do computador conectado, "Pôr na tela" abre ele (escritorzinho://na-tela, app 2.1+): janela sem fundo,
+    // transparente, só com o escritorzinho e as palavras, por cima de tudo. Sem o app: janela do navegador (abaixo).
+    const temApp = () => (ini.computadores || []).length > 0 && /Windows/i.test(navigator.userAgent);
+    $('ez-flutuar').onclick = async (ev) => {
         if (janela) { janela.close(); return; }
+        if (temApp() && !ev.shiftKey) {
+            let saiu = false; const marca = () => { saiu = true; };
+            addEventListener('blur', marca, { once: true });
+            location.href = 'escritorzinho://na-tela';
+            $('ez-flutuar-dica').innerHTML = 'Abrindo o Escritorzinho na tela (sem fundo, por cima de tudo)… Não abriu? <a href="#" id="ez-janela-nav" class="underline">usar a janela do navegador</a> ou atualize o app.';
+            $('ez-janela-nav').onclick = e => { e.preventDefault(); abrirJanela(); };
+            setTimeout(() => removeEventListener('blur', marca), 2500);
+            return;
+        }
+        abrirJanela();
+    };
+    async function abrirJanela() {
         // dentro do bloco do Work Flower a página roda num iframe, e o Chrome só abre a janela por cima de tudo
         // a partir da página principal: pede pela janela de cima (mesmo site; o clique vale para ela também)
         let dono = window;
@@ -250,7 +265,7 @@
             $('ez-flutuar').textContent = 'Tirar da tela';
             janela.addEventListener('pagehide', () => { lugar.replaceWith(cartao); janela = null; $('ez-flutuar').textContent = 'Pôr na tela'; });
         } catch (e) { $('ez-flutuar-dica').textContent = 'Não consegui abrir a janela: ' + e.message; }
-    };
+    }
     /* ---------- aparência e meta ---------- */
     const dlg = $('ez-visual');
     $('ez-abrir-visual').onclick = () => {

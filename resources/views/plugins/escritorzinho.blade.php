@@ -98,7 +98,7 @@
                 <h2 class="titulo text-lg">Escritorzinho na sua tela</h2>
                 <p class="texto-2 text-sm">Ponha o escritorzinho numa janelinha que fica <b>por cima de tudo</b>: das outras abas, de outros programas e da área de trabalho. Ele mostra as palavras do dia e reage enquanto você escreve, sem baixar nada.</p>
                 <button type="button" class="btn !py-1.5 text-sm" id="ez-flutuar">Pôr na tela</button>
-                <p class="texto-2 text-xs" id="ez-flutuar-dica">Funciona no Chrome e no Edge do computador (e no app do Work Flower instalado por eles). A janela pode ser arrastada para qualquer canto e redimensionada.</p>
+                <p class="texto-2 text-xs" id="ez-flutuar-dica">Com o app do Escritorzinho instalado no Windows, ele aparece sem fundo, só ele e as palavras, por cima de tudo. Sem o app, abre numa janela do Chrome ou do Edge. A janela pode ser arrastada para qualquer canto e redimensionada.</p>
             </div>
             <div class="space-y-1">
                 <h3 class="font-semibold">O que ele conta</h3>
