@@ -91,6 +91,7 @@
     <button class="btn" data-f="lapis" title="Lápis (P): traço fino e firme">✏️</button>
     <button class="btn" data-f="marca" title="Marca-texto (H): translúcido">🖍</button>
     <button class="btn" data-f="borracha" title="Borracha (E)">⌫</button>
+    <button class="btn" data-f="borrar" title="Borrar (U): desfoca onde você passar (o tamanho define a área)">🌫</button>
     <button class="btn" data-f="balde" title="Balde (G): pinta a área">🪣</button>
     <button class="btn" data-f="laco" title="Laço (L): contorne para selecionar; depois mova, aumente, copie ou apague">➰</button>
     <button class="btn" data-f="linha" title="Linha (Shift: ângulos de 15°)">／</button>
@@ -117,10 +118,22 @@
     <input type="color" id="cor" value="#111111" style="width:100%;height:2rem;border:0;background:none">
     <label>Tamanho <span id="tamTxt">8</span> px</label><input type="range" id="tam" min="1" max="120" value="8">
     <label>Opacidade <span id="opTxt">100</span>%</label><input type="range" id="op" min="5" max="100" value="100">
+    <label>Tipo de pincel</label>
+    <select id="tipoPincel" class="campo" style="width:100%">
+      <option value="macio">Macio (pressão)</option><option value="nanquim">Caneta nanquim (velocidade)</option>
+      <option value="caligrafia">Caligrafia (ponta chata)</option><option value="aerografo">Aerógrafo (spray)</option>
+      <option value="giz">Giz / carvão (textura)</option><option value="aquarela">Aquarela (manchas suaves)</option>
+    </select>
     <label>Suavizar traço</label><input type="range" id="suave" min="0" max="10" value="4">
     <label><input type="checkbox" id="preencher"> Preencher formas</label>
     <h3 style="margin-top:.8rem;display:flex;justify-content:space-between">Camadas <span><button class="btn" id="camMais" type="button" style="padding:.05rem .4rem">+</button></span></h3>
     <div id="camadas"></div>
+    <label>Modo da camada (iluminação)</label>
+    <select id="camModo" class="campo" style="width:100%">
+      <option value="normal">Normal</option><option value="screen">Luz (clarear)</option><option value="lighter">Luz forte (somar)</option>
+      <option value="brilho">Brilho (luz que irradia)</option><option value="multiply">Sombra (multiplicar)</option>
+      <option value="overlay">Sobrepor (contraste)</option><option value="color-dodge">Cor brilhante</option>
+    </select>
     <label>Opacidade da camada</label><input type="range" id="camOp" min="0" max="100" value="100">
     <div style="display:flex;gap:.25rem;margin-top:.3rem;flex-wrap:wrap"><button class="btn" id="camCima" type="button" title="Subir camada">↑</button><button class="btn" id="camBaixo" type="button" title="Descer camada">↓</button><button class="btn" id="camJuntar" type="button" title="Juntar com a de baixo">Juntar</button><button class="btn" id="camApagar" type="button" title="Apagar camada">Apagar</button></div>
     <h3 style="margin-top:.8rem">Projeto</h3>
@@ -237,7 +250,18 @@
         ctx.globalAlpha = .28 / d; ctx.drawImage(t, 0, 0); ctx.globalAlpha = 1;
       }
     }
-    camadas.forEach((c, i) => { if (!c.vis) return; ctx.globalAlpha = c.op; ctx.drawImage(quadros[qi].c[i], 0, 0); ctx.globalAlpha = 1; });
+    camadas.forEach((c, i) => { if (!c.vis) return; desenharCamada(ctx, c, quadros[qi].c[i]); });
+  }
+  // modos de camada para iluminação: luz, sombra, sobrepor e "brilho" (a camada irradia um halo desfocado)
+  function desenharCamada(ctx, c, tela) {
+    ctx.save(); ctx.globalAlpha = c.op;
+    const m = c.modo || 'normal';
+    if (m === 'brilho') {
+      ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(' + Math.max(6, Math.round(W / 70)) + 'px)'; ctx.drawImage(tela, 0, 0);
+      ctx.filter = 'blur(' + Math.max(2, Math.round(W / 220)) + 'px)'; ctx.drawImage(tela, 0, 0); ctx.filter = 'none';
+      ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(tela, 0, 0);
+    } else { ctx.globalCompositeOperation = m === 'normal' ? 'source-over' : m; ctx.drawImage(tela, 0, 0); }
+    ctx.restore();
   }
   function desenharCobrindo(ctx, img) { const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s; ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
   function render() { compor(bx, q, cebola && !tocando); sobreRender(); }
@@ -284,7 +308,7 @@
     if (ferr === 'laco') { lacoDown(e, x, y); return; }
     if (!camadas[cam].vis) { aviso('Esta camada está escondida.'); return; }
     guardar();
-    traco = { pts: [[x, y, e.pressure || .5]], f: ferr, ini: [x, y], tmp: novaTela(W, H) };
+    traco = { pts: [[x, y, e.pressure || .5, performance.now()]], f: ferr, tipo: $('tipoPincel').value, ini: [x, y], tmp: novaTela(W, H) };
   });
   sobre.addEventListener('pointermove', (e) => {
     if (ferr === 'laco' && !traco) return lacoMove(e);
@@ -294,7 +318,7 @@
     const [x, y] = pontoDe(e), ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     if (['linha', 'ret', 'elipse'].includes(traco.f)) { traco.fim = [x, y, e.shiftKey]; desenharTraco(); return; }
     const k = +$('suave').value / 12;
-    for (const c of ev) { const [cx, cy] = pontoDe(c), u = traco.pts[traco.pts.length - 1]; traco.pts.push([u[0] + (cx - u[0]) * (1 - k), u[1] + (cy - u[1]) * (1 - k), c.pressure || .5]); }
+    for (const c of ev) { const [cx, cy] = pontoDe(c), u = traco.pts[traco.pts.length - 1]; traco.pts.push([u[0] + (cx - u[0]) * (1 - k), u[1] + (cy - u[1]) * (1 - k), c.pressure || .5, c.timeStamp || performance.now()]); }
     desenharTraco();
   });
   sobre.addEventListener('pointerup', (e) => {
@@ -302,9 +326,48 @@
     if (!traco) return; const t = traco; traco = null;
     if (t.pan) return;
     desenharTraco(t);
+    if (t.f === 'borrar') { borrar(t.tmp); mudou(); render(); return; }
     const cx = ctxCam(); cx.save(); if (t.f === 'borracha') cx.globalCompositeOperation = 'destination-out'; cx.drawImage(t.tmp, 0, 0); cx.restore();
     mudou(); render();
   });
+  // borrar: a camada desfocada só onde o traço passou (máscara)
+  function borrar(mascara) {
+    const camT = quadros[q].c[cam], r = Math.max(2, Math.round(+$('tam').value / 3));
+    const b = novaTela(W, H), bc = b.getContext('2d'); bc.filter = 'blur(' + r + 'px)'; bc.drawImage(camT, 0, 0); bc.filter = 'none';
+    bc.globalCompositeOperation = 'destination-in'; bc.drawImage(mascara, 0, 0);
+    const cx = camT.getContext('2d'); cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.drawImage(mascara, 0, 0); cx.restore();
+    cx.drawImage(b, 0, 0);
+  }
+  // pincéis com textura: carimbos ao longo do traço
+  function pincelEspecial(c, t) {
+    const p = t.pts, tam = +$('tam').value, rnd = (a) => (Math.random() * 2 - 1) * a;
+    c.globalAlpha = 1; c.fillStyle = c.strokeStyle = corAtual;
+    if (t.tipo === 'nanquim') { // fino quando rápido, grosso quando devagar
+      for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), dt = Math.max(1, (p[i][3] || 0) - (p[i - 1][3] || 0)), v = d / dt;
+        c.lineWidth = Math.max(.6, tam * Math.min(1.3, 1.2 / (1 + v * 1.6)) * (0.5 + p[i][2])); c.lineCap = 'round'; c.beginPath(); c.moveTo(p[i - 1][0], p[i - 1][1]); c.lineTo(p[i][0], p[i][1]); c.stroke(); }
+      return;
+    }
+    if (t.tipo === 'caligrafia') { // ponta chata a 45°
+      const ang = -Math.PI / 4, dx = Math.cos(ang) * tam / 2, dy = Math.sin(ang) * tam / 2;
+      for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]]; c.beginPath(); c.moveTo(a[0] - dx, a[1] - dy); c.lineTo(a[0] + dx, a[1] + dy); c.lineTo(b[0] + dx, b[1] + dy); c.lineTo(b[0] - dx, b[1] - dy); c.closePath(); c.fill(); }
+      return;
+    }
+    // carimbos espaçados
+    const passo = t.tipo === 'aerografo' ? Math.max(1, tam / 6) : t.tipo === 'aquarela' ? Math.max(2, tam / 3) : Math.max(1, tam / 5);
+    let resto = 0;
+    const carimbo = (x, y, pr) => {
+      if (t.tipo === 'aerografo') { for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * tam * (0.6 + pr * .6); c.globalAlpha = .35; c.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.2, 1.2); } }
+      else if (t.tipo === 'giz') { for (let k = 0; k < 10; k++) { c.globalAlpha = .25 + Math.random() * .5; const s = .8 + Math.random() * 1.8; c.fillRect(x + rnd(tam / 2), y + rnd(tam / 2), s, s); } }
+      else { const g = c.createRadialGradient(x, y, 0, x, y, tam); g.addColorStop(0, corAtual + '22'); g.addColorStop(1, corAtual + '00'); c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(x + rnd(tam * .15), y + rnd(tam * .15), tam * (0.8 + pr * .5), 0, 6.283); c.fill(); c.fillStyle = corAtual; }
+    };
+    carimbo(p[0][0], p[0][1], p[0][2]);
+    for (let i = 1; i < p.length; i++) {
+      const [a, b] = [p[i - 1], p[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let s = passo - resto;
+      while (s <= d) { const f = s / d; carimbo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, b[2]); s += passo; }
+      resto = d - (s - passo);
+    }
+  }
   function desenharTraco(t = traco) {
     const c = t.tmp.getContext('2d'); c.clearRect(0, 0, W, H); c.save();
     if (['linha', 'ret', 'elipse'].includes(t.f)) {
@@ -323,6 +386,8 @@
       if (t.f === 'borracha') { c.globalCompositeOperation = 'source-over'; c.strokeStyle = c.fillStyle = '#000'; }
       const a = c.globalAlpha; c.globalAlpha = 1;
       if (p.length === 1) { c.beginPath(); c.arc(p[0][0], p[0][1], c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+      else if (t.f === 'pincel' && t.tipo && t.tipo !== 'macio') { pincelEspecial(c, t); }
+      else if (t.f === 'borrar') { c.globalAlpha = .9; c.strokeStyle = c.fillStyle = '#000'; c.lineWidth = +$('tam').value * 2; c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]); c.stroke(); t.alfa = .25; c.restore(); compor(bx, q, cebola); bx.save(); bx.globalAlpha = .25; bx.drawImage(t.tmp, 0, 0); bx.restore(); return; }
       else if (t.f === 'pincel') {
         for (let i = 1; i < p.length; i++) { estiloTraco(c, 'pincel', p[i][2]); c.globalAlpha = 1; c.beginPath(); const m0 = i > 1 ? [(p[i - 2][0] + p[i - 1][0]) / 2, (p[i - 2][1] + p[i - 1][1]) / 2] : p[0]; const m1 = [(p[i - 1][0] + p[i][0]) / 2, (p[i - 1][1] + p[i][1]) / 2]; c.moveTo(m0[0], m0[1]); c.quadraticCurveTo(p[i - 1][0], p[i - 1][1], m1[0], m1[1]); c.stroke(); }
       } else { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); }
@@ -336,7 +401,7 @@
     bx.drawImage(t.tmp, 0, 0); bx.restore();
     if (t.alfa !== undefined && t.alfa < 1) { const c2 = t.tmp.getContext('2d'); const d = novaTela(W, H), dx = d.getContext('2d'); dx.globalAlpha = t.alfa; dx.drawImage(t.tmp, 0, 0); c2.clearRect(0, 0, W, H); c2.drawImage(d, 0, 0); t.alfa = 1; }
   }
-  function previaBorracha(tmp) { bx.clearRect(0, 0, W, H); if (fundo.cor) { bx.fillStyle = fundo.cor; bx.fillRect(0, 0, W, H); } if (fundo.imgEl) desenharCobrindo(bx, fundo.imgEl); camadas.forEach((c, i) => { if (c.vis) { bx.globalAlpha = c.op; bx.drawImage(i === cam ? tmp : quadros[q].c[i], 0, 0); bx.globalAlpha = 1; } }); }
+  function previaBorracha(tmp) { bx.clearRect(0, 0, W, H); if (fundo.cor) { bx.fillStyle = fundo.cor; bx.fillRect(0, 0, W, H); } if (fundo.imgEl) desenharCobrindo(bx, fundo.imgEl); camadas.forEach((c, i) => { if (c.vis) desenharCamada(bx, c, i === cam ? tmp : quadros[q].c[i]); }); }
 
   function balde(x, y) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -467,7 +532,9 @@
       box.appendChild(d);
     }
     $('camOp').value = Math.round(camadas[cam].op * 100);
+    $('camModo').value = camadas[cam].modo || 'normal';
   }
+  $('camModo').onchange = () => { camadas[cam].modo = $('camModo').value; alterado = true; render(); };
   $('camOp').oninput = () => { camadas[cam].op = +$('camOp').value / 100; alterado = true; render(); };
   $('camMais').onclick = () => { if (camadas.length >= 10) return aviso('Até 10 camadas.'); camadas.splice(cam + 1, 0, { nome: 'Camada ' + (camadas.length + 1), vis: true, op: 1 }); quadros.forEach((f) => { f.c.splice(cam + 1, 0, novaTela(W, H)); f.url.splice(cam + 1, 0, ''); }); cam++; alterado = true; tudo(); };
   $('camApagar').onclick = () => { if (camadas.length === 1) return aviso('A animação precisa de pelo menos uma camada.'); if (!confirm('Apagar a camada “' + camadas[cam].nome + '” em todos os quadros?')) return; camadas.splice(cam, 1); quadros.forEach((f) => { f.c.splice(cam, 1); f.url.splice(cam, 1); }); cam = Math.max(0, cam - 1); hist = []; futuro = []; alterado = true; tudo(); };
@@ -678,7 +745,7 @@
     if (c && k === 'v') { e.preventDefault(); return selAcao('colar'); }
     if (k === ' ') { e.preventDefault(); if (!e.repeat) { if (ferr === 'mao') return; espaco = true; sobre.style.cursor = 'grab'; } return; }
     if (c) return;
-    const m = { b: 'pincel', p: 'lapis', h: 'marca', e: 'borracha', g: 'balde', l: 'laco', t: 'texto', i: 'conta' }[k];
+    const m = { b: 'pincel', p: 'lapis', h: 'marca', e: 'borracha', u: 'borrar', g: 'balde', l: 'laco', t: 'texto', i: 'conta' }[k];
     if (m) return ferramenta(m);
     if (k === ',') irPara(q - 1); else if (k === '.') irPara(q + 1); else if (k === 'n') $('qNovo').click(); else if (k === 'd') $('qDup').click(); else if (k === 'enter') tocando ? parar() : tocar();
     else if (k === '[') { $('tam').value = Math.max(1, +$('tam').value - 2); $('tamTxt').textContent = $('tam').value; } else if (k === ']') { $('tam').value = Math.min(120, +$('tam').value + 2); $('tamTxt').textContent = $('tam').value; }
