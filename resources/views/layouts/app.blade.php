@@ -110,7 +110,7 @@
     }
 @endphp
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-atalho="{{ route('atalho') }}">
 <head><meta charset="utf-8">
     <meta name="downloads-registrar-url" content="{{ \Illuminate\Support\Facades\Route::has('downloads.registrar') ? route('downloads.registrar') : '' }}">
     <meta name="plano-teste-ate" content="{{ \App\Support\Planos::testeAte(auth()->user())?->toIso8601String() }}">
@@ -838,6 +838,8 @@
     {{-- tradução da interface (public/js/i18n.js + public/i18n/*.json) --}}
     <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
     <style>select[data-wf-idioma] option{color:#111;background:#fff}</style>
+    <script src="{{ asset('js/atalho-foco.js') }}?v={{ @filemtime(public_path('js/atalho-foco.js')) }}" defer></script>
+    <style>.wf-foco-atalho{outline:3px solid var(--marca,#f59e0b)!important;outline-offset:3px;box-shadow:0 0 0 8px color-mix(in srgb,var(--marca,#f59e0b) 30%,transparent)!important;transition:outline-color .3s}</style>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'wf-em-cartao' : '' }}">
 @if (config('monitor.ambiente') === 'staging')
@@ -921,6 +923,10 @@
                             Importar / exportar
                         </button>
 
+                        <a href="{{ route('atalhos') }}" class="menu-item" role="menuitem">
+                            <span class="w-4 h-4 shrink-0 text-center leading-4" aria-hidden="true">📌</span>
+                            Atalhos na tela
+                        </a>
                         @if (\Illuminate\Support\Facades\Route::has('automacoes.index'))
                             <a href="{{ route('automacoes.index') }}" class="menu-item" role="menuitem">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M10 8l-2 2 2 2m4-4l2 2-2 2"/></svg>

@@ -16,6 +16,10 @@
 
         {{ $acoes ?? '' }}
 
+        {{-- 📌 atalho no computador/celular que abre esta aba já com este cartão em destaque (js/atalho-foco.js) --}}
+        <button type="button" class="mini-btn" title="Atalho na tela para este cartão" aria-label="Criar atalho na tela para este cartão"
+                @click="window.wfAtalhoCartao && wfAtalhoCartao($el, {{ $sec }}, {{ $bid }})">📌</button>
+
         @if ($fixo)
             {{-- Cartões fixos: guardam uma cópia (tabela, texto ou imagem) na biblioteca. Os blocos livres têm o próprio botão. --}}
             <button type="button" class="mini-btn" title="Salvar na biblioteca" aria-label="Salvar na biblioteca" @click="guardarCartao($el)">

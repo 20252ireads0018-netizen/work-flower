@@ -34,6 +34,26 @@ class AtalhoController extends Controller
         return Str::limit($n !== '' ? $n : 'Work Flower', 40, '');
     }
 
+    /** Página "Atalhos na tela": todas as áreas e telas principais, um clique para criar o atalho de cada uma. */
+    public function lista(Request $request): View
+    {
+        $u = $request->user();
+        $itens = [['nome' => 'Painel', 'url' => route('painel'), 'icone' => '🏠']];
+        foreach (\App\Support\AreasConta::lista($u, true) as $a) {
+            $itens[] = ['nome' => $a['nome'], 'url' => $a['url'], 'icone' => '🗂'];
+        }
+        foreach ([['flower', 'Meu Flower', '🌸'], ['plugins.index', 'Plugins', '🧩'], ['biblioteca.index', 'Biblioteca', '📚']] as [$r, $n, $i]) {
+            if (\Illuminate\Support\Facades\Route::has($r)) $itens[] = ['nome' => $n, 'url' => route($r), 'icone' => $i];
+        }
+        $base = rtrim(parse_url(url('/'), PHP_URL_PATH) ?: '', '/');
+        foreach ($itens as &$it) {
+            $caminho = (parse_url($it['url'], PHP_URL_PATH) ?: '/').(($q = parse_url($it['url'], PHP_URL_QUERY)) ? '?'.$q : '');
+            $it['atalho'] = route('atalho', ['u' => $caminho, 'n' => $it['nome']]);
+        }
+
+        return view('atalhos', ['itens' => $itens]);
+    }
+
     public function pagina(Request $request): View
     {
         $alvo = self::destino($request->query('u'));

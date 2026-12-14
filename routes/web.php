@@ -90,6 +90,7 @@ Route::view('/contato', 'publico.contato')->name('contato');
 // Atalho para uma tela de plugin na área de trabalho / tela inicial (cada um vira um app próprio)
 Route::middleware(['auth', 'throttle:60,1'])->controller(AtalhoController::class)->group(function () {
     Route::get('/atalho', 'pagina')->name('atalho');
+    Route::get('/atalhos', 'lista')->name('atalhos');
     Route::get('/atalho/manifesto', 'manifesto')->name('atalho.manifesto');
     Route::get('/atalho/arquivo', 'arquivo')->name('atalho.arquivo');
 });
