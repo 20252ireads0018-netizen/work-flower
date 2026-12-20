@@ -24,25 +24,27 @@
   header .sep { width: 1px; height: 1.4rem; background: var(--linha); margin: 0 .15rem; }
   .pequeno { font-size: .78rem; color: var(--tinta2); }
   main { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 15.5rem; min-height: 0; }
-  @media (max-width: 860px) { main { grid-template-columns: 9.5rem 1fr; } aside.dir { display: none; } }
+  @media (max-width: 860px) { main { grid-template-columns: 10rem minmax(0, 1fr); } aside.dir { display: none; } }
   /* janela pequena: barra numa linha só (rola para o lado), sem os botões menos usados nem a ajuda */
   @media (max-width: 700px), (max-height: 560px) {
     header { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .3rem .4rem; gap: .25rem; }
     header::-webkit-scrollbar { display: none; }
     header .sep, #duplicar, #ajustar, #grade, #rota, #svgBt, #novo, #salvo, #zoomTxt { display: none; }
     #titulo { width: 8rem !important; } #tipo { max-width: 9rem; }
-    main { grid-template-columns: 7.5rem 1fr; }
+    main { grid-template-columns: 8.5rem minmax(0, 1fr); }
     aside .dica { display: none; }
     .paleta button { font-size: .76rem; padding: .25rem .35rem; }
   }
-  aside { padding: .55rem; overflow: auto; border-right: 1px solid var(--linha); }
+  aside { padding: .55rem; overflow-y: auto; overflow-x: hidden; min-width: 0; border-right: 1px solid var(--linha); }
   aside.dir { border-right: 0; border-left: 1px solid var(--linha); }
   aside h3 { margin: .3rem 0 .4rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta2); }
   .paleta { display: grid; gap: .25rem; }
   .paleta button { text-align: left; background: var(--painel); border: 1px solid var(--linha); border-radius: .45rem; padding: .32rem .45rem; cursor: grab; font-size: .84rem; }
   .paleta button:hover { border-color: var(--cor); }
-  .lig { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; }
-  .lig button { font-size: .74rem; padding: .28rem .3rem; text-align: center; }
+  /* os nomes das ligações nunca passam da coluna: duas colunas só quando cabem (~5rem cada), senão uma */
+  .lig { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr)); gap: .25rem; }
+  .lig button { font-size: .74rem; padding: .28rem .3rem; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .paleta button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #palco { position: relative; overflow: hidden; background: #0f131b; touch-action: none; }
   #palco.grade { background-image: radial-gradient(#2a3140 1px, transparent 1px); background-size: 20px 20px; }
   svg#svg { width: 100%; height: 100%; display: block; user-select: none; }
@@ -372,7 +374,7 @@
   function montarPaleta() {
     const p = $('paleta'); p.innerHTML = '';
     for (const k of PALETA[doc.tipo]) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = EL[k].nome; b.draggable = true;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = EL[k].nome; b.title = EL[k].nome; b.draggable = true;
       b.ondragstart = (e) => e.dataTransfer.setData('text/wf-uml', k);
       b.onclick = () => { const r = $('palco').getBoundingClientRect(); adicionar(k, (r.width / 2 - px) / zoom - EL[k].w / 2 + (Math.random() * 40 - 20), (r.height / 2 - py) / zoom - EL[k].h / 2 + (Math.random() * 40 - 20)); };
       p.appendChild(b);
@@ -380,7 +382,7 @@
     const l = $('ligs'); l.innerHTML = '';
     if (!LIGS_DE[doc.tipo].includes(ligTipo)) ligTipo = LIGS_DE[doc.tipo][0];
     for (const k of LIGS_DE[doc.tipo]) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (k === ligTipo ? ' on' : ''); b.textContent = LIG[k].nome;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (k === ligTipo ? ' on' : ''); b.textContent = LIG[k].nome; b.title = LIG[k].nome;
       b.onclick = () => { ligTipo = k; if (sel && sel.tipo === 'lig') { guardar(); doc.ligacoes.find((x) => x.id === sel.id).tipo = k; mudou(); render(); } montarPaleta(); };
       l.appendChild(b);
     }

@@ -41,12 +41,13 @@
   .vazio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tinta2); text-align: center; padding: 20px; }
   .vazio .sug { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
   body.cartao .barra .opc { display: none; }
-  @media (max-width: 520px) { .aba { min-width: 70px; } .barra .opc { display: none; } }
+  @media (max-width: 520px) { .aba { min-width: 70px; } .barra .opc:not(#sair) { display: none; } }
 </style>
 </head>
 <body class="{{ $cartao ? 'cartao' : '' }}">
 <div class="abas" id="abas" role="tablist"></div>
 <form class="barra" id="barra" autocomplete="off">
+  <a class="bt opc" id="sair" href="{{ route('plugins.index') }}" target="_top" title="Sair do Navegador" style="text-decoration:none;display:inline-flex;align-items:center">← Sair</a>
   <button type="button" class="bt" id="recarregar" title="Recarregar">↻</button>
   <input id="endereco" type="text" inputmode="url" placeholder="Digite um endereço ou cole um link do YouTube, Google Docs, Tinkercad…" aria-label="Endereço">
   <button type="button" class="bt" id="janela" title="Abrir esta aba numa janela do navegador">↗</button>
