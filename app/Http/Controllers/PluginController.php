@@ -78,6 +78,7 @@ class PluginController extends Controller
         }
 
         DB::table('plugins_usuario')->insertOrIgnore(['user_id' => $u->id, 'plugin' => $plugin, 'instalado_em' => now()]);
+        \App\Support\Plugins::esquecer($u->id);
         // guarda a marca do app pelo servidor também (sem criptografia; está na lista de exceções do bootstrap/app.php)
         Cookie::queue(cookie(Plugins::COOKIE_APP, '1', 60 * 24 * 365, '/', null, $request->secure(), false, false, 'lax'));
 
@@ -94,6 +95,7 @@ class PluginController extends Controller
         $u = $request->user();
         if (Plugins::tabelasProntas()) {
             DB::table('plugins_usuario')->where('user_id', $u->id)->whereIn('plugin', $plugin === 'mesa-escrita' ? ['mesa-escrita', 'inspiracao'] : [$plugin])->delete();
+            \App\Support\Plugins::esquecer($u->id);
         }
         $n = \App\Support\Recepcao::contarCartoes($u, $plugin);
         if ($valor = \App\Support\Recepcao::removerDoWorkflow($u, $plugin)) {

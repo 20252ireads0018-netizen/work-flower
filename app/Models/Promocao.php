@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Promoção de um plano (admin em /admin/promocoes), de dois jeitos:
@@ -58,7 +57,7 @@ class Promocao extends Model
 
         return $tem ??= (function () {
             try {
-                return Schema::hasColumn('promocoes', 'janela_horas');
+                return \App\Support\Esquema::temColuna('promocoes', 'janela_horas');
             } catch (\Throwable $e) {
                 return false;
             }
@@ -152,7 +151,7 @@ class Promocao extends Model
 
         return $tem ??= (function () {
             try {
-                return Schema::hasColumn('promocoes', 'vitalicio');
+                return \App\Support\Esquema::temColuna('promocoes', 'vitalicio');
             } catch (\Throwable $e) {
                 return false;
             }

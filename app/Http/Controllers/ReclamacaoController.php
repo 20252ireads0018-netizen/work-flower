@@ -6,7 +6,6 @@ use App\Models\Reclamacao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -20,7 +19,7 @@ class ReclamacaoController extends Controller
     private static function pronto(): bool
     {
         try {
-            return Schema::hasTable('reclamacoes');
+            return \App\Support\Esquema::temTabela('reclamacoes');
         } catch (\Throwable) {
             return false;
         }

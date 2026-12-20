@@ -236,10 +236,22 @@ class Versoes
         } catch (\Throwable $e) {
             $avisos[] = 'As migrações falharam: '.$e->getMessage();
         }
-        foreach (['view:clear', 'config:clear', 'route:clear', 'cache:clear'] as $c) {
+        foreach (['view:clear', 'config:clear', 'route:clear', 'event:clear', 'cache:clear'] as $c) {
             try {
                 Artisan::call($c);
             } catch (\Throwable) {
+            }
+        }
+        \App\Support\Esquema::esquecer();
+        // Rotas, eventos e telas já compilados: na hospedagem, ler e montar os ~20 arquivos de rotas e conferir cada
+        // .blade a cada visita era boa parte do tempo das páginas. A configuração fica sem cache de propósito, para
+        // uma mudança no .env valer na hora. Se algum falhar, o site segue funcionando sem aquele cache.
+        foreach (['route:cache', 'event:cache', 'view:cache'] as $c) {
+            try {
+                Artisan::call($c);
+            } catch (\Throwable $e) {
+                Artisan::call(str_replace(':cache', ':clear', $c));
+                $avisos[] = $c.' falhou: '.mb_substr($e->getMessage(), 0, 200);
             }
         }
         if (function_exists('opcache_reset')) {

@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Plugins do Work Flower: outros sistemas da Web-Sight dentro do Work Flower, como abas da conta.
@@ -68,7 +67,7 @@ class Plugins
 
         return $ok ??= (function () {
             try {
-                return Schema::hasTable('plugins_usuario') && Schema::hasTable('plugin_dados');
+                return Esquema::temTabela('plugins_usuario') && Esquema::temTabela('plugin_dados');
             } catch (\Throwable $e) {
                 return false;
             }
@@ -82,9 +81,24 @@ class Plugins
             return [];
         }
 
-        return DB::table('plugins_usuario')->where('user_id', $usuario->id)->orderBy('instalado_em')->orderBy('id')
+        // uma consulta por requisição (o menu, a tela e o middleware perguntam); quem grava chama esquecer()
+        $memo = 'wf.plugins.'.$usuario->id;
+        $req = request();
+        if ($req->attributes->has($memo)) {
+            return $req->attributes->get($memo);
+        }
+        $lista = DB::table('plugins_usuario')->where('user_id', $usuario->id)->orderBy('instalado_em')->orderBy('id')
             ->pluck('plugin')->map(fn ($p) => $p === 'inspiracao' ? 'mesa-escrita' : $p) // o Canto virou parte da Escrita
             ->filter(fn ($p) => self::existe($p))->unique()->values()->all();
+        $req->attributes->set($memo, $lista);
+
+        return $lista;
+    }
+
+    /** Depois de baixar ou tirar um plugin: a próxima leitura na mesma requisição vai ao banco. */
+    public static function esquecer(int $usuarioId): void
+    {
+        request()->attributes->remove('wf.plugins.'.$usuarioId);
     }
 
     /** Sem limite de plugins? (planos pagos e o teste grátis) */

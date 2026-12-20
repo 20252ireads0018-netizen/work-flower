@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -30,7 +29,7 @@ class MedirRequisicao
     private function gravar(Request $request, int $status, int $ms): void
     {
         try {
-            self::$pronto ??= Schema::hasTable('metricas_requisicoes');
+            self::$pronto ??= \App\Support\Esquema::temTabela('metricas_requisicoes');
             if (! self::$pronto || $request->is('up') || str_starts_with($request->path(), 'admin/monitor/dados')) {
                 return;
             }

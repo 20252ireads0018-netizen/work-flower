@@ -253,6 +253,7 @@ PS;
         if (Plugins::tabelasProntas()) {
             // conectar o app conta como ter o plugin (ele aparece no menu)
             \Illuminate\Support\Facades\DB::table('plugins_usuario')->insertOrIgnore(['user_id' => $u->id, 'plugin' => self::P, 'instalado_em' => now()]);
+            \App\Support\Plugins::esquecer($u->id);
         }
 
         return response()->json(['token' => $token, 'nome' => $u->name, 'email' => $u->email]);

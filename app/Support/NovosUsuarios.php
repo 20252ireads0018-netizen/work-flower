@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Aviso de contas novas no painel da administração. Guarda, por admin, o id da última conta já vista
@@ -22,7 +21,7 @@ class NovosUsuarios
 
     public static function vistoAte(User $admin): int
     {
-        if (Schema::hasTable('configuracoes')) {
+        if (Esquema::temTabela('configuracoes')) {
             $v = DB::table('configuracoes')->where('chave', self::chave($admin))->value('valor');
             if ($v !== null) return (int) $v;
         }
@@ -44,7 +43,7 @@ class NovosUsuarios
 
     public static function marcarVisto(User $admin): void
     {
-        if (! Schema::hasTable('configuracoes')) return;
+        if (! Esquema::temTabela('configuracoes')) return;
         DB::table('configuracoes')->updateOrInsert(['chave' => self::chave($admin)], [
             'valor' => (string) (int) User::max('id'),
             'updated_at' => now(),

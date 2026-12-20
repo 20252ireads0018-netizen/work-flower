@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\PixPagamento;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -34,7 +33,7 @@ class Pix
     {
         $salvo = [];
         try {
-            if (Schema::hasTable('configuracoes')) {
+            if (Esquema::temTabela('configuracoes')) {
                 $salvo = DB::table('configuracoes')->whereIn('chave', array_map(fn ($c) => "pix.$c", self::CAMPOS))
                     ->pluck('valor', 'chave')->all();
             }

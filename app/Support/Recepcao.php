@@ -93,6 +93,7 @@ class Recepcao
                     $instalados[] = $pl;
                 } elseif ($vagas > 0 && ! empty(Plugins::CATALOGO[$pl]['pronto'])) {
                     DB::table('plugins_usuario')->insertOrIgnore(['user_id' => $u->id, 'plugin' => $pl, 'instalado_em' => now()]);
+                    \App\Support\Plugins::esquecer($u->id);
                     $instalados[] = $pl;
                     $vagas--;
                 } else {

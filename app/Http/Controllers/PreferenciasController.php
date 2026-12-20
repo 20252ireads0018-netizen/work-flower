@@ -21,10 +21,18 @@ class PreferenciasController extends Controller
     public static function de(?int $usuarioId): array
     {
         if (! $usuarioId) return [];
+        // uma leitura por requisição (o painel e o layout perguntam as duas); CorpoDado::booted esquece ao gravar
+        $memo = 'wf.prefs.'.$usuarioId;
+        $req = request();
+        if ($req->attributes->has($memo)) {
+            return $req->attributes->get($memo);
+        }
         $valor = CorpoDado::where('user_id', $usuarioId)->where('chave', self::CHAVE)->value('valor');
         $dados = json_decode((string) $valor, true);
+        $dados = is_array($dados) ? $dados : [];
+        $req->attributes->set($memo, $dados);
 
-        return is_array($dados) ? $dados : [];
+        return $dados;
     }
 
     /** Recebe só o que mudou e junta com o que já estava salvo. */
