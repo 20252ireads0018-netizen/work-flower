@@ -232,6 +232,7 @@ class MoverCartoes
         if ($sPara !== 'diverso') throw self::falha('Para levar uma área inteira, escolha o Diverso ou uma área criada por você.');
 
         $movidos = 0;
+        $copiados = 0;
         $ficaram = [];
         $abasCriadas = 0;
         if ($sDe === 'diverso') {
@@ -263,17 +264,34 @@ class MoverCartoes
                 if ($s !== '' && ! isset($abas[$s])) $abas[$s] = 'Outros';
             }
             $nomeArea = AreasConta::nome($u, $de);
+            // cartões fixos (Treinos, Dietas, Água, Livros, Lançamentos...) vão como cópia em tabelas/listas/textos:
+            // o Diverso não sabe mostrar os originais, que continuam guardados na área de origem
+            $fixos = FixosEmCartoes::cartoes($sDe, $e);
+            foreach ($fixos as $aba => $_) {
+                if (! isset($abas[$aba])) $abas[$aba] = 'Outros';
+            }
             foreach ($abas as $aba => $nome) {
-                if (! $m->blocosDaAba($e, $aba)) continue;
-                $r = $m->moverAba($de, $aba, null, $para, null, $nomeArea . ' · ' . $nome);
-                $movidos += $r['movidos'];
-                $ficaram = array_merge($ficaram, $r['ficaram']);
-                if ($r['movidos'] > 0) $abasCriadas++;
+                $temBlocos = (bool) $m->blocosDaAba($e, $aba);
+                $copias = $fixos[$aba] ?? [];
+                if (! $temBlocos && ! $copias) continue;
+                $abaNova = null;
+                $r = [];
+                if ($temBlocos) {
+                    $r = $m->moverAba($de, $aba, null, $para, null, $nomeArea . ' · ' . $nome);
+                    $movidos += $r['movidos'];
+                    $ficaram = array_merge($ficaram, $r['ficaram']);
+                    $abaNova = $r['aba'];
+                }
+                if ($copias) {
+                    $abaNova ??= $m->novaAba($para, $nomeArea . ' · ' . $nome);
+                    $copiados += $m->colocarCopias($sPara, $abaNova, $copias);
+                }
+                if ($copias || ($r['movidos'] ?? 0) > 0) $abasCriadas++;
             }
         }
         $m->gravar($request);
 
-        return ['movidos' => $movidos, 'ficaram' => $ficaram, 'abas' => $abasCriadas];
+        return ['movidos' => $movidos, 'copiados' => $copiados, 'ficaram' => $ficaram, 'abas' => $abasCriadas];
     }
 
     /**
@@ -307,6 +325,52 @@ class MoverCartoes
         return $n;
     }
 
+    /** Cria uma aba vazia no Diverso ou numa área criada e devolve o id. */
+    private function novaAba(string $para, string $nome): string
+    {
+        [$sPara, $gPara] = $this->resolver($para);
+        $E2 = $this->estado($sPara);
+        $this->conferirLimite($E2, (string) $gPara, 1);
+        $nome = mb_substr(trim($nome), 0, 40) ?: 'Aba';
+        do {
+            $id = 'a' . strtolower(base_convert((string) (int) (microtime(true) * 1000), 10, 36)) . bin2hex(random_bytes(2));
+        } while (collect($E2->abas)->contains(fn ($a) => is_object($a) && ($a->id ?? null) === $id));
+        $nova = (object) ['id' => $id, 'nome' => $nome, 'icone' => 'pasta'];
+        if ($gPara) $nova->grupo = $gPara;
+        $E2->abas[] = $nova;
+        $E2->layout->$id = new \stdClass;
+        $this->mudou[$sPara] = true;
+
+        return $id;
+    }
+
+    /**
+     * Põe as cópias dos cartões fixos (FixosEmCartoes) na aba, abaixo do que já está lá, lado a lado
+     * em linhas de até 1088 px (a largura padrão das áreas).
+     */
+    private function colocarCopias(string $storage, string $aba, array $cartoes): int
+    {
+        $E = $this->estado($storage);
+        $lay = isset($E->layout->$aba) && is_object($E->layout->$aba) ? $E->layout->$aba : new \stdClass;
+        $presentes = array_map(fn ($b) => (string) $b->id, $this->blocosDaAba($E, $aba));
+        $fundo = $this->fundoAba($storage, $aba, $lay, $presentes);
+        $x = 0;
+        $y = $fundo > 0 ? (int) round($fundo) + self::FOLGA : 0;
+        $altLinha = 0;
+        foreach ($cartoes as [$titulo, $tipo, $dados, $w, $h]) {
+            if ($x > 0 && $x + $w > 1088) { $x = 0; $y += $altLinha + self::FOLGA; $altLinha = 0; }
+            $id = FixosEmCartoes::id();
+            $E->blocos[] = (object) ['id' => $id, 'secao' => $aba, 'tipo' => $tipo, 'titulo' => $titulo, 'links' => [], 'dados' => json_decode(json_encode($dados))];
+            $lay->$id = (object) ['x' => $x, 'y' => $y, 'w' => $w, 'h' => $h, 'z' => 1];
+            $x += $w + self::FOLGA;
+            $altLinha = max($altLinha, $h);
+        }
+        $E->layout->$aba = $lay;
+        $this->mudou[$storage] = true;
+
+        return count($cartoes);
+    }
+
     private function blocosDaAba(object $e, string $aba): array
     {
         return array_values(array_filter($e->blocos, fn ($b) => ($b->secao ?? null) === $aba));
@@ -338,13 +402,7 @@ class MoverCartoes
         if ($paraAba !== null && $paraAba !== '') {
             if (! isset($this->abasDe($para)[$paraAba])) throw self::falha('Aba de destino não encontrada.');
         } elseif ($sPara === 'diverso') {
-            $this->conferirLimite($E2, (string) $gPara, 1);
-            $nome = mb_substr(trim((string) ($nomeNovo ?: ($abasDe[$deAba] ?? 'Aba'))), 0, 40) ?: 'Aba';
-            $paraAba = 'a' . strtolower(base_convert((string) (int) (microtime(true) * 1000), 10, 36)) . bin2hex(random_bytes(2));
-            $nova = (object) ['id' => $paraAba, 'nome' => $nome, 'icone' => 'pasta'];
-            if ($gPara) $nova->grupo = $gPara;
-            $E2->abas[] = $nova;
-            $E2->layout->$paraAba = new \stdClass;
+            $paraAba = $this->novaAba($para, (string) ($nomeNovo ?: ($abasDe[$deAba] ?? 'Aba')));
         } else {
             $paraAba = 'livre';
         }

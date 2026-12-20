@@ -66,7 +66,7 @@
 
         <div class="space-y-2">
             <h3 class="titulo text-base">Levar tudo de uma área para outra</h3>
-            <p class="text-sm texto-2">Os cartões de cada aba (textos, tabelas, listas, imagens, mapas mentais, pastas…) vão com o conteúdo, a posição e as imagens; cada aba vira uma aba nova no destino. Os cartões fixos da área (como Treinos ou Contas) ficam guardados nela. Para mover só uma aba ou alguns cartões, use o clique direito no quadro ou no cartão.</p>
+            <p class="text-sm texto-2">Os cartões de cada aba (textos, tabelas, listas, imagens, mapas mentais, pastas…) vão com o conteúdo, a posição e as imagens; cada aba vira uma aba nova no destino. O conteúdo dos cartões fixos da área (treinos, dietas, água, livros, lançamentos…) vai como cópia em tabelas e listas, e os originais continuam guardados nela. Para mover só uma aba ou alguns cartões, use o clique direito no quadro ou no cartão.</p>
             <div class="grid gap-2 sm:grid-cols-2">
                 <div>
                     <label class="rotulo" for="areas-tudo-de">De</label>

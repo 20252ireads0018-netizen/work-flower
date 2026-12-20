@@ -452,7 +452,8 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame(2, $d['v']);
         $this->assertSame(['Corpo · Treinos', 'Corpo · Quadro livre'], array_column($d['abas'], 'nome'));
         $this->assertSame([$x, $x], array_column($d['abas'], 'grupo'));
-        $this->assertCount(4, $d['blocos']);
+        $this->assertSame(1, $r->json('copiados')); // o treino "Pernas" (cartão fixo) foi como tabela
+        $this->assertCount(5, $d['blocos']);
         $this->assertSame([], $this->estado(CorpoDado::class, $u->id)['blocos']);
         $this->assertTrue(AreasConta::lista($u->fresh())['corpo']['oculta']);
 
@@ -460,6 +461,45 @@ class AreasPersonalizaveisTest extends TestCase
         $this->actingAs($u->fresh())->get('/areas/extra/' . $x)->assertOk();
         $this->actingAs($u->fresh())->getJson('/areas-config/destinos')->assertOk()
             ->assertJsonFragment(['id' => $x, 'nome' => 'Saúde']);
+    }
+
+    /** Bug do mapa: levar o Corpo para o Diverso trazia só um quadro vazio. As abas com cartões fixos (Dietas, Água…) vêm com o conteúdo. */
+    public function test_levar_corpo_traz_abas_dos_cartoes_fixos_com_o_conteudo(): void
+    {
+        $u = User::factory()->create();
+        $this->gravar(CorpoDado::class, $u->id, 'estado', ['mapaSemeado' => true, 'layout' => [], 'blocos' => [],
+            'exercicios' => [['id' => 'e1', 'nome' => 'Agachamento', 'series' => 4, 'reps' => 8, 'kg' => 60, 'hist' => [['d' => '2026-12-01', 'kg' => 60, 'reps' => 8]]]],
+            'treinos' => [['id' => 't1', 'nome' => 'Pernas', 'dias' => ['seg', 'qui'], 'hora' => '07:00', 'nota' => '', 'itens' => ['e1']]],
+            'dieta' => ['refeicoes' => [
+                ['id' => 'cafe', 'nome' => 'Café da manhã', 'hora' => '07:30', 'nota' => 'sem açúcar', 'itens' => [['nome' => 'Ovo', 'g' => 100, 'kcal' => 143]]],
+                ['id' => 'almoco', 'nome' => 'Almoço', 'hora' => '12:30', 'nota' => '', 'itens' => []],
+            ]],
+            'agua' => ['meta' => 3000, 'dia' => '2026-12-20', 'log' => [['ml' => 500]], 'hist' => ['2026-12-19' => 2500]],
+            'cal' => ['metas' => ['kcal' => 2000, 'p' => 150, 'c' => 250, 'gd' => 70, 'fib' => 25], 'dia' => '2026-12-20', 'itens' => [], 'hist' => []],
+            'metas' => [['texto' => 'Correr 5 km', 'feita' => false]],
+        ]);
+        $this->actingAs($u)->get('/areas/diverso')->assertOk();
+
+        $r = $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'diverso'])->assertOk();
+        $this->assertSame(0, $r->json('movidos'));
+        $this->assertSame(6, $r->json('copiados'));
+
+        $d = $this->estado(DiversoDado::class, $u->id);
+        $nomes = array_column($d['abas'], 'nome', 'id');
+        foreach (['Corpo · Treinos', 'Corpo · Cargas', 'Corpo · Dietas', 'Corpo · Água', 'Corpo · Calorias', 'Corpo · Metas'] as $n) $this->assertContains($n, $nomes);
+        $porAba = fn (string $nome) => array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === array_search($nome, $nomes, true)));
+
+        $dieta = $porAba('Corpo · Dietas')[0];
+        $this->assertSame('tabela', $dieta['tipo']);
+        $this->assertSame([['Café da manhã', '07:30', 'Ovo (100 g)', '143', 'sem açúcar']], $dieta['dados']['linhas']); // refeição vazia não entra
+        $this->assertSame('Agachamento 4×8 · 60 kg', $porAba('Corpo · Treinos')[0]['dados']['linhas'][0][3]);
+        $this->assertSame([['20/12/2026', '500'], ['19/12/2026', '2500']], $porAba('Corpo · Água')[0]['dados']['linhas']);
+        $this->assertSame('Correr 5 km', $porAba('Corpo · Metas')[0]['dados']['itens'][0]['t']);
+        foreach ($d['blocos'] as $b) $this->assertArrayHasKey($b['id'], $d['layout'][$b['secao']]); // todos têm lugar no quadro
+
+        // o original continua no Corpo
+        $this->assertSame('Pernas', $this->estado(CorpoDado::class, $u->id)['treinos'][0]['nome']);
+        $this->actingAs($u->fresh())->get('/areas/diverso')->assertOk();
     }
 
     public function test_destinos_e_mover_exigem_login(): void
