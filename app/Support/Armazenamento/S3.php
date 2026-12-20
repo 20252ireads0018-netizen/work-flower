@@ -171,9 +171,12 @@ class S3 implements Destino
                 . ', SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=' . $this->assinar($agora, $escopo, $canonica),
         ];
 
+        $url = $this->endpoint . $this->uri($chave) . ($qs !== '' ? '?' . $qs : '');
+        // endpoint próprio (R2, B2, MinIO...): confere o IP a cada pedido e prega na conexão (\App\Support\Rede)
+        $op = \App\Support\Rede::opcoesSeguras($url);
+        if ($op === null) throw new RuntimeException('O endereço do bucket (' . $this->host() . ') não é um endereço público.');
         try {
-            $http = Http::timeout(120)->withHeaders($cabecalhos);
-            $url  = $this->endpoint . $this->uri($chave) . ($qs !== '' ? '?' . $qs : '');
+            $http = Http::timeout(120)->withOptions($op)->withHeaders($cabecalhos);
 
             return match ($metodo) {
                 'PUT'    => $http->withBody($corpo, $extra['Content-Type'] ?? 'application/octet-stream')->put($url),

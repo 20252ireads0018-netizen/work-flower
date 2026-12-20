@@ -320,13 +320,8 @@ class ArmazenamentoController extends Controller
 
     private function hostPublico(string $host): bool
     {
-        $host = strtolower(trim($host, '[]'));
-        if ($host === '' || $host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.internal')) return false;
-
-        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
-        if (! filter_var($ip, FILTER_VALIDATE_IP)) return true; // nome que não resolve: o teste de conexão vai falhar sozinho
-
-        return (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        // antes, nome que não resolvia passava (e podia passar a resolver para a rede interna depois)
+        return \App\Support\Rede::ipPublico($host) !== null;
     }
 
     private function nomeServico(?string $host): string

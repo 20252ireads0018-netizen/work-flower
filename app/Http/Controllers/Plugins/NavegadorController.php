@@ -73,8 +73,17 @@ class NavegadorController extends Controller
         }
         $embutivel = Cache::remember('nav-embutivel:'.md5(strtolower($host)), 86400, function () use ($url) {
             try {
-                $r = Http::timeout(6)->withOptions(['allow_redirects' => ['max' => 3]])
-                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Work Flower Navegador)'])->get($url);
+                // segue até 3 redirecionamentos à mão, conferindo cada destino (\App\Support\Rede: sem SSRF nem DNS rebinding)
+                $r = null;
+                for ($salto = 0; $salto < 4; $salto++) {
+                    $op = \App\Support\Rede::opcoesSeguras($url);
+                    if ($op === null) return false;
+                    $r = Http::timeout(6)->withOptions($op)
+                        ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Work Flower Navegador)'])->get($url);
+                    $destino = $r->redirect() ? (string) $r->header('Location') : '';
+                    if ($destino === '') break;
+                    $url = (string) \GuzzleHttp\Psr7\UriResolver::resolve(new \GuzzleHttp\Psr7\Uri($url), new \GuzzleHttp\Psr7\Uri($destino));
+                }
                 $xfo = strtolower((string) $r->header('X-Frame-Options'));
                 $csp = strtolower(implode(';', (array) ($r->headers()['Content-Security-Policy'] ?? [])));
                 if ($xfo !== '' && (str_contains($xfo, 'deny') || str_contains($xfo, 'sameorigin'))) {
@@ -126,17 +135,7 @@ class NavegadorController extends Controller
     /** Só consulta hosts da internet pública (nada de localhost ou rede interna do servidor). */
     private static function hostPublico(string $host): bool
     {
-        if ($host === '' || preg_match('~^(localhost|.*\.local|.*\.internal)$~i', $host)) {
-            return false;
-        }
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-        foreach ($ips as $ip) {
-            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return false;
-            }
-        }
-
-        return $ips !== [];
+        return \App\Support\Rede::ipPublico($host) !== null;
     }
 
     private static function bloco($b): string
