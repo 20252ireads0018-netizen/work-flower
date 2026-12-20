@@ -59,6 +59,15 @@
   #selBarra[hidden] { display: none; }
   #selBarra .btn { padding: .2rem .45rem; font-size: .8rem; }
   #salvo { min-width: 5.5rem; }
+  /* celular em pé: ferramentas numa faixa no topo, tela no meio e o painel embaixo (rolando) */
+  @media (max-width: 560px) and (orientation: portrait) {
+    main { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .ferr { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--linha); scrollbar-width: none; }
+    .ferr .btn { flex: 0 0 auto; min-width: 2.4rem; padding: .3rem .45rem; }
+    aside.dir { border-left: 0; border-top: 1px solid var(--linha); max-height: 34vh; padding: .5rem; }
+    aside.dir section:last-child { display: block; }
+    body.cartao aside.dir { display: none !important; }
+  }
 </style>
     <script src="{{ asset('js/i18n.js') }}?v={{ @filemtime(public_path('js/i18n.js')) }}" data-base="{{ asset('i18n') }}/" data-v="{{ @filemtime(public_path('i18n/en.json')) }}"></script>
 </head>

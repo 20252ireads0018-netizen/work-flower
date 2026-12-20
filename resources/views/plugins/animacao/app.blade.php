@@ -65,6 +65,15 @@
   dialog .linhaB { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .6rem; }
   #texto { position: absolute; z-index: 4; display: none; background: #000a; color: #fff; border: 1px dashed var(--cor); min-width: 6rem; padding: .1rem .2rem; font: 32px 'DM Sans'; }
   body.cartao aside.dir { display: none; } body.cartao main { grid-template-columns: 3rem 1fr; }
+  /* celular em pé: ferramentas numa faixa no topo, tela no meio e o painel embaixo (rolando) */
+  @media (max-width: 560px) and (orientation: portrait) {
+    main { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .ferr { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--linha); scrollbar-width: none; }
+    .ferr .btn { flex: 0 0 auto; min-width: 2.4rem; padding: .3rem .45rem; }
+    aside.dir { display: block !important; border-left: 0; border-top: 1px solid var(--linha); max-height: 34vh; padding: .5rem; }
+    aside.dir section:last-child { display: block; }
+    body.cartao aside.dir { display: none !important; }
+  }
 </style>
 </head>
 <body class="{{ request()->boolean('cartao') ? 'cartao' : '' }}">
