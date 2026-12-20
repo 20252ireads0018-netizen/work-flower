@@ -76,6 +76,15 @@ return [
     'ferramenta' => 'Cozinha e ficha técnica 3D',
     'lab_descricao' => 'Banco de alimentos para montar o prato em 3D: mova, corte, colora, tempere e escolha o preparo de cada ingrediente; a ficha técnica sai pronta (custo, rendimento, nutrição).',
   ),
+  'matematica' => 
+  array (
+    'nome' => 'Matemática',
+    'lema' => 'Funções, álgebra, geometria analítica, cálculo e estatística.',
+    'cor' => '#60a5fa',
+    'glifo' => '∑',
+    'ferramenta' => 'Plano cartesiano e calculadora',
+    'lab_descricao' => 'Desenhe funções no plano, mexa nos parâmetros com controles deslizantes, veja raízes, interseções, derivada e área sob a curva, e resolva contas na calculadora com passo a passo.',
+  ),
   'escrita' => 
   array (
     'nome' => 'Escrita',
