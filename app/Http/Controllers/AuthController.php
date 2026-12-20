@@ -150,6 +150,11 @@ class AuthController extends Controller
         // pixel da Meta dispara CompleteRegistration na próxima página (partials/meta-pixel)
         $request->session()->flash('wf_evento_cadastro', true);
 
+        // veio de /ativar com um código da Shopee: volta para terminar a ativação
+        if ($request->session()->has(AtivarController::SESSAO)) {
+            return redirect()->route('ativar');
+        }
+
         return redirect()->route('recepcao'); // "Você veio pelo quê?" monta o primeiro workflow
     }
 

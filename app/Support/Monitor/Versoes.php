@@ -246,7 +246,7 @@ class Versoes
         // Rotas, eventos e telas já compilados: na hospedagem, ler e montar os ~20 arquivos de rotas e conferir cada
         // .blade a cada visita era boa parte do tempo das páginas. A configuração fica sem cache de propósito, para
         // uma mudança no .env valer na hora. Se algum falhar, o site segue funcionando sem aquele cache.
-        foreach (['route:cache', 'event:cache', 'view:cache'] as $c) {
+        foreach (app()->runningUnitTests() ? [] : ['route:cache', 'event:cache', 'view:cache'] as $c) {
             try {
                 Artisan::call($c);
             } catch (\Throwable $e) {

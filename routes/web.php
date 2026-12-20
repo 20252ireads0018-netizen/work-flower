@@ -76,6 +76,10 @@ Route::get('/estudos', function () {
         : view('publico.inicio', ['estudos' => true]);
 })->name('estudos');
 
+// Resgate dos códigos vendidos fora do site (Shopee): plano vitalício na conta
+Route::get('/ativar', [\App\Http\Controllers\AtivarController::class, 'index'])->name('ativar');
+Route::post('/ativar', [\App\Http\Controllers\AtivarController::class, 'resgatar'])->middleware('throttle:10,1')->name('ativar.resgatar');
+
 Route::view('/privacidade', 'publico.privacidade')->name('privacidade');
 Route::view('/termos', 'publico.termos')->name('termos');
 
@@ -210,6 +214,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pix/cursos/{candidatura}/recusar', [PixAdminController::class, 'recusarCurso'])
             ->whereNumber('candidatura')->name('pix.admin.curso.recusar');
         // Promoções relâmpago dos planos
+        Route::get('/admin/codigos', [\App\Http\Controllers\AtivarController::class, 'admin'])->name('ativar.admin');
+        Route::post('/admin/codigos', [\App\Http\Controllers\AtivarController::class, 'gerar'])->middleware('throttle:20,1')->name('ativar.admin.gerar');
+        Route::get('/admin/codigos/csv', [\App\Http\Controllers\AtivarController::class, 'csv'])->name('ativar.admin.csv');
+        Route::post('/admin/codigos/{codigo}/entregar', [\App\Http\Controllers\AtivarController::class, 'entregar'])
+            ->whereNumber('codigo')->middleware('throttle:60,1')->name('ativar.admin.entregar');
         Route::get('/admin/promocoes', [PromocaoAdminController::class, 'index'])->name('promocoes.admin');
         Route::post('/admin/promocoes', [PromocaoAdminController::class, 'criar'])
             ->middleware('throttle:30,1')->name('promocoes.admin.criar');

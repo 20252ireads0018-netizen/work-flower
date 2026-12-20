@@ -28,6 +28,11 @@
         <form method="POST" action="{{ route('login') }}" class="w-full max-w-sm space-y-5">
             @csrf
             <h2 class="titulo text-3xl">Entrar</h2>
+            @if (session()->has(\App\Http\Controllers\AtivarController::SESSAO))
+                <p class="text-sm p-3 rounded-lg" role="status" style="background: color-mix(in srgb, var(--prim) 14%, transparent)">
+                    Seu código <b>{{ session(\App\Http\Controllers\AtivarController::SESSAO) }}</b> está guardado. Entre e ele é ativado na sua conta.
+                </p>
+            @endif
 
             <div>
                 <label for="email" class="rotulo">E-mail</label>
