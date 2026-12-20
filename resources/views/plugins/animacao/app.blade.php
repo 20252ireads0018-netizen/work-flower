@@ -1,6 +1,6 @@
 {{-- Plugin "Animação": estúdio de animação quadro a quadro no estilo FlipaClip. Pincel, lápis, marca-texto, borracha,
      balde, laço (mover, escalar, copiar, apagar), formas, texto e conta-gotas; camadas; papel-cebola; linha do tempo;
-     fundo em cor ou imagem; áudio; exportação em vídeo (MP4/WebM), GIF, PNG e folha de sprites.
+     fundo em cor ou imagem; imagem base (referência para decalcar, com opacidade, não sai na exportação); áudio; exportação em vídeo (MP4/WebM), GIF, PNG e folha de sprites.
      O projeto é guardado como documento do plugin (DocumentosController, plugin "animacao"): cada camada de cada quadro
      vira uma imagem WebP (data URL). Salva sozinho. --}}
 <!DOCTYPE html>
@@ -33,7 +33,7 @@
   #palco { position: relative; overflow: hidden; background: repeating-conic-gradient(#17181c 0 25%, #121316 0 50%) 0 0 / 24px 24px; touch-action: none; }
   #vista { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 0 0 1px #3a3d47, 0 14px 50px #000a; }
   #vista canvas { position: absolute; left: 0; top: 0; }
-  #sobre { cursor: crosshair; }
+  #sobre { cursor: none; }
   aside.dir { border-left: 1px solid var(--linha); padding: .55rem; overflow: auto; }
   aside h3 { margin: .2rem 0 .4rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta2); }
   aside label { display: block; font-size: .76rem; color: var(--tinta2); margin: .3rem 0 .12rem; }
@@ -79,6 +79,7 @@
   <button class="btn on" id="cebola" type="button" title="Papel-cebola: mostra o quadro anterior e o próximo">🧅 Cebola</button>
   <select class="campo" id="cebolaN" title="Quantos quadros antes e depois"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
   <button class="btn" id="fundoBt" type="button" title="Cor ou imagem de fundo">Fundo</button>
+  <button class="btn" id="baseBt" type="button" title="Imagem base: uma referência para desenhar por cima, com opacidade ajustável (não sai na exportação)">Imagem base</button>
   <span class="sep"></span>
   <button class="btn" id="audioBt" type="button" title="Põe uma música ou áudio que toca junto com a animação">♪ Áudio</button>
   <button class="btn" id="exportar" type="button">Exportar</button>
@@ -126,6 +127,12 @@
     </select>
     <label>Suavizar traço</label><input type="range" id="suave" min="0" max="10" value="4">
     <label><input type="checkbox" id="preencher"> Preencher formas</label>
+    <label>Texto (T): fonte</label>
+    <select id="txtFonte" class="campo" style="width:100%">
+      <option value="'DM Sans', sans-serif">Sem serifa</option><option value="Georgia, serif">Com serifa</option>
+      <option value="'Courier New', monospace">Máquina de escrever</option><option value="'Comic Sans MS', 'Comic Neue', cursive">Quadrinhos</option>
+    </select>
+    <label><input type="checkbox" id="txtPixel"> Texto pixelado</label>
     <h3 style="margin-top:.8rem;display:flex;justify-content:space-between">Camadas <span><button class="btn" id="camMais" type="button" style="padding:.05rem .4rem">+</button></span></h3>
     <div id="camadas"></div>
     <label>Modo da camada (iluminação)</label>
@@ -161,6 +168,7 @@
 </footer>
 <input type="file" id="arqAudio" accept="audio/*" hidden>
 <input type="file" id="arqFundo" accept="image/*" hidden>
+<input type="file" id="arqBase" accept="image/*" hidden>
 <dialog id="dlgNovo">
   <h3 style="margin-top:0">Nova animação</h3>
   <label class="pequeno">Formato</label>
@@ -175,6 +183,13 @@
   <h3 style="margin-top:0">Fundo</h3>
   <input type="color" id="fundoCor" value="#ffffff" style="width:100%;height:2.2rem;border:0;background:none">
   <div class="linhaB"><button class="btn" id="fundoImg" type="button">Imagem…</button><button class="btn" id="fundoSem" type="button">Transparente</button><button class="btn" id="fundoTirarImg" type="button">Tirar imagem</button><button class="btn on" id="fundoOk" type="button">OK</button></div>
+</dialog>
+<dialog id="dlgBase">
+  <h3 style="margin-top:0">Imagem base</h3>
+  <p class="pequeno" style="margin-top:0">Uma imagem para usar de referência: aparece por baixo do desenho, só na tela. Não entra no vídeo, GIF ou PNG.</p>
+  <label class="pequeno">Opacidade <span id="baseOpTxt">40</span>%</label><input type="range" id="baseOp" min="5" max="100" value="40" style="width:100%">
+  <label class="pequeno"><input type="checkbox" id="baseCima"> Mostrar por cima do desenho</label>
+  <div class="linhaB"><button class="btn" id="baseEscolher" type="button">Escolher imagem…</button><button class="btn" id="baseTirar" type="button">Tirar</button><button class="btn on" id="baseOk" type="button">OK</button></div>
 </dialog>
 <dialog id="dlgAudio">
   <h3 style="margin-top:0">Áudio</h3>
@@ -218,11 +233,12 @@
   // quadros[q].c[cam] = canvas; .url[cam] = data URL em cache (null = mudou e precisa gerar de novo)
   let W = 960, H = 540, camadas = [], quadros = [], q = 0, cam = 0;
   let fundo = { cor: '#ffffff', img: null, imgEl: null }, audio = null; // audio = {nome, url, ini, vol}
+  let refImg = { img: null, imgEl: null, op: .4, cima: false }; // imagem base: só na tela, para decalcar
   let atual = null, alterado = false, ultimo = 0, salvando = false;
   function quadroVazio() { return { c: camadas.map(() => novaTela(W, H)), url: camadas.map(() => '') }; }
   function novoProjeto(w, h) {
     W = w; H = h; camadas = [{ nome: 'Camada 1', vis: true, op: 1 }]; quadros = [quadroVazio()]; q = 0; cam = 0;
-    fundo = { cor: '#ffffff', img: null, imgEl: null }; audio = null; hist = []; futuro = []; atual = null; $('titulo').value = '';
+    fundo = { cor: '#ffffff', img: null, imgEl: null }; refImg = { img: null, imgEl: null, op: .4, cima: false }; $('baseBt').classList.remove('on'); audio = null; hist = []; futuro = []; atual = null; $('titulo').value = '';
     montarTela(); tudo();
   }
   function mudou(qi = q, ci = cam) { alterado = true; ultimo = Date.now(); $('salvo').textContent = ''; if (quadros[qi]) quadros[qi].url[ci] = null; miniDepois(qi); }
@@ -250,7 +266,15 @@
         ctx.globalAlpha = .28 / d; ctx.drawImage(t, 0, 0); ctx.globalAlpha = 1;
       }
     }
+    if (ctx === bx && !refImg.cima) desenharBase(ctx);
     camadas.forEach((c, i) => { if (!c.vis) return; desenharCamada(ctx, c, quadros[qi].c[i]); });
+    if (ctx === bx && refImg.cima) desenharBase(ctx);
+  }
+  // imagem base (referência): inteira dentro do quadro, com a opacidade escolhida; só aparece na tela de desenho
+  function desenharBase(ctx) {
+    if (!refImg.imgEl) return;
+    const im = refImg.imgEl, s = Math.min(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
+    ctx.save(); ctx.globalAlpha = refImg.op; ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
   }
   // modos de camada para iluminação: luz, sombra, sobrepor e "brilho" (a camada irradia um halo desfocado)
   function desenharCamada(ctx, c, tela) {
@@ -267,13 +291,13 @@
   function render() { compor(bx, q, cebola && !tocando); sobreRender(); }
 
   /* ================= ferramentas ================= */
-  let ferr = 'pincel', corAtual = '#111111', traco = null, espaco = false;
+  let ferr = 'pincel', corAtual = '#111111', traco = null, espaco = false, mouse = null;
   const PALETA = ['#111111', '#ffffff', '#9ca3af', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#a16207', '#fde68a', '#bbf7d0', '#bfdbfe', '#fecdd3'];
   PALETA.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.title = c; b.onclick = () => escolherCor(c); $('cores').appendChild(b); });
   function escolherCor(c) { corAtual = c; $('cor').value = c; document.querySelectorAll('#cores button').forEach((b) => b.classList.toggle('on', b.title === c)); }
   $('cor').oninput = () => escolherCor($('cor').value);
-  $('tam').oninput = () => $('tamTxt').textContent = $('tam').value; $('op').oninput = () => $('opTxt').textContent = $('op').value;
-  function ferramenta(f) { if (f !== 'laco' && sel) fixarSel(); ferr = f; document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === f)); sobre.style.cursor = f === 'mao' ? 'grab' : (f === 'laco' ? 'default' : 'crosshair'); }
+  $('tam').oninput = () => { $('tamTxt').textContent = $('tam').value; sobreRender(); }; $('op').oninput = () => $('opTxt').textContent = $('op').value;
+  function ferramenta(f) { if (f !== 'laco' && sel) fixarSel(); ferr = f; document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === f)); sobre.style.cursor = f === 'mao' ? 'grab' : (f === 'laco' ? 'default' : 'none'); sobreRender(); }
   document.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => ferramenta(b.dataset.f));
   const ctxCam = () => quadros[q].c[cam].getContext('2d', { willReadFrequently: true });
 
@@ -310,8 +334,12 @@
     guardar();
     traco = { pts: [[x, y, e.pressure || .5, performance.now()]], f: ferr, tipo: $('tipoPincel').value, ini: [x, y], tmp: novaTela(W, H) };
   });
+  // cursor desenhado na tela: anel do tamanho do pincel (ou mira) em preto e branco, visível em fundo claro e escuro
+  sobre.addEventListener('pointerleave', () => { mouse = null; sobreRender(); });
   sobre.addEventListener('pointermove', (e) => {
+    mouse = pontoDe(e);
     if (ferr === 'laco' && !traco) return lacoMove(e);
+    if (!traco) { sobreRender(); return; }
     if (!traco) return;
     if (traco.pan) { panX = e.clientX - traco.x0; panY = e.clientY - traco.y0; aplicarVista(); return; }
     if (traco.laco) return lacoMove(e);
@@ -319,7 +347,7 @@
     if (['linha', 'ret', 'elipse'].includes(traco.f)) { traco.fim = [x, y, e.shiftKey]; desenharTraco(); return; }
     const k = +$('suave').value / 12;
     for (const c of ev) { const [cx, cy] = pontoDe(c), u = traco.pts[traco.pts.length - 1]; traco.pts.push([u[0] + (cx - u[0]) * (1 - k), u[1] + (cy - u[1]) * (1 - k), c.pressure || .5, c.timeStamp || performance.now()]); }
-    desenharTraco();
+    desenharTraco(); sobreRender();
   });
   sobre.addEventListener('pointerup', (e) => {
     if (traco && traco.laco) return lacoUp(e);
@@ -401,7 +429,7 @@
     bx.drawImage(t.tmp, 0, 0); bx.restore();
     if (t.alfa !== undefined && t.alfa < 1) { const c2 = t.tmp.getContext('2d'); const d = novaTela(W, H), dx = d.getContext('2d'); dx.globalAlpha = t.alfa; dx.drawImage(t.tmp, 0, 0); c2.clearRect(0, 0, W, H); c2.drawImage(d, 0, 0); t.alfa = 1; }
   }
-  function previaBorracha(tmp) { bx.clearRect(0, 0, W, H); if (fundo.cor) { bx.fillStyle = fundo.cor; bx.fillRect(0, 0, W, H); } if (fundo.imgEl) desenharCobrindo(bx, fundo.imgEl); camadas.forEach((c, i) => { if (c.vis) desenharCamada(bx, c, i === cam ? tmp : quadros[q].c[i]); }); }
+  function previaBorracha(tmp) { bx.clearRect(0, 0, W, H); if (fundo.cor) { bx.fillStyle = fundo.cor; bx.fillRect(0, 0, W, H); } if (fundo.imgEl) desenharCobrindo(bx, fundo.imgEl); if (!refImg.cima) desenharBase(bx); camadas.forEach((c, i) => { if (c.vis) desenharCamada(bx, c, i === cam ? tmp : quadros[q].c[i]); }); if (refImg.cima) desenharBase(bx); }
 
   function balde(x, y) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -439,8 +467,19 @@
   }
   function fixarTexto() {
     const t = $('texto'); if (!textoEm || t.style.display === 'none') return; const v = t.value.trim(); t.style.display = 'none';
-    if (v) { guardar(); const c = ctxCam(); c.save(); c.fillStyle = corAtual; c.globalAlpha = +$('op').value / 100; c.font = `600 ${+$('tam').value * 3}px 'DM Sans', sans-serif`; c.textBaseline = 'top'; c.fillText(v, textoEm[0], textoEm[1] - 4); c.restore(); mudou(); render(); }
+    if (v) { guardar(); escreverTexto(ctxCam(), v, textoEm[0], textoEm[1] - 4); mudou(); render(); }
     textoEm = null;
+  }
+  // texto normal (suave) ou pixelado: escrito pequeno, sem suavização, e ampliado em blocos
+  function escreverTexto(c, v, x, y) {
+    const px = +$('tam').value * 3, fonte = $('txtFonte').value, op = +$('op').value / 100;
+    if (!$('txtPixel').checked) { c.save(); c.fillStyle = corAtual; c.globalAlpha = op; c.font = `600 ${px}px ${fonte}`; c.textBaseline = 'top'; c.fillText(v, x, y); c.restore(); return; }
+    const bloco = Math.max(2, Math.round(px / 10)), pq = Math.max(5, Math.round(px / bloco));
+    const m = novaTela(1, 1).getContext('2d'); m.font = `600 ${pq}px ${fonte}`;
+    const t = novaTela(Math.ceil(m.measureText(v).width) + 2, Math.ceil(pq * 1.3) + 2), tc = t.getContext('2d', { willReadFrequently: true });
+    tc.font = `600 ${pq}px ${fonte}`; tc.textBaseline = 'top'; tc.fillStyle = corAtual; tc.fillText(v, 1, 1);
+    const d = tc.getImageData(0, 0, t.width, t.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] >= 110 ? 255 : 0; tc.putImageData(d, 0, 0);
+    c.save(); c.imageSmoothingEnabled = false; c.globalAlpha = op; c.drawImage(t, Math.round(x), Math.round(y), t.width * bloco, t.height * bloco); c.restore();
   }
   $('texto').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') fixarTexto(); if (e.key === 'Escape') { $('texto').style.display = 'none'; textoEm = null; } });
   $('texto').addEventListener('blur', fixarTexto);
@@ -485,6 +524,22 @@
     sx.clearRect(0, 0, W, H); $('selBarra').hidden = !sel;
     if (traco && traco.laco === 'marcar') { sx.save(); sx.setLineDash([6, 4]); sx.strokeStyle = '#f43f5e'; sx.lineWidth = 1.5 / zoom; sx.beginPath(); traco.pts.forEach(([x, y], i) => i ? sx.lineTo(x, y) : sx.moveTo(x, y)); sx.stroke(); sx.restore(); }
     if (sel) { sx.drawImage(sel.img, sel.x, sel.y, sel.w, sel.h); sx.save(); sx.setLineDash([6, 4]); sx.strokeStyle = '#f43f5e'; sx.lineWidth = 1.5 / zoom; sx.strokeRect(sel.x, sel.y, sel.w, sel.h); sx.fillStyle = '#f43f5e'; sx.fillRect(sel.x + sel.w - 6 / zoom, sel.y + sel.h - 6 / zoom, 12 / zoom, 12 / zoom); sx.restore(); }
+    desenharCursor();
+  }
+  // raio do anel = metade da largura real do traço de cada ferramenta (ver estiloTraco)
+  function raioCursor() {
+    const tam = +$('tam').value;
+    return { pincel: tam / 2, lapis: Math.max(1, tam * .45) / 2, marca: tam, borracha: tam * .75, borrar: tam }[ferr];
+  }
+  function desenharCursor() {
+    if (!mouse || ferr === 'mao' || ferr === 'laco' || espaco || (traco && traco.pan)) return;
+    const [x, y] = mouse, r = raioCursor(), u = 1 / zoom;
+    sx.save(); sx.beginPath();
+    if (r !== undefined) { sx.arc(x, y, Math.max(r, 2 * u), 0, Math.PI * 2); sx.moveTo(x - 2 * u, y); sx.lineTo(x + 2 * u, y); sx.moveTo(x, y - 2 * u); sx.lineTo(x, y + 2 * u); }
+    else { const m = 9 * u, v = 3 * u; sx.moveTo(x - m, y); sx.lineTo(x - v, y); sx.moveTo(x + v, y); sx.lineTo(x + m, y); sx.moveTo(x, y - m); sx.lineTo(x, y - v); sx.moveTo(x, y + v); sx.lineTo(x, y + m); }
+    sx.strokeStyle = '#000'; sx.lineWidth = 3 * u; sx.globalAlpha = .75; sx.stroke();
+    sx.strokeStyle = '#fff'; sx.lineWidth = 1.4 * u; sx.globalAlpha = 1; sx.stroke();
+    sx.restore();
   }
   function girarSel(espelho) { const s = sel.img, t = espelho ? novaTela(s.width, s.height) : novaTela(s.height, s.width), c = t.getContext('2d'); if (espelho) { c.translate(s.width, 0); c.scale(-1, 1); } else { c.translate(t.width, 0); c.rotate(Math.PI / 2); } c.drawImage(s, 0, 0); sel.img = t; if (!espelho) { const cxm = sel.x + sel.w / 2, cym = sel.y + sel.h / 2; [sel.w, sel.h] = [sel.h, sel.w]; sel.x = cxm - sel.w / 2; sel.y = cym - sel.h / 2; } mudou(); sobreRender(); }
   const copiaSel = () => { const c = novaTela(sel.img.width, sel.img.height); c.getContext('2d').drawImage(sel.img, 0, 0); return { ...sel, img: c }; };
@@ -587,6 +642,21 @@
     const img = await carregarImg(URL.createObjectURL(f)), t = novaTela(W, H); desenharCobrindo(t.getContext('2d'), img);
     fundo.img = t.toDataURL('image/webp', .82); fundo.imgEl = await carregarImg(fundo.img); alterado = true; render();
   };
+  $('baseBt').onclick = () => { $('baseOp').value = Math.round(refImg.op * 100); $('baseOpTxt').textContent = $('baseOp').value; $('baseCima').checked = refImg.cima; $('dlgBase').showModal(); };
+  $('baseOp').oninput = () => { refImg.op = +$('baseOp').value / 100; $('baseOpTxt').textContent = $('baseOp').value; alterado = true; render(); };
+  $('baseCima').onchange = () => { refImg.cima = $('baseCima').checked; alterado = true; render(); };
+  $('baseEscolher').onclick = () => $('arqBase').click();
+  $('baseTirar').onclick = () => { refImg.img = null; refImg.imgEl = null; $('baseBt').classList.remove('on'); alterado = true; render(); };
+  $('baseOk').onclick = () => $('dlgBase').close();
+  $('arqBase').onchange = async () => {
+    const f = $('arqBase').files[0]; if (!f) return; $('arqBase').value = '';
+    try {
+      const u = URL.createObjectURL(f), im = await carregarImg(u); URL.revokeObjectURL(u);
+      const s = Math.min(1, Math.max(W, H) / Math.max(im.width, im.height)), t = novaTela(Math.max(1, Math.round(im.width * s)), Math.max(1, Math.round(im.height * s)));
+      t.getContext('2d').drawImage(im, 0, 0, t.width, t.height);
+      refImg.img = t.toDataURL('image/webp', .8); refImg.imgEl = await carregarImg(refImg.img); $('baseBt').classList.add('on'); alterado = true; render();
+    } catch (e) { aviso('Não deu para abrir essa imagem.'); }
+  };
   $('audioBt').onclick = () => { $('audioNome').textContent = audio ? '♪ ' + audio.nome : 'Nenhum áudio.'; $('audioIni').value = audio?.ini || 1; $('audioVol').value = audio?.vol ?? 1; $('dlgAudio').showModal(); };
   $('audioEscolher').onclick = () => $('arqAudio').click();
   $('arqAudio').onchange = () => {
@@ -668,7 +738,7 @@
   /* ================= salvar e abrir ================= */
   function serializar() {
     return {
-      w: W, h: H, fps: +$('fps').value || 12, loop, camadas, fundo: { cor: fundo.cor, img: fundo.img }, audio,
+      w: W, h: H, fps: +$('fps').value || 12, loop, camadas, fundo: { cor: fundo.cor, img: fundo.img }, base: refImg.img ? { img: refImg.img, op: refImg.op, cima: refImg.cima } : null, audio,
       quadros: quadros.map((f) => f.c.map((c, i) => { if (f.url[i] === null) { f.url[i] = vazio(c) ? '' : c.toDataURL('image/webp', .9); } return f.url[i]; })),
     };
   }
@@ -707,6 +777,7 @@
       W = d.w || 960; H = d.h || 540; camadas = d.camadas?.length ? d.camadas : [{ nome: 'Camada 1', vis: true, op: 1 }];
       $('fps').value = d.fps || 12; loop = d.loop !== false; $('loop').classList.toggle('on', loop);
       fundo = { cor: d.fundo?.cor ?? '#ffffff', img: d.fundo?.img || null, imgEl: d.fundo?.img ? await carregarImg(d.fundo.img) : null };
+      refImg = { img: d.base?.img || null, imgEl: d.base?.img ? await carregarImg(d.base.img) : null, op: d.base?.op ?? .4, cima: !!d.base?.cima }; $('baseBt').classList.toggle('on', !!refImg.img);
       audio = d.audio || null; $('audioBt').classList.toggle('on', !!audio);
       quadros = [];
       for (const f of (d.quadros?.length ? d.quadros : [[]])) {
@@ -748,7 +819,7 @@
     const m = { b: 'pincel', p: 'lapis', h: 'marca', e: 'borracha', u: 'borrar', g: 'balde', l: 'laco', t: 'texto', i: 'conta' }[k];
     if (m) return ferramenta(m);
     if (k === ',') irPara(q - 1); else if (k === '.') irPara(q + 1); else if (k === 'n') $('qNovo').click(); else if (k === 'd') $('qDup').click(); else if (k === 'enter') tocando ? parar() : tocar();
-    else if (k === '[') { $('tam').value = Math.max(1, +$('tam').value - 2); $('tamTxt').textContent = $('tam').value; } else if (k === ']') { $('tam').value = Math.min(120, +$('tam').value + 2); $('tamTxt').textContent = $('tam').value; }
+    else if (k === '[') { $('tam').value = Math.max(1, +$('tam').value - 2); $('tamTxt').textContent = $('tam').value; sobreRender(); } else if (k === ']') { $('tam').value = Math.min(120, +$('tam').value + 2); $('tamTxt').textContent = $('tam').value; sobreRender(); }
   });
   document.addEventListener('keyup', (e) => { if (e.key === ' ' && espaco) { espaco = false; ferramenta(ferr); } });
   // o endereço acompanha a animação aberta (atalhos levam direto a ela)
