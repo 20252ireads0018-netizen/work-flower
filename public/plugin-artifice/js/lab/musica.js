@@ -104,7 +104,8 @@ const PADRAO = () => ({
     cena: JSON.parse(JSON.stringify(CENA_PADRAO)),
 });
 let estado = PADRAO();
-let gravando = false;
+let gravando = false; // compatibilidade: true enquanto a gravação de todos os instrumentos está ligada
+let grav = null; // gravação: { t0, m0, eventos: [{ id, midi, peca, t, fim, leg }], abertas: Map(id -> [ev]) }
 let vivo = null; // gravação ao vivo: { t0, bpm, p, m0, eventos, timer, proxBatida, batida }
 let ultimoInst = 'piano';
 
@@ -425,7 +426,7 @@ function tocarInstrumento(id, u, { gravar = true, semSom = false } = {}) {
     ultimaNota[id] = u;
     mostrarHud(id, u);
     if (gravar && vivo && !somenteLeitura) registrarAoVivo(u);
-    else if (gravar && gravando && !somenteLeitura) P.gravarSom({ midi: u.midi ?? null, peca: u.peca ?? null });
+    else if (gravar && grav && !somenteLeitura) abrirNotaGravada(id, u);
 }
 
 /* ---- painel da nota tocada (pauta + nome + Hz) ---- */
@@ -580,6 +581,7 @@ function comecarNota(id, nota, alturaReal) {
 }
 function pararNota() {
     if (!deslize) return;
+    if (grav) fecharNotasGravadas(deslize.id);
     deslize.voz?.soltar();
     deslize = null;
     controles.enabled = true;
@@ -695,7 +697,7 @@ menuContexto(renderer.domElement, (e) => {
         if (!somenteLeitura) {
             itens.push({ rotulo: 'Adicionar à cena', desativado: !ocultos.length, itens: ocultos.map((id) => ({ rotulo: T.INSTRUMENTOS[id].nome, acao: () => { estado.cena[id].oculto = false; aplicarCena(); montarChips(); marcarAlterado(); } })) });
             itens.push({ rotulo: 'Restaurar posições', acao: () => { for (const id of IDS3D) Object.assign(estado.cena[id], { x: CENA_PADRAO[id].x, z: CENA_PADRAO[id].z, escala: CENA_PADRAO[id].escala }); aplicarCena(); marcarAlterado(); } });
-            itens.push({ rotulo: gravando ? 'Parar de gravar' : 'Gravar na pauta ativa', acao: alternarGravar });
+            itens.push({ rotulo: gravando ? 'Parar de gravar' : 'Gravar (todos os instrumentos)', acao: alternarGravar });
         }
         return itens;
     }
@@ -832,8 +834,15 @@ document.addEventListener('keydown', (e) => {
     const midi = base + i;
     if (midi < I.min || midi > I.max) return aviso(`Fora da extensão do ${I.nome}.`, 'erro');
     tocarInstrumento(id, { inst: id, midi });
+    teclaNota.set(k, { id, midi });
 });
-document.addEventListener('keyup', (e) => seguras.delete(e.key.toLowerCase()));
+const teclaNota = new Map(); // tecla segura -> nota (para a gravação saber quando ela foi solta)
+document.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    seguras.delete(k);
+    const n = teclaNota.get(k); teclaNota.delete(k);
+    if (n && grav) fecharNotasGravadas(n.id, n.midi);
+});
 
 /* ---- laço de desenho ---- */
 function redimensionar() {
@@ -1338,12 +1347,77 @@ function pararAoVivo() {
     if (!n) return aviso('As notas tocadas não combinam com a pauta ativa (bateria × instrumento de altura). Escolha outra pauta.', 'erro');
     aviso(`${eventos.length} notas gravadas em ${n} compasso(s), alinhadas à semicolcheia. Ctrl+Z desfaz.`);
 }
+/* ---- Gravar: capta todos os instrumentos tocados, cada um na sua pauta (cria se faltar), com o tempo de cada
+   nota (do apertar ao soltar), pausas, ligaduras entre compassos e ligadura de expressão quando uma nota emenda
+   na outra sem soltar (deslizar no instrumento ou apertar a próxima antes de soltar a anterior). ---- */
+const ACORDE_MS = 60;
+function mostrarPartitura() {
+    const bt = document.querySelector('.mus-abas button[data-aba="partitura"]');
+    if (bt && (!bt.classList.contains('ativo') || palcoRaiz.dataset.vista === 'cena')) bt.click();
+    if (palcoRaiz.dataset.vista === 'cena') definirVista('dividido');
+}
+function abrirNotaGravada(id, u) {
+    const agora = performance.now();
+    if (grav.t0 == null) grav.t0 = agora; // o tempo conta a partir da primeira nota
+    const t = agora - grav.t0;
+    const perc = !!T.INSTRUMENTOS[id]?.perc || u.peca;
+    const abertas = grav.abertas.get(id) || [];
+    let leg = false;
+    if (!perc && abertas.length) {
+        const recentes = abertas.filter((e) => t - e.t < ACORDE_MS);
+        if (recentes.length < abertas.length) leg = true; // emendou numa nota que ainda soava: legato
+        for (const e of abertas) if (!recentes.includes(e)) e.fim = t;
+        grav.abertas.set(id, recentes);
+        if (recentes.length) leg = recentes[0].leg; // nota de acorde herda o legato do acorde
+    }
+    const ev = { id, midi: u.midi ?? null, peca: u.peca ?? null, t, fim: null, leg };
+    grav.eventos.push(ev);
+    if (!perc) grav.abertas.set(id, [...(grav.abertas.get(id) || []), ev]);
+}
+function fecharNotasGravadas(id, midi = null) {
+    const abertas = grav.abertas.get(id);
+    if (!abertas?.length) return;
+    const t = performance.now() - (grav.t0 ?? performance.now());
+    const resto = [];
+    for (const e of abertas) { if (midi == null || e.midi === midi) e.fim = t; else resto.push(e); }
+    grav.abertas.set(id, resto);
+}
 function alternarGravar() {
-    gravando = !gravando;
-    $('mus-gravar').classList.toggle('ativo', gravando);
-    const comp = P.composicao();
-    const pt = comp.pautas[P.selecao().p];
-    if (gravando) aviso(`Gravando na pauta "${pt.nome}" (${T.DURACOES[P.duracaoAtual().d].nome.toLowerCase()}${P.duracaoAtual().p ? ' pontuada' : ''}). Toque os instrumentos 3D.`);
+    if (somenteLeitura) return;
+    if (grav) return pararGravacao();
+    if (vivo) pararAoVivo();
+    mostrarPartitura();
+    const { c } = S.audio();
+    if (c.state === 'suspended') c.resume();
+    grav = { t0: null, m0: P.selecao().c, eventos: [], abertas: new Map() };
+    gravando = true;
+    $('mus-gravar').classList.add('ativo');
+    $('mus-gravar').textContent = '■ Parar';
+    aviso('Gravando todos os instrumentos. Toque à vontade: cada instrumento vai para a sua pauta, com a duração de cada nota. Clique em Parar para escrever.');
+}
+function pararGravacao() {
+    const g = grav; grav = null; gravando = false;
+    const bt = $('mus-gravar'); bt.classList.remove('ativo'); bt.textContent = '● Gravar';
+    if (!g.eventos.length) return aviso('Nada foi tocado: nada gravado.');
+    const agora = performance.now() - g.t0;
+    for (const e of g.eventos) if (e.fim == null && e.midi != null) e.fim = agora;
+    const comp = P.composicao(), bpm = comp.bpm;
+    const q = (ms) => Math.round(ms / 1000 * bpm / 60 * 480 / 120) * 120;
+    const fimTotal = Math.max(q(agora), q(g.eventos[g.eventos.length - 1].t) + 120);
+    const porInst = new Map();
+    for (const e of g.eventos) { if (!porInst.has(e.id)) porInst.set(e.id, []); porInst.get(e.id).push(e); }
+    const escritos = [];
+    let ultimaPauta = null;
+    for (const [id, evs] of porInst) {
+        const p = P.indicePauta((I, pt) => pt.inst === id, id);
+        if (p < 0) continue;
+        const eventos = evs.map((e) => ({ t: q(e.t), fim: e.fim != null ? q(e.fim) : null, midi: e.midi, peca: e.peca, leg: e.leg }));
+        if (P.escreverGravacao(p, g.m0, eventos, fimTotal)) { escritos.push(T.INSTRUMENTOS[id]?.nome || id); ultimaPauta = p; }
+    }
+    if (ultimaPauta != null) P.selecionarPauta(ultimaPauta);
+    mostrarPartitura();
+    if (!escritos.length) return aviso('Não consegui escrever o que foi tocado.', 'erro');
+    aviso(`${g.eventos.length} notas gravadas (${escritos.join(', ')}), com duração, pausas e ligaduras. Ctrl+Z desfaz.`);
 }
 
 let assinaturaMix = '';

@@ -4,7 +4,7 @@
  * Formato salvo (comp):
  *   { v:1, titulo, subtitulo, bpm, num, den, fifths, modo, n,
  *     pautas: [{ id, inst, nome, vol, pan, mudo, solo, clave?, cor?, det?, cps: [[ev…] por compasso] }] }
- *   ev = { d:'w|h|q|e|s', p:0|1 (ponto), r:1 (pausa), n:[{s, a, cor?, det?}], lig:0|1, din?, txt?, cor?, det? }
+ *   ev = { d:'w|h|q|e|s', p:0|1 (ponto), r:1 (pausa), n:[{s, a, cor?, det?}], lig:0|1,  leg:0|1 (ligadura de expressão vinda da anterior), din?, txt?, cor?, det? }
  *   Alturas são ESCRITAS (para instrumentos transpositores, som = escrita + inst.transp).
  */
 import { menuContexto, mostrarFicha, fecharFicha, aviso, pedirTexto, pedirCor, pedirDetalhes, PALETA } from 'lab-comum';
@@ -90,6 +90,7 @@ export function normalizar(c) {
                     if (!ev.n.length) ev.r = 1, delete ev.n;
                 }
                 if (e.lig && !ev.r) ev.lig = 1;
+                if (e.leg && !ev.r) ev.leg = 1;
                 if (DINAMICAS[e.din]) ev.din = e.din;
                 if (e.txt) ev.txt = String(e.txt).slice(0, 40);
                 if (e.cor) ev.cor = String(e.cor);
@@ -1134,6 +1135,15 @@ function desenharCompasso(h, sis, pt, md) {
         // dinâmica e letra
         if (ev.din) h.push(`<text x="${x - 4}" y="${pt.top + PAUTA_H + 3.4 * SP}" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="14" fill="${cor}">${ev.din}</text>`);
         if (ev.txt) h.push(`<text x="${x}" y="${pt.top + PAUTA_H + 5.8 * SP}" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="${cor}">${esc(ev.txt)}</text>`);
+        // ligadura de expressão (legato): arco por cima, da nota anterior até esta
+        if (ev.leg && notas.length) {
+            const ant = eventoAnterior(p, md.m, it.i);
+            const pos = ant && posicaoEvento(p, ant.m, ant.i);
+            const yAlto = Math.min(...notas.map((n) => yPasso(pt, n.s)), ...(ant?.ev.n || []).map((n) => yPasso(pt, n.s))) - 2.2 * SP;
+            const x1 = pos && pos.sis === sis ? pos.x : sis.comps[0].x0 ?? x - 4 * SP;
+            const x2 = x, meio = (x1 + x2) / 2, alt = Math.min(2.2 * SP, 6 + (x2 - x1) * 0.12);
+            h.push(`<path class="mus-leg" d="M${x1},${yAlto + SP} Q${meio},${yAlto - alt} ${x2},${yAlto + SP} Q${meio},${yAlto - alt * 0.7} ${x1},${yAlto + SP} Z" fill="${cor}" stroke="${cor}" stroke-width="0.5"/>`);
+        }
         // ligadura de prolongamento
         if (ev.lig) {
             const prox = proximoEvento(p, md.m, it.i);
@@ -1194,6 +1204,12 @@ function proximoEvento(p, m, i) {
     const cps = comp.pautas[p].cps;
     if (i + 1 < cps[m].length) return { m, i: i + 1, ev: cps[m][i + 1] };
     if (m + 1 < comp.n && cps[m + 1].length) return { m: m + 1, i: 0, ev: cps[m + 1][0] };
+    return null;
+}
+function eventoAnterior(p, m, i) {
+    const cps = comp.pautas[p].cps;
+    if (i > 0) return { m, i: i - 1, ev: cps[m][i - 1] };
+    if (m > 0 && cps[m - 1].length) return { m: m - 1, i: cps[m - 1].length - 1, ev: cps[m - 1][cps[m - 1].length - 1] };
     return null;
 }
 function posicaoEvento(p, m, i) {
@@ -1785,7 +1801,12 @@ export function escreverGravacao(p, m0, eventos, fim) {
         const n = notaDe(e);
         if (!n) continue;
         const g = grupos[grupos.length - 1];
-        if (g && g.t === e.t) { if (!g.notas.some((q) => q.s === n.s && q.a === n.a)) g.notas.push(n); } else grupos.push({ t: e.t, notas: [n] });
+        const fimE = e.fim != null ? Math.max(e.t + 120, e.fim) : null;
+        if (g && g.t === e.t) {
+            if (!g.notas.some((q) => q.s === n.s && q.a === n.a)) g.notas.push(n);
+            if (fimE != null) g.fim = Math.max(g.fim ?? 0, fimE);
+            if (e.leg) g.leg = true;
+        } else grupos.push({ t: e.t, notas: [n], fim: fimE, leg: !!e.leg });
     }
     if (!grupos.length) return 0;
     antes();
@@ -1794,9 +1815,13 @@ export function escreverGravacao(p, m0, eventos, fim) {
     grupos.forEach((g, i) => {
         if (g.t > cur) segs.push({ ini: cur, len: g.t - cur, notas: null });
         const prox = i + 1 < grupos.length ? grupos[i + 1].t : Math.max(g.t + 120, fim);
+        // com o tempo em que a nota ficou apertada (g.fim), ela dura até soltar e o resto vira pausa
+        const ate = g.fim != null ? Math.min(prox, g.fim) : prox;
         g.notas.sort((x, y) => x.s - y.s);
-        segs.push({ ini: g.t, len: prox - g.t, notas: g.notas.slice(0, 10) });
-        cur = prox;
+        // ligadura de expressão: nota emendada na anterior sem pausa no meio (legato)
+        const leg = g.leg && i > 0 && segs.length && segs[segs.length - 1].notas && segs[segs.length - 1].ini + segs[segs.length - 1].len === g.t;
+        segs.push({ ini: g.t, len: ate - g.t, notas: g.notas.slice(0, 10), leg });
+        cur = ate;
     });
     const nComp = Math.max(1, Math.ceil(cur / C));
     for (let k = 0; k < nComp; k++) { garantirCompasso(m0 + k); comp.pautas[p].cps[m0 + k] = []; }
@@ -1809,6 +1834,7 @@ export function escreverGravacao(p, m0, eventos, fim) {
                 const ev = { d: f.d };
                 if (f.p) ev.p = 1;
                 if (sg.notas) ev.n = clone(sg.notas); else ev.r = 1;
+                if (sg.leg && !partes.length) ev.leg = 1;
                 comp.pautas[p].cps[m0 + m].push(ev);
                 partes.push(ev);
             }

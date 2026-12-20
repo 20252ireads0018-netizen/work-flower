@@ -132,7 +132,7 @@
             <label>de <input type="number" id="mus-loop-a" min="1" value="1"></label>
             <label>até <input type="number" id="mus-loop-b" min="1" value="4"></label>
             <label><input type="checkbox" id="mus-metro"> Metrônomo</label>
-            <button class="botao botao-fantasma botao-pequeno mus-gravar mus-so-edicao" id="mus-gravar" type="button" title="Passo a passo: cada nota tocada nos instrumentos 3D entra na pauta ativa com a duração escolhida">● Gravar</button>
+            <button class="botao botao-fantasma botao-pequeno mus-gravar mus-so-edicao" id="mus-gravar" type="button" title="Grava tudo o que você tocar, em todos os instrumentos: cada um vai para a sua pauta (criada se faltar), com a duração de cada nota, pausas e ligaduras">● Gravar</button>
             <button class="botao botao-fantasma botao-pequeno mus-gravar mus-so-edicao" id="mus-gravar-vivo" type="button" title="Ao vivo: conta um compasso com metrônomo e grava o ritmo que você tocar (alinhado à semicolcheia) na pauta ativa, a partir do compasso selecionado">● Ao vivo</button>
             <div class="mus-vistas" role="group" aria-label="Tamanho do painel">
                 <button type="button" data-vista="cena" title="Só a cena 3D">Cena</button>
