@@ -344,6 +344,28 @@
                 </div>
             </x-carteira.item>
 
+            {{-- Portfólio profissional (página pública /p/{slug}); morava na aba Loja de Negócios --}}
+            @php
+                $pfCart = \App\Models\Portfolio::where('user_id', auth()->id())->first();
+                $pfNovas = $pfCart ? $pfCart->mensagens()->where('lida', false)->count() : 0;
+            @endphp
+            <x-carteira.item sec="'carteira'" bid="'cart-portfolio'" titulo="🎨 Portfólio" :minw="280" :minh="160">
+                <div class="space-y-2">
+                    @if ($pfCart)
+                        <p class="text-xs texto-2 break-all">{{ route('portfolio.ver', $pfCart->slug) }}</p>
+                        <p class="text-sm">{{ $pfCart->publicado ? 'Publicado' : 'Rascunho (só você vê)' }} · {{ $pfCart->visitas }} {{ $pfCart->visitas === 1 ? 'visita' : 'visitas' }}
+                            @if ($pfNovas) · <b>{{ $pfNovas }} {{ $pfNovas === 1 ? 'mensagem nova' : 'mensagens novas' }}</b> @endif</p>
+                        <div class="flex flex-wrap gap-2">
+                            <a class="btn !py-1.5 !px-3 text-sm" href="{{ route('portfolio.editor') }}">Editar portfólio</a>
+                            <a class="btn-sec !py-1.5 !px-3 text-sm" href="{{ route('portfolio.ver', $pfCart->slug) }}" target="_blank" rel="noopener">{{ $pfCart->publicado ? 'Ver página' : 'Ver prévia' }} ↗</a>
+                        </div>
+                    @else
+                        <p class="text-sm texto-2">Monte sua página profissional com projetos, experiência, habilidades, depoimentos e um formulário “Fale comigo”. Dezenas de combinações de tema, letras, fundos (até GIF) e layouts.</p>
+                        <a class="btn !py-1.5 !px-3 text-sm inline-block" href="{{ route('portfolio.editor') }}">Criar meu portfólio</a>
+                    @endif
+                </div>
+            </x-carteira.item>
+
             @include('areas.carteira.partials.blocos', ['sec' => 'carteira'])
         </section>
 

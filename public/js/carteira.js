@@ -88,6 +88,7 @@
             'cart-novo': { x: 356, y: 166, w: 340, h: 460 },
             'cart-cats': { x: 712, y: 166, w: 376, h: 460 },
             'cart-relatorio': { x: 0, y: 642, w: 1088, h: 560 },
+            'cart-portfolio': { x: 0, y: 1218, w: 540, h: 230 },
         },
         invest: {
             'inv-resumo': { x: 0, y: 0, w: 1088, h: 230 },

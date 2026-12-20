@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('titulo', 'Portfólio')
-@section('subtitulo', 'Negócios · sua página profissional: projetos, experiência, depoimentos e contato, com o visual do seu jeito.')
+@section('subtitulo', 'Carteira · sua página profissional: projetos, experiência, depoimentos e contato, com o visual do seu jeito.')
 
 @section('conteudo')
 @php
@@ -83,7 +83,7 @@
 
     {{-- barra de cima: endereço, publicação, salvar --}}
     <div class="card p-3 flex flex-wrap items-center gap-2">
-        <a class="btn-sec !py-1.5 !px-3 text-sm" href="{{ route('areas.negocios') }}">← Negócios</a>
+        <a class="btn-sec !py-1.5 !px-3 text-sm" href="{{ route('areas.carteira') }}">← Carteira</a>
         <span class="pe-st" :style="publicado ? 'color:#4ade80' : 'color:#fbbf24'" x-text="publicado ? 'Publicado' : (existe ? 'Rascunho (só você vê)' : 'Ainda não salvo')"></span>
         <label class="flex items-center gap-1 text-sm" title="Endereço da página">
             <span class="texto-2 hidden sm:inline" x-text="cfg.base + '/'"></span>

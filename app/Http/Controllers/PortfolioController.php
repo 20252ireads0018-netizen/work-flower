@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Negócios › Portfólio: o editor (seções, tema, SEO, publicação) com prévia ao vivo e as mensagens recebidas.
+ * Carteira › Portfólio (cartão na aba Carteira; o endereço /negocios/portfolio ficou o mesmo): o editor (seções, tema, SEO, publicação) com prévia ao vivo e as mensagens recebidas.
  * O portfólio é da conta logada (como a loja). Página pública: PortfolioPublicoController (/p/{slug}).
  */
 class PortfolioController extends Controller

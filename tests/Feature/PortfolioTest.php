@@ -235,4 +235,13 @@ class PortfolioTest extends TestCase
         }
         $this->actingAs($u)->post('/negocios/portfolio/previa', ['dados' => ['secoes' => array_slice($secoes, Portfolio::MAX_SECOES)]])->assertOk();
     }
+
+    /** Mapa: o cartão do Portfólio saiu da aba Loja de Negócios e foi para a aba Carteira. */
+    public function test_cartao_do_portfolio_fica_na_aba_carteira(): void
+    {
+        $u = User::factory()->create();
+        $this->actingAs($u)->get('/areas/carteira')->assertOk()->assertSee('cart-portfolio', false)->assertSee('Criar meu portfólio');
+        $this->actingAs($u)->get('/areas/negocios')->assertOk()->assertDontSee('Criar meu portfólio');
+        $this->actingAs($u)->get('/negocios/portfolio')->assertOk()->assertSee('← Carteira');
+    }
 }
