@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             require base_path('routes/payments.php');
+            require base_path('routes/negocios-api.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

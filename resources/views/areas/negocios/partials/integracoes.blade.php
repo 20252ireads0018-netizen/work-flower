@@ -121,6 +121,14 @@
         <p class="text-sm texto-2">Ligue o Work Flower a outros aplicativos. Avisos no Discord, páginas do Notion e cofres do Obsidian virando cartões, e mensagens prontas de WhatsApp.</p>
     </div>
 
+    <div class="card p-4 flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[14rem]">
+            <p class="font-medium">Seu próprio sistema ou automação</p>
+            <p class="text-sm texto-2">Script, planilha, n8n, Make, Zapier ou o sistema da sua loja lançando vendas e custos nos seus negócios, com uma chave secreta.</p>
+        </div>
+        <button type="button" class="btn !py-1.5 !px-3 text-sm" @click="aba = 'negocios'; $nextTick(() => document.querySelector('[data-bid=neg-api]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))">Conectar seu sistema</button>
+    </div>
+
     <div class="wf-int-grade">
         <div class="card p-4 space-y-3">
             <div class="flex items-center gap-2 min-w-0">

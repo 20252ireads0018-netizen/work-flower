@@ -29,6 +29,7 @@
         'clientesLoja' => $modo === 'negocios' ? route('negocios.clientes.loja') : null,
         'produtos' => $modo === 'negocios' ? route('negocios.produtos') : null,
         'vendasLoja' => $modo === 'negocios' ? route('negocios.vendas.loja') : null,
+        'api' => $modo === 'negocios' ? route('negocios.api') : null,
         'nomeLoja' => $lojaResumo['nome'] ?? null,
         // WhatsApp oficial (ZapController, feature/redes); sem rota, fica só o wa.me
         'zapApi'  => $modo === 'negocios' && \Illuminate\Support\Facades\Route::has('zap.estado') ? url('/negocios/whatsapp') : null,
@@ -734,6 +735,47 @@
                         </ul>
                     </div>
                 </template>
+            </x-carteira.item>
+
+            {{-- Lógica própria da pessoa (script, planilha, n8n/Make/Zapier, sistema da loja) lança vendas e custos (NegociosApiController) --}}
+            <x-carteira.item sec="'negocios'" bid="'neg-api'" titulo="🔌 Conectar seu sistema (lógica própria)" :minw="360" :minh="260">
+                <div class="space-y-3 text-sm" x-init="apiCarregar()">
+                    <p class="texto-2">Seu próprio código, planilha ou automação (n8n, Make, Zapier, o sistema da sua loja, um bot) pode <b>lançar vendas e custos</b> nos seus negócios e <b>ler o resumo do mês</b>. É só um endereço com uma chave secreta: nada de dados de demonstração.</p>
+                    <ol class="list-decimal pl-5 space-y-1 texto-2">
+                        <li><b>Gere a chave</b> aqui embaixo e guarde no seu sistema.</li>
+                        <li>Mande um <b>POST</b> com a venda ou o custo (exemplos prontos abaixo, já com a sua chave).</li>
+                        <li>O lançamento aparece em <b>Lançar venda ou custo</b>, no caixa e no dashboard do negócio (recarregue a página se ela já estava aberta).</li>
+                    </ol>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs px-2 py-0.5 rounded-full" :style="api.ligado ? 'background:#16a34a33;color:#4ade80' : 'background:#6b728033'" x-text="api.ligado ? 'Ligado' : 'Desligado'"></span>
+                        <button type="button" class="btn !py-1.5 !px-3" @click="apiGerar()" :disabled="api.ocupado" x-text="api.ligado ? 'Gerar outra chave' : 'Gerar chave'"></button>
+                        <button type="button" class="btn-sec !py-1.5 !px-3" x-show="api.chave" @click="apiTestar()" :disabled="api.ocupado">Testar a conexão</button>
+                        <button type="button" class="btn-sec !py-1.5 !px-3" x-show="api.ligado" @click="apiDesligar()" :disabled="api.ocupado">Desligar</button>
+                    </div>
+                    <div x-show="api.chave" x-cloak class="space-y-1">
+                        <label class="text-xs texto-2">Sua chave (aparece só agora)</label>
+                        <div class="flex gap-2"><input class="campo flex-1 font-mono text-xs" readonly :value="api.chave" @focus="$event.target.select()"><button type="button" class="btn-sec !py-1 !px-3" @click="apiCopiar(api.chave)">Copiar</button></div>
+                    </div>
+                    <p class="text-xs" style="color:#4ade80" x-show="api.ok" x-text="api.ok"></p>
+                    <p class="erro" x-show="api.erro" x-text="api.erro"></p>
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap gap-1">
+                            <template x-for="l in [['curl', 'Terminal (curl)'], ['js', 'JavaScript'], ['py', 'Python'], ['sheets', 'Google Planilhas']]" :key="l[0]">
+                                <button type="button" class="btn-sec !py-1 !px-2 text-xs" :class="api.ling === l[0] ? '!border-[var(--prim)]' : ''" @click="api.ling = l[0]" x-text="l[1]"></button>
+                            </template>
+                            <button type="button" class="link-prim text-xs ml-auto" @click="apiCopiar(apiExemplo())">Copiar exemplo</button>
+                        </div>
+                        <pre class="text-xs p-2 rounded overflow-auto" style="background:var(--superficie-2);border:1px solid var(--linha);max-height:12rem" x-text="apiExemplo()"></pre>
+                    </div>
+                    <details class="text-xs texto-2">
+                        <summary class="cursor-pointer">Campos e respostas</summary>
+                        <ul class="list-disc pl-5 mt-1 space-y-0.5">
+                            <li><code>POST <span x-text="(api.base || '/api/negocios') + '/lancamentos'"></span></code>: <code>tipo</code> (venda ou custo), <code>valor</code>, <code>descricao</code>; opcionais <code>data</code> (AAAA-MM-DD), <code>canal</code> (vendas), <code>categoria</code> (custos), <code>negocio</code> (nome ou id; sem ele vai para o negócio aberto) e <code>id_externo</code> (o mesmo id não lança duas vezes).</li>
+                            <li><code>GET <span x-text="api.base || '/api/negocios'"></span></code>: seus negócios com vendas, custos e lucro do mês, para a sua lógica decidir o que fazer.</li>
+                            <li>Sempre com o cabeçalho <code>Authorization: Bearer SUA_CHAVE</code>. Chave errada ou desligada: 401. Até 120 pedidos por minuto.</li>
+                        </ul>
+                    </details>
+                </div>
             </x-carteira.item>
 
             @include('areas.carteira.partials.blocos', ['sec' => 'negocios'])

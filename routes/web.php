@@ -300,6 +300,10 @@ Route::middleware('auth')->group(function () {
         ->where('chave', '[A-Za-z0-9._-]{1,60}')->middleware('throttle:gravar')->name('negocios.dados.remover');
     Route::get('/negocios/dados/{chave}', [NegociosController::class, 'ler'])
         ->where('chave', PedacosBanco::ROTA)->middleware('throttle:600,1')->name('negocios.dados.ler');
+    // "Conectar seu sistema" (aba Negócios): chave da API de lançamentos (routes/negocios-api.php)
+    Route::get('/negocios/api', [\App\Http\Controllers\NegociosApiController::class, 'status'])->middleware('throttle:60,1')->name('negocios.api');
+    Route::post('/negocios/api/chave', [\App\Http\Controllers\NegociosApiController::class, 'gerar'])->middleware('throttle:10,1')->name('negocios.api.gerar');
+    Route::delete('/negocios/api/chave', [\App\Http\Controllers\NegociosApiController::class, 'desligar'])->middleware('throttle:10,1')->name('negocios.api.desligar');
     Route::get('/negocios/clientes-da-loja', [NegociosController::class, 'clientesDaLoja'])
         ->middleware('throttle:30,1')->name('negocios.clientes.loja');
     // Negócios › Produtos: catálogo da conta (o mesmo da mini loja), venda com preço e baixa de estoque, pedidos da loja como vendas

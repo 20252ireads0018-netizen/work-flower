@@ -106,6 +106,7 @@
             'neg-caixa': { x: 0, y: 506, w: 540, h: 520 },
             'neg-dash': { x: 556, y: 506, w: 532, h: 520 },
             'neg-conexoes': { x: 0, y: 1042, w: 1088, h: 380 },
+            'neg-api': { x: 0, y: 1438, w: 1088, h: 560 },
         },
         tarefas: {
             'tarefa-form': { x: 0, y: 0, w: 340, h: 440 },
@@ -258,6 +259,9 @@
             zo: { carregado: false, configurado: false, falta: [], eDono: false, config: null, webhook: '', conversas: [], painel: false,
                   form: { phone_number_id: '', waba_id: '', access_token: '', app_secret: '', verify_token: '' }, salvando: false, erroCfg: '', okCfg: '',
                   conversa: null, msgs: [], erro: '', enviando: false, modelos: null, erroModelos: '', modelo: '', params: [] },
+
+            // "Conectar seu sistema" (NegociosApiController): a chave só aparece logo depois de gerada
+            api: { carregado: false, ligado: false, chave: '', base: '', ling: 'curl', ocupado: false, erro: '', ok: '' },
 
             init() {
                 const guardada = sessionStorage.getItem(MODO + '.aba');
@@ -851,6 +855,47 @@
                 this.cn = { tipo: f.tipo, nome: '', gasto: '', nota: '' };
             },
             remConexao(n, id) { const i = n.conexoes.findIndex(x => x.id === id); if (i >= 0) n.conexoes.splice(i, 1); },
+
+            /* ================= conectar seu sistema (lógica própria → vendas e custos do negócio) ================= */
+            async apiCarregar() {
+                if (this.api.carregado || !this.cfg.api) return;
+                try { const j = await pedirJson(this.cfg.api); this.api.ligado = j.ligado; this.api.base = j.base; } catch (e) { this.api.erro = e.message; }
+                this.api.carregado = true;
+            },
+            async apiGerar() {
+                if (this.api.ligado && !confirm('Gerar uma chave nova? A chave atual para de funcionar na hora (troque no seu sistema).')) return;
+                this.api.ocupado = true; this.api.erro = ''; this.api.ok = '';
+                try { const j = await pedirJson(this.cfg.api + '/chave', 'POST'); Object.assign(this.api, { ligado: true, chave: j.chave, base: j.base }); this.api.ok = 'Chave criada. Copie agora: por segurança ela não aparece de novo.'; }
+                catch (e) { this.api.erro = e.message; } finally { this.api.ocupado = false; }
+            },
+            async apiDesligar() {
+                if (!confirm('Desligar a conexão? O seu sistema não consegue mais lançar nem ler os negócios.')) return;
+                this.api.ocupado = true; this.api.erro = '';
+                try { await pedirJson(this.cfg.api + '/chave', 'DELETE'); Object.assign(this.api, { ligado: false, chave: '', ok: 'Conexão desligada.' }); }
+                catch (e) { this.api.erro = e.message; } finally { this.api.ocupado = false; }
+            },
+            async apiTestar() {
+                if (!this.api.chave) return;
+                this.api.ocupado = true; this.api.erro = ''; this.api.ok = '';
+                try {
+                    const r = await fetch(this.api.base, { headers: { Accept: 'application/json', Authorization: 'Bearer ' + this.api.chave } });
+                    const j = await r.json().catch(() => ({}));
+                    if (!r.ok) throw new Error(j.message || 'Não respondeu (' + r.status + ').');
+                    this.api.ok = 'Funcionando: a chave enxerga ' + j.negocios.length + (j.negocios.length === 1 ? ' negócio.' : ' negócios.');
+                } catch (e) { this.api.erro = e.message; } finally { this.api.ocupado = false; }
+            },
+            apiCopiar(t) { navigator.clipboard?.writeText(t).then(() => this.aviso('Copiado.'), () => this.aviso('Não deu para copiar; selecione e copie.')); },
+            /** Exemplo pronto para colar, com a chave (se acabou de ser gerada) e o negócio aberto. */
+            apiExemplo() {
+                const k = this.api.chave || 'SUA_CHAVE', url = (this.api.base || '/api/negocios') + '/lancamentos';
+                const n = this.neg()?.nome || 'Minha loja';
+                const corpo = { negocio: n, tipo: 'venda', valor: 59.9, descricao: 'Camiseta preta M', canal: 'Site', id_externo: 'pedido-1042' };
+                const js = JSON.stringify(corpo, null, 2);
+                if (this.api.ling === 'js') return `await fetch('${url}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ${k}' },\n  body: JSON.stringify(${js.replace(/\n/g, '\n  ')}),\n});`;
+                if (this.api.ling === 'py') return `import requests\n\nrequests.post(\n    '${url}',\n    headers={'Authorization': 'Bearer ${k}'},\n    json=${js.replace(/\n/g, '\n    ').replace(/: 59.9/, ': 59.90')},\n)`;
+                if (this.api.ling === 'sheets') return `// Google Planilhas › Extensões › Apps Script\nfunction lancarVenda(descricao, valor) {\n  UrlFetchApp.fetch('${url}', {\n    method: 'post', contentType: 'application/json',\n    headers: { Authorization: 'Bearer ${k}' },\n    payload: JSON.stringify({ negocio: '${n.replace(/'/g, "\\'")}', tipo: 'venda', valor: valor, descricao: descricao }),\n  });\n}`;
+                return `curl -X POST '${url}' \\\n  -H 'Authorization: Bearer ${k}' \\\n  -H 'Content-Type: application/json' \\\n  -d '${JSON.stringify(corpo).replace(/'/g, "'\\''")}'`;
+            },
 
             /* ================= produtos (área Negócios, o mesmo catálogo da loja) ================= */
             async carregarProdutos() {
