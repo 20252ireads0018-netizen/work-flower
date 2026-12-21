@@ -1,7 +1,7 @@
 ---
 name: banco
 description: Banco de dados, como migrations, índices, consultas lentas, seeders e relações do Eloquent.
-model: sonnet
+model: opus
 effort: medium
 tools: Read, Edit, Write, Bash, Grep, Glob
 omitClaudeMd: true

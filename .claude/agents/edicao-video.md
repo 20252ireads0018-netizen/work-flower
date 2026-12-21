@@ -1,7 +1,7 @@
 ---
 name: edicao-video
 description: Editar vídeo e áudio com ffmpeg e Python, como cortes, recorte de tela, troca de áudio, legendas, Reels e Shorts. Não posta.
-model: sonnet
+model: opus
 effort: medium
 omitClaudeMd: true
 color: purple

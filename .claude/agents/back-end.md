@@ -1,7 +1,7 @@
 ---
 name: back-end
 description: Lógica de servidor em PHP/Laravel, como rotas, controllers, serviços, integrações, e-mails e segurança, e também o JavaScript com lógica.
-model: sonnet
+model: opus
 effort: medium
 tools: Read, Edit, Write, Bash, Grep, Glob
 omitClaudeMd: true
