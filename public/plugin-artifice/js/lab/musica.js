@@ -886,27 +886,29 @@ function liveMapaPadrao(id) {
     const I = T.INSTRUMENTOS[id];
     const mapa = {};
     if (I.perc) return mapa;
-    // como num piano, em qualquer instrumento: fileiras Z e Q = notas naturais, fileiras A e números = sustenidos entre elas
+    // como num piano, em qualquer instrumento: a fileira Q começa na tecla mais grave (Q = primeira tecla do piano),
+    // números = sustenidos entre elas; a fileira Z continua subindo, com a fileira A nos sustenidos
+    const max = id === 'piano' ? Math.min(I.max, PIANO_MAX) : I.max;
     const regiao = (nats, sus, inicio) => {
         let m = inicio;
         nats.forEach((c, i) => {
-            if (m <= I.max) mapa[c] = m;
+            if (m <= max) mapa[c] = m;
             const salto = [0, 2, 5, 7, 9].includes(m % 12) ? 2 : 1; // Mi→Fá e Si→Dó não têm sustenido entre elas
-            if (salto === 2 && sus[i + 1] && m + 1 <= I.max) mapa[sus[i + 1]] = m + 1;
+            if (salto === 2 && sus[i + 1] && m + 1 <= max) mapa[sus[i + 1]] = m + 1;
             m += salto;
         });
         return m;
     };
     let inicio = id === 'piano' ? 48 : I.min;
     while (!LT_BRANCAS.includes(inicio % 12)) inicio++;
-    regiao(LT_NAT_ALTO, LT_SUS_ALTO, regiao(LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, inicio));
+    regiao(LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, regiao(LT_NAT_ALTO, LT_SUS_ALTO, inicio));
     return mapa;
 }
 function liveMapa(id) {
-    try { const m = JSON.parse(localStorage.getItem('af-livetouch2-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
+    try { const m = JSON.parse(localStorage.getItem('af-livetouch3-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
     return liveMapaPadrao(id);
 }
-function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch2-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
+function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch3-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
 function liveKeydown(e) {
     const I = T.INSTRUMENTOS[live.inst];
     if (live.esperando) {
@@ -984,7 +986,7 @@ function liveAlternar(ligar = !live.ativo) {
     palco.appendChild(live.painel);
     live.painel.addEventListener('click', (e) => {
         if (e.target.closest('[data-lt-sair]')) return liveAlternar(false);
-        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch2-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
+        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch3-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
         if (e.target.closest('[data-lt-ocultar]')) { live.painel.classList.toggle('lt-mini'); return liveDesenhar(); }
         const t = e.target.closest('.lt-tecla[data-midi]');
         if (t) { live.esperando = { midi: +t.dataset.midi }; liveDesenhar(); aviso(`Aperte a nova tecla para ${nomeMidi(+t.dataset.midi)} (Esc cancela).`); t.blur(); }
