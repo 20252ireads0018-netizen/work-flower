@@ -184,7 +184,16 @@
     @media print {
         body * { visibility: hidden !important; }
         .esc-folha, .esc-folha * { visibility: visible !important; }
-        .esc-folha { position: absolute; left: 0; top: 0; width: 100% !important; box-shadow: none !important; padding: 0 !important; background: #fff !important; color: #000 !important; }
+        /* a folha sai do palco fixo (100vh, overflow escondido) e flui pelas páginas: nada cortado nem páginas vazias */
+        html, body, main, .lab-main, .lab, .lab-corpo, .lab-palco, #palco, .esc-palco, .esc-mesa { position: static !important; inset: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+            overflow: visible !important; transform: none !important; display: block !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
+        .lab-painel, .esc-ferramentas, .esc-orbita, .lab-toast, header, nav, .lab-topo, .lab-barra, .esc-maq-corpo { display: none !important; }
+        .esc-folha { position: static !important; width: 100% !important; max-width: none !important; min-height: 0 !important; height: auto !important; overflow: visible !important;
+            box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: #fff !important; color: #000 !important; transform: none !important; }
+        .esc-texto { height: auto !important; max-height: none !important; overflow: visible !important; }
+        .esc-texto p, .esc-texto li { break-inside: auto; orphans: 3; widows: 3; }
+        .esc-fig, .esc-texto img { break-inside: avoid; }
+        .esc-texto[data-vazio]::before { content: none !important; }
         .esc-alca, .esc-leg:empty { display: none !important; }
         .esc-fig.sel { outline: 0; }
     }
