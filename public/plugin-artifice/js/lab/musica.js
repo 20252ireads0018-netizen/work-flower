@@ -869,8 +869,8 @@ document.addEventListener('keyup', (e) => {
 /* ---- Live Touch ----
  * O teclado físico inteiro (por e.code, vale para qualquer layout) vira o instrumento escolhido:
  * graves à esquerda e nas fileiras de baixo, agudos à direita e nas de cima.
- * Piano: fileira Z = teclas brancas e fileira A = pretas (sustenidos no meio delas); Q = brancas e números = pretas, uma região acima.
- * Outros instrumentos: cromático, fileira por fileira, a partir da nota mais grave do instrumento.
+ * Fileira Z = notas naturais e fileira A = sustenidos (no meio delas, como no piano); Q = naturais e números = sustenidos, uma região acima.
+ * O piano começa no Dó3; os outros, na nota natural mais grave do instrumento.
  * ← → mudam a oitava; cada tecla pode ser trocada no painel (clique na nota e aperte a tecla nova). Salvo no navegador por instrumento.
  */
 const LT_NAT_BAIXO = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'IntlRo'];
@@ -884,33 +884,28 @@ const nomeMidi = (m) => NOMES_SEMI[((m % 12) + 12) % 12] + (Math.floor(m / 12) -
 function liveMapaPadrao(id) {
     const I = T.INSTRUMENTOS[id];
     const mapa = {};
-    if (id === 'piano') {
-        // cada fileira de brancas começa num Dó; a de cima continua onde a de baixo parou
-        const regiao = (nats, sus, inicio) => {
-            let m = inicio;
-            nats.forEach((c, i) => {
-                mapa[c] = m;
-                const salto = [0, 2, 5, 7, 9].includes(m % 12) ? 2 : 1; // Mi→Fá e Si→Dó não têm sustenido entre elas
-                if (salto === 2 && sus[i + 1]) mapa[sus[i + 1]] = m + 1;
-                m += salto;
-            });
-            return m;
-        };
-        const fim = regiao(LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, 48);
-        regiao(LT_NAT_ALTO, LT_SUS_ALTO, fim);
-        return mapa;
-    }
     if (I.perc) return mapa;
-    let m = I.min;
-    for (const fileira of [LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, LT_NAT_ALTO, LT_SUS_ALTO])
-        for (const c of fileira) { if (m > I.max) break; mapa[c] = m++; }
+    // como num piano, em qualquer instrumento: fileiras Z e Q = notas naturais, fileiras A e números = sustenidos entre elas
+    const regiao = (nats, sus, inicio) => {
+        let m = inicio;
+        nats.forEach((c, i) => {
+            if (m <= I.max) mapa[c] = m;
+            const salto = [0, 2, 5, 7, 9].includes(m % 12) ? 2 : 1; // Mi→Fá e Si→Dó não têm sustenido entre elas
+            if (salto === 2 && sus[i + 1] && m + 1 <= I.max) mapa[sus[i + 1]] = m + 1;
+            m += salto;
+        });
+        return m;
+    };
+    let inicio = id === 'piano' ? 48 : I.min;
+    while (!LT_BRANCAS.includes(inicio % 12)) inicio++;
+    regiao(LT_NAT_ALTO, LT_SUS_ALTO, regiao(LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, inicio));
     return mapa;
 }
 function liveMapa(id) {
-    try { const m = JSON.parse(localStorage.getItem('af-livetouch-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
+    try { const m = JSON.parse(localStorage.getItem('af-livetouch2-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
     return liveMapaPadrao(id);
 }
-function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
+function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch2-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
 function liveKeydown(e) {
     const I = T.INSTRUMENTOS[live.inst];
     if (live.esperando) {
@@ -988,7 +983,7 @@ function liveAlternar(ligar = !live.ativo) {
     palco.appendChild(live.painel);
     live.painel.addEventListener('click', (e) => {
         if (e.target.closest('[data-lt-sair]')) return liveAlternar(false);
-        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
+        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch2-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
         if (e.target.closest('[data-lt-ocultar]')) { live.painel.classList.toggle('lt-mini'); return liveDesenhar(); }
         const t = e.target.closest('.lt-tecla[data-midi]');
         if (t) { live.esperando = { midi: +t.dataset.midi }; liveDesenhar(); aviso(`Aperte a nova tecla para ${nomeMidi(+t.dataset.midi)} (Esc cancela).`); t.blur(); }
