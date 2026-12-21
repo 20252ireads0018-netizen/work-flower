@@ -135,6 +135,7 @@
       <div style="display:flex;gap:.3rem;align-items:center"><select id="txtFonte" class="campo" style="flex:1;min-width:0">
         <option value="monospace">Mono</option><option value="'DM Sans', sans-serif">Sem serifa</option><option value="Georgia, serif">Com serifa</option><option value="'Comic Sans MS', cursive">Quadrinhos</option>
       </select><input id="txtTam" type="number" min="4" max="64" value="8" class="campo" style="width:3.6rem" title="Altura da letra em pixels"></div>
+      <label class="pequeno" style="display:flex;gap:.3rem;align-items:center;margin-top:.3rem">Tamanho do pixel <select id="txtBloco" class="campo" style="width:4.2rem" title="Cada pixel da letra vira um bloco N×N"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option><option value="8">8×</option></select></label>
       <label class="pequeno" style="display:block;margin-top:.3rem"><input type="checkbox" id="txtPixel" checked> pixelado (sem suavização)</label>
     </section>
     <section>
@@ -409,7 +410,15 @@
     if (!v.trim()) return;
     const tam = Math.max(4, Math.min(64, +$('txtTam').value || 8)), pix = $('txtPixel').checked, rgb = hexRgba(cor);
     const t = document.createElement('canvas'); t.width = W; t.height = H; const tc = t.getContext('2d', { willReadFrequently: true });
-    tc.font = tam + 'px ' + $('txtFonte').value; tc.textBaseline = 'top'; tc.fillStyle = '#000'; tc.fillText(v, x, y);
+    const bl = Math.max(1, +$('txtBloco').value || 1);
+    if (bl === 1) { tc.font = tam + 'px ' + $('txtFonte').value; tc.textBaseline = 'top'; tc.fillStyle = '#000'; tc.fillText(v, x, y); }
+    else {
+      /* desenha pequeno e amplia sem suavizar: cada pixel da letra vira um bloco bl×bl */
+      const p = document.createElement('canvas'); p.width = Math.ceil(W / bl) + 1; p.height = Math.ceil(H / bl) + 1;
+      const pc = p.getContext('2d'); pc.font = tam + 'px ' + $('txtFonte').value; pc.textBaseline = 'top'; pc.fillStyle = '#000'; pc.fillText(v, 0, 0);
+      if (pix) { const q = pc.getImageData(0, 0, p.width, p.height); for (let i = 3; i < q.data.length; i += 4) q.data[i] = q.data[i] >= 110 ? 255 : 0; pc.putImageData(q, 0, 0); }
+      tc.imageSmoothingEnabled = false; tc.drawImage(p, x, y, p.width * bl, p.height * bl);
+    }
     const a = tc.getImageData(0, 0, W, H).data; guardar(); const d = img().data;
     for (let i = 0; i < W * H; i++) {
       let al = a[i * 4 + 3]; if (pix) al = al >= 110 ? 255 : 0; if (!al) continue;
