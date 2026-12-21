@@ -518,6 +518,7 @@ function destacar() {
             r.visible = !!digitacao || n <= 12;
         }
     }
+    window.__ltRotular?.(); // Live Touch ligado: as teclas do instrumento mostram a tecla do computador configurada
 }
 
 /* ---- câmera: voo suave até o instrumento ---- */
@@ -954,7 +955,28 @@ function liveKeyup(e) {
     if (grav) fecharNotasGravadas(live.inst, midi);
     return true;
 }
+function liveRotular() {
+    if (!live.ativo) return;
+    const m = liveMapa(live.inst), porMidi = new Map();
+    for (const [c, n] of Object.entries(m)) if (!porMidi.has(n + live.desloc)) porMidi.set(n + live.desloc, rotuloCode(c));
+    if (live.inst === 'piano') {
+        for (const [midi, t] of teclas) {
+            const r = t.userData.rotulo, txt = porMidi.get(midi);
+            if (!txt) { r.visible = false; continue; }
+            r.material.map = textura(txt, preta(midi) ? '#8fb3ff' : '#ffd166'); r.material.needsUpdate = true; r.visible = true;
+        }
+    } else if (live.inst === 'violao') {
+        for (const { marcador, rotulo: r } of casas.values()) { marcador.visible = false; r.visible = false; }
+        for (const [midi, txt] of porMidi) {
+            const pos = posicaoNoViolao(midi); const c = pos && casas.get(pos.corda + ':' + pos.traste); if (!c) continue;
+            c.marcador.material.color.set('#ffd166'); c.marcador.visible = true;
+            c.rotulo.material.map = textura(txt, '#ffd166'); c.rotulo.material.needsUpdate = true; c.rotulo.visible = true;
+        }
+    }
+}
+window.__ltRotular = liveRotular;
 function liveDesenhar() {
+    destacar();
     if (!live.painel) return;
     const m = liveMapa(live.inst);
     const fileira = (codes, preta) => `<div class="lt-fileira ${preta ? 'lt-pretas' : ''}">${codes.map((c) => {
@@ -977,7 +999,7 @@ function liveDesenhar() {
 function liveAlternar(ligar = !live.ativo) {
     live.ativo = ligar;
     document.getElementById('mus-live')?.classList.toggle('ativo', ligar);
-    if (!ligar) { live.painel?.remove(); live.painel = null; live.esperando = null; live.seguras.clear(); return; }
+    if (!ligar) { live.painel?.remove(); live.painel = null; live.esperando = null; live.seguras.clear(); destacar(); return; }
     const foco = instAtivo();
     if (foco && !T.INSTRUMENTOS[foco]?.perc) live.inst = foco;
     live.desloc = 0;
