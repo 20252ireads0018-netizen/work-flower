@@ -276,6 +276,22 @@
     </div>
 
     <div class="lab-secao">
+        <h3>Partituras e guia</h3>
+        <p>Importe uma partitura (.musicxml ou .mid) ou use a aberta, e siga o guia nota por nota.</p>
+        <div class="lab-linha">
+            <select id="mus-imp-inst" class="campo-pequeno"><option value="auto">Instrumento: automático</option>@foreach (['piano'=>'Piano','saxAlto'=>'Sax alto','violino'=>'Violino','flautaDoce'=>'Flauta doce','violao'=>'Violão','trompete'=>'Trompete','baixo'=>'Baixo'] as $k => $n)<option value="{{ $k }}">{{ $n }}</option>@endforeach</select>
+            <button class="botao botao-fantasma botao-pequeno" id="mus-imp-btn" type="button">Importar partitura</button>
+            <input type="file" id="mus-imp-arq" accept=".musicxml,.xml,.mid,.midi,.mxl" hidden>
+        </div>
+        <div class="lab-linha" style="margin-top:8px">
+            <select id="mus-guia-pauta" class="campo-pequeno"><option value="0">Pauta 1</option></select>
+            <select id="mus-guia-modo" class="campo-pequeno"><option value="esperar">Esperar eu tocar</option><option value="tempo">No tempo</option></select>
+            <label><input type="checkbox" id="mus-guia-falar"> Falar as notas</label>
+            <button class="botao botao-pequeno" id="mus-guia-ir" type="button">▶ Guia</button>
+        </div>
+    </div>
+
+    <div class="lab-secao">
         <h3>Exportar</h3>
         <p>Composição (todas as pautas, com o mixer):</p>
         <div class="lab-linha">

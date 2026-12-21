@@ -440,6 +440,7 @@ function tocarInstrumento(id, u, { gravar = true, semSom = false, tecla = null }
     else if (tecla) segurarPorTecla(id, tecla, u.midi);
     else S.tocarNota(c, mestre, I.timbre, u.midi, t, DUR3D[id] ?? 0.8, 0.6);
     INST3D[id].acionar?.(u);
+    if (guia.ativo && u.midi != null) guiaTocou(id, u.midi);
     ultimoInst = id;
     ultimaNota[id] = u;
     mostrarHud(id, u);
@@ -996,6 +997,175 @@ function liveAlternar(ligar = !live.ativo) {
     aviso('Live Touch ligado: o teclado inteiro toca o ' + T.INSTRUMENTOS[live.inst].nome + '.');
 }
 document.getElementById('mus-live')?.addEventListener('click', (e) => { liveAlternar(); e.currentTarget.blur(); });
+
+
+/* ---- Partituras: importar (.musicxml/.mid) e Guia ----
+ * Guia: escolhe uma pauta e mostra nota por nota onde tocar: barras caem sobre o lugar da nota no instrumento 3D
+ * (tecla do piano, casa do violão, lâmina/barra; nos sopros, uma faixa junto ao instrumento), a nota da vez fica realçada
+ * e aparece no painel da nota (pauta + nome). Modo "Esperar": só avança quando você toca a nota certa; "No tempo": segue o BPM.
+ * "Falar as notas": diz "dó, ré…" em voz alta em vez de precisar ler a partitura.
+ */
+const guia = { ativo: false, passos: [], i: 0, id: 'piano', modo: 'esperar', falar: false, tocados: new Set(), canvas: null, t0: 0, tickPorSeg: 1, acertos: 0, erros: 0 };
+const PARA_3D = { piano: 'piano', pianoEsq: 'piano', harpa: 'piano', violao: 'violao', baixo: 'baixo', flautaDoce: 'flautaDoce', flauta: 'flautaDoce', xilofone: 'xilofone', violino: 'violino', viola: 'violino', cello: 'violino', trompete: 'trompete', trombone: 'trompete', saxAlto: 'saxAlto', saxTenor: 'saxAlto', clarinete: 'saxAlto', kalimba: 'kalimba', voz: 'piano' };
+const NOMES_FALA = ['dó', 'dó sustenido', 'ré', 'ré sustenido', 'mi', 'fá', 'fá sustenido', 'sol', 'sol sustenido', 'lá', 'lá sustenido', 'si'];
+function falar(txt) {
+    if (!guia.falar || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.15;
+    speechSynthesis.speak(u);
+}
+function guiaPontoTela(id, midi) {
+    const v = new THREE.Vector3();
+    let obj = null;
+    if (id === 'piano') obj = teclas.get(midi);
+    else if (id === 'violao') { const p = posicaoNoViolao(midi); if (p) obj = casas.get(p.corda + ':' + p.traste)?.marcador; }
+    else obj = INST3D[id].alvos?.find((a) => a.userData?.midi === midi) || null;
+    if (obj) obj.getWorldPosition(v);
+    else {
+        new THREE.Box3().setFromObject(INST3D[id].grupo).getCenter(v);
+        const I = T.INSTRUMENTOS[id];
+        const k = (midi - (I.min + I.max) / 2) / Math.max(1, I.max - I.min);
+        v.x += k * 1.2; // faixa ao lado do instrumento: grave à esquerda
+    }
+    v.project(camera);
+    const r = renderer.domElement.getBoundingClientRect(), pr = palco.getBoundingClientRect();
+    return { x: (v.x + 1) / 2 * r.width + r.left - pr.left, y: (1 - v.y) / 2 * r.height + r.top - pr.top };
+}
+function guiaRealcar() {
+    destacar();
+    const passo = guia.passos[guia.i];
+    if (!passo) return;
+    for (const midi of passo.midis) {
+        if (guia.id === 'piano') { const t = teclas.get(midi); if (t) { t.material.color.set('#ffb02e'); t.material.emissive?.set(0x553300); } }
+        if (guia.id === 'violao') { const p = posicaoNoViolao(midi); const c = p && casas.get(p.corda + ':' + p.traste); if (c) { c.marcador.visible = true; c.rotulo.visible = true; } }
+    }
+    const u = { inst: guia.id, midi: passo.midis[0] };
+    mostrarHud(guia.id, u);
+    P.cursorReproducao(passo.tick);
+    falar(passo.midis.map((m) => NOMES_FALA[m % 12]).join(', '));
+    guiaInfo();
+}
+function guiaInfo() {
+    const el = guia.canvas?.parentElement?.querySelector('.guia-info');
+    if (!el) return;
+    const passo = guia.passos[guia.i];
+    el.innerHTML = passo ? `Nota ${guia.i + 1} de ${guia.passos.length}: <b>${passo.midis.map((m) => { const tr = T.INSTRUMENTOS[guia.inst]?.transp || 0; const esc = T.nomeAltura(T.soletrarMidi(m - tr, 0)) + ' · ' + T.nomeAltura(T.soletrarMidi(m - tr, 0), true); return tr ? esc + ' (escrito)' : esc; }).join(' + ')}</b>${guia.modo === 'esperar' ? ' · toque para avançar' : ''} · acertos ${guia.acertos}${guia.erros ? ' · erros ' + guia.erros : ''}` : `Fim! ${guia.acertos} acertos${guia.erros ? ', ' + guia.erros + ' erros' : ''}.`;
+}
+function guiaTocou(id, midi) {
+    const passo = guia.passos[guia.i];
+    if (!passo || guia.modo !== 'esperar') return;
+    if (passo.midis.includes(midi)) { guia.tocados.add(midi); }
+    else { guia.erros++; guiaInfo(); return; }
+    if (passo.midis.every((m) => guia.tocados.has(m))) { guia.acertos++; guiaAvancar(); }
+}
+function guiaAvancar() {
+    guia.i++; guia.tocados.clear();
+    if (guia.i >= guia.passos.length) { guiaInfo(); falar('fim'); setTimeout(() => guia.ativo && guia.i >= guia.passos.length && guiaParar(false), 2500); return; }
+    guiaRealcar();
+}
+function guiaDesenhar() {
+    if (!guia.ativo || !guia.canvas) return;
+    const cv = guia.canvas, ctx = cv.getContext('2d');
+    const W = palco.clientWidth, H = palco.clientHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    ctx.clearRect(0, 0, W, H);
+    const pxPorTick = 0.12;
+    let agora;
+    if (guia.modo === 'tempo') {
+        agora = (performance.now() - guia.t0) / 1000 * guia.tickPorSeg;
+        while (guia.passos[guia.i] && guia.passos[guia.i].tick + Math.max(60, guia.passos[guia.i].dur * 0.5) <= agora) { guia.i++; if (guia.passos[guia.i]) guiaRealcar(); else { guiaInfo(); setTimeout(() => guiaParar(false), 2000); } }
+    } else agora = guia.passos[guia.i]?.tick ?? 0;
+    for (let k = Math.max(0, guia.i - 1); k < Math.min(guia.passos.length, guia.i + 14); k++) {
+        const ps = guia.passos[k];
+        for (const midi of ps.midis) {
+            const p = guiaPontoTela(guia.id, midi);
+            const base = p.y - 8;
+            const y1 = base - (ps.tick - agora) * pxPorTick; // fundo da barra (chega na nota quando é a vez)
+            const h = Math.max(14, ps.dur * pxPorTick - 4);
+            if (y1 < -h || y1 - h > H) continue;
+            const vez = k === guia.i;
+            ctx.fillStyle = vez ? '#ffb02e' : k < guia.i ? '#ffffff33' : (preta(midi) ? '#5b7cfa' : '#8fb3ff');
+            ctx.globalAlpha = vez ? 0.95 : 0.8;
+            const w = 16;
+            ctx.beginPath(); ctx.roundRect(p.x - w / 2, y1 - h, w, h, 5); ctx.fill();
+            ctx.globalAlpha = 1;
+            if (vez || k === guia.i + 1) { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(nomeMidi(midi), p.x, y1 - h - 4); }
+            if (vez) { ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 11 + Math.sin(performance.now() / 150) * 2, 0, Math.PI * 2); ctx.stroke(); }
+        }
+    }
+    requestAnimationFrame(guiaDesenhar);
+}
+function guiaIniciar(pIndice, modo) {
+    const comp = P.composicao();
+    const pt = comp.pautas[pIndice];
+    if (!pt) return aviso('Escolha uma pauta.', 'erro');
+    if (T.INSTRUMENTOS[pt.inst]?.perc) return aviso('O guia é para instrumentos de altura definida (não bateria).', 'erro');
+    const { notas } = R.eventos(comp);
+    const grupos = new Map();
+    for (const n of notas) if (n.p === pIndice && n.midi != null) {
+        const g = grupos.get(n.tick) || { tick: n.tick, dur: n.dur, midis: [] };
+        g.midis.push(n.midi); g.dur = Math.min(g.dur, n.dur); grupos.set(n.tick, g);
+    }
+    guia.passos = [...grupos.values()].sort((a, b) => a.tick - b.tick);
+    if (!guia.passos.length) return aviso('Essa pauta não tem notas.', 'erro');
+    if (live.ativo) liveAlternar(false);
+    guia.inst = pt.inst;
+    guia.id = PARA_3D[pt.inst] || 'piano';
+    const cena = estado.cena[guia.id]; if (cena?.oculto) { cena.oculto = false; aplicarCena(); montarChips(); }
+    guia.modo = modo; guia.i = 0; guia.acertos = 0; guia.erros = 0; guia.tocados.clear(); guia.ativo = true;
+    guia.tickPorSeg = (comp.bpm || 100) * T.PPQ / 60;
+    guia.t0 = performance.now() + 1500; // 1,5 s para se preparar
+    guia.falar = document.getElementById('mus-guia-falar')?.checked;
+    definirFoco(guia.id);
+    const caixa = document.createElement('div');
+    caixa.className = 'guia-camada';
+    caixa.innerHTML = `<canvas></canvas><div class="guia-topo"><span class="guia-info"></span><button type="button" class="botao botao-fantasma botao-pequeno" data-guia-sair>Sair do guia</button></div>`;
+    palco.appendChild(caixa);
+    guia.canvas = caixa.querySelector('canvas');
+    caixa.querySelector('[data-guia-sair]').onclick = () => guiaParar();
+    document.getElementById('mus-guia-ir').textContent = '■ Parar guia';
+    aviso(`Guia: ${pt.nome} no ${T.INSTRUMENTOS[guia.id].nome}${guia.id !== pt.inst ? ' (instrumento 3D mais próximo)' : ''}. ${modo === 'esperar' ? 'Toque cada nota realçada para avançar.' : 'Siga as barras no tempo.'}`);
+    guiaRealcar();
+    requestAnimationFrame(guiaDesenhar);
+}
+function guiaParar(avisar = true) {
+    if (!guia.ativo) return;
+    guia.ativo = false;
+    guia.canvas?.parentElement?.remove(); guia.canvas = null;
+    window.speechSynthesis?.cancel();
+    destacar();
+    const b = document.getElementById('mus-guia-ir'); if (b) b.textContent = '▶ Guia';
+    if (avisar) aviso(`Guia encerrado: ${guia.acertos} acertos${guia.erros ? ', ' + guia.erros + ' erros' : ''}.`);
+}
+function guiaMontarPautas() {
+    const sel = document.getElementById('mus-guia-pauta');
+    if (!sel) return;
+    const comp = P.composicao();
+    const atual = sel.value;
+    sel.innerHTML = comp.pautas.map((pt, i) => `<option value="${i}">${(pt.nome || T.INSTRUMENTOS[pt.inst]?.nome || 'Pauta ' + (i + 1)).replace(/[<>&]/g, '')}</option>`).join('');
+    if (atual && +atual < comp.pautas.length) sel.value = atual;
+}
+document.getElementById('mus-guia-pauta')?.addEventListener('focus', guiaMontarPautas);
+document.getElementById('mus-guia-ir')?.addEventListener('click', () => {
+    if (guia.ativo) return guiaParar();
+    guiaMontarPautas();
+    guiaIniciar(+document.getElementById('mus-guia-pauta').value || 0, document.getElementById('mus-guia-modo').value);
+});
+document.getElementById('mus-guia-falar')?.addEventListener('change', (e) => { guia.falar = e.target.checked; if (guia.falar) falar('vou falar as notas'); });
+document.getElementById('mus-imp-btn')?.addEventListener('click', () => document.getElementById('mus-imp-arq').click());
+document.getElementById('mus-imp-arq')?.addEventListener('change', async (e) => {
+    const arq = e.target.files[0]; e.target.value = '';
+    if (!arq) return;
+    try {
+        const IMP = await import('./musica-importar.js' + V);
+        const comp = await IMP.lerArquivo(arq, document.getElementById('mus-imp-inst').value);
+        if (somenteLeitura) return aviso('Este laboratório está só para leitura.', 'erro');
+        P.definir(comp);
+        marcarAlterado();
+        guiaMontarPautas();
+        aviso(`"${comp.titulo}" importada: ${comp.pautas.length} pauta(s), ${comp.n} compassos. Use ▶ Guia para aprender nota por nota.`);
+    } catch (err) { console.error(err); aviso('Não consegui importar: ' + err.message, 'erro'); }
+});
 
 /* ---- laço de desenho ---- */
 function redimensionar() {
