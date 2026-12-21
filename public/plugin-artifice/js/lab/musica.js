@@ -114,6 +114,23 @@ const volumeEl = document.getElementById('mus-volume');
 volumeEl.addEventListener('input', () => S.definirVolume(volumeEl.value / 100));
 S.definirVolume(volumeEl.value / 100);
 
+/* Teclas do computador: a nota soa enquanto a tecla estiver apertada (até o decaimento natural do instrumento).
+ * Instrumentos melódicos (uma nota por vez) cortam a nota anterior ao tocar a próxima. */
+const MONOFONICOS = new Set(['flautaDoce', 'violino', 'trompete', 'saxAlto', 'baixo']);
+const vozesTecla = new Map(); // tecla -> { id, voz }
+function segurarPorTecla(id, tecla, midi) {
+    const { c, mestre } = S.audio();
+    if (MONOFONICOS.has(id)) for (const [k, v] of vozesTecla) if (v.id === id) { v.voz?.soltar(0.03); vozesTecla.delete(k); }
+    vozesTecla.get(tecla)?.voz?.soltar(0.03);
+    vozesTecla.set(tecla, { id, voz: S.segurarNota(c, mestre, T.INSTRUMENTOS[id].timbre, midi, 0.6) });
+}
+function soltarTecla(tecla) {
+    const v = vozesTecla.get(tecla);
+    if (!v) return;
+    vozesTecla.delete(tecla);
+    v.voz?.soltar();
+}
+window.addEventListener('blur', () => { for (const k of [...vozesTecla.keys()]) soltarTecla(k); });
 const DUR3D = { piano: 0.9, violao: 1.4, baixo: 1.0, flautaDoce: 0.5, xilofone: 0.5, violino: 0.7, trompete: 0.5, saxAlto: 0.55, kalimba: 1.2 };
 
 /* ======================= cena 3D ======================= */
@@ -415,11 +432,12 @@ function tocar(midi, timbre = null, quando = 0, dur = undefined) {
 
 /** Toca um instrumento 3D: som + animação + pauta do painel + gravação. */
 const ultimaNota = {};
-function tocarInstrumento(id, u, { gravar = true, semSom = false } = {}) {
+function tocarInstrumento(id, u, { gravar = true, semSom = false, tecla = null } = {}) {
     const { c, mestre } = S.audio();
     const I = T.INSTRUMENTOS[id];
     const t = c.currentTime + 0.01;
     if (semSom) { /* a voz deslizante já está soando */ } else if (u.peca) S.tocarPeca(c, mestre, u.peca, t, 0.75);
+    else if (tecla) segurarPorTecla(id, tecla, u.midi);
     else S.tocarNota(c, mestre, I.timbre, u.midi, t, DUR3D[id] ?? 0.8, 0.6);
     INST3D[id].acionar?.(u);
     ultimoInst = id;
@@ -834,7 +852,7 @@ document.addEventListener('keydown', (e) => {
     seguras.add(k);
     const midi = base + i;
     if (midi < I.min || midi > I.max) return aviso(`Fora da extensão do ${I.nome}.`, 'erro');
-    tocarInstrumento(id, { inst: id, midi });
+    tocarInstrumento(id, { inst: id, midi }, { tecla: 'k:' + k });
     teclaNota.set(k, { id, midi });
 });
 const teclaNota = new Map(); // tecla segura -> nota (para a gravação saber quando ela foi solta)
@@ -842,6 +860,7 @@ document.addEventListener('keyup', (e) => {
     if (live.ativo && liveKeyup(e)) return;
     const k = e.key.toLowerCase();
     seguras.delete(k);
+    soltarTecla('k:' + k);
     const n = teclaNota.get(k); teclaNota.delete(k);
     if (n && grav) fecharNotasGravadas(n.id, n.midi);
 });
@@ -924,7 +943,7 @@ function liveKeydown(e) {
     const midi = base + live.desloc;
     if (midi < I.min || midi > I.max) { aviso(`Fora da extensão do ${I.nome}.`, 'erro'); return true; }
     live.seguras.set(e.code, midi);
-    tocarInstrumento(live.inst, { inst: live.inst, midi });
+    tocarInstrumento(live.inst, { inst: live.inst, midi }, { tecla: 'c:' + e.code });
     live.painel?.querySelector(`[data-code="${e.code}"]`)?.classList.add('tocando');
     return true;
 }
@@ -932,6 +951,7 @@ function liveKeyup(e) {
     const midi = live.seguras.get(e.code);
     if (midi == null) return false;
     live.seguras.delete(e.code);
+    soltarTecla('c:' + e.code);
     live.painel?.querySelector(`[data-code="${e.code}"]`)?.classList.remove('tocando');
     if (grav) fecharNotasGravadas(live.inst, midi);
     return true;
