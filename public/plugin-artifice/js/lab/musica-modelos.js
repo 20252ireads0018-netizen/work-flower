@@ -106,10 +106,52 @@ function popIVviIV() {
     });
 }
 
+/* Melodias famosas (domínio público / folclore), escritas na altura que o músico lê. */
+const ACMP = { C: 'w:C3+E3+G3', F: 'w:F2+A2+C3', G: 'w:G2+B2+D3', Am: 'w:A2+C3+E3', Dm: 'w:D3+F3+A3', E: 'w:E2+G#2+B2', G7: 'w:G2+B2+F3' };
+const ACMP3 = { C: 'h.:C3+E3+G3', F: 'h.:F2+A2+C3', G: 'h.:G2+B2+D3', Am: 'h.:A2+C3+E3', Dm: 'h.:D3+F3+A3', E: 'h.:E2+G#2+B2', G7: 'h.:G2+B2+F3' };
+function famosa({ titulo, subtitulo, bpm, num = 4, modo = 'maior', tonica = 'C', inst, nomeInst, melodia, cifras }) {
+    const tab = num === 3 ? ACMP3 : ACMP;
+    return projeto({
+        titulo, subtitulo, bpm, num, modo, tonica, escala: modo === 'menor' ? 'harmonica' : 'maior', acorde: { tonica, tipo: modo === 'menor' ? 'menor' : 'maior' },
+        pautas: [pauta('mel', inst, nomeInst, melodia), pauta('acp', 'piano', 'Piano (acompanhamento)', cifras.map((c) => tab[c]), 0.5)],
+    });
+}
+const FAMOSAS = [
+    { id: 'brilha', nome: 'Brilha, Brilha Estrelinha', inst: 'flautaDoce', ni: 'Flauta doce', bpm: 100, sub: 'Melodia francesa do séc. XVIII · domínio público',
+        mel: ['q:C5 q:C5 q:G5 q:G5', 'q:A5 q:A5 h:G5', 'q:F5 q:F5 q:E5 q:E5', 'q:D5 q:D5 h:C5', 'q:G5 q:G5 q:F5 q:F5', 'q:E5 q:E5 h:D5', 'q:G5 q:G5 q:F5 q:F5', 'q:E5 q:E5 h:D5', 'q:C5 q:C5 q:G5 q:G5', 'q:A5 q:A5 h:G5', 'q:F5 q:F5 q:E5 q:E5', 'q:D5 q:D5 h:C5'],
+        cif: ['C', 'F', 'G', 'C', 'C', 'G', 'C', 'G', 'C', 'F', 'G', 'C'] },
+    { id: 'parabens', nome: 'Parabéns a Você', inst: 'saxAlto', ni: 'Sax alto', bpm: 110, num: 3, sub: 'Melodia de "Good Morning to All" (1893) · domínio público',
+        mel: ['h:r q:G4', 'q.:G4 e:A4 q:G4', 'h:C5 q:B4', 'h:r q:G4', 'q.:G4 e:A4 q:G4', 'h:D5 q:C5', 'h:r q:G4', 'q:G5 q:E5 q:C5', 'q:B4 q:A4 q:F5', 'q.:F5 e:E5 q:C5', 'q:D5 h:C5'],
+        cif: ['C', 'C', 'G', 'G', 'G', 'C', 'C', 'F', 'F', 'C', 'G'] },
+    { id: 'jingle', nome: 'Jingle Bells (refrão)', inst: 'violino', ni: 'Violino', bpm: 120, sub: 'J. Pierpont (1857) · domínio público',
+        mel: ['q:E5 q:E5 h:E5', 'q:E5 q:E5 h:E5', 'q:E5 q:G5 q.:C5 e:D5', 'w:E5', 'q:F5 q:F5 q.:F5 e:F5', 'q:F5 q:E5 q:E5 e:E5 e:E5', 'q:E5 q:D5 q:D5 q:E5', 'h:D5 h:G5'],
+        cif: ['C', 'C', 'C', 'C', 'F', 'C', 'G', 'G'] },
+    { id: 'saints', nome: 'When the Saints Go Marching In', inst: 'trompete', ni: 'Trompete', bpm: 130, sub: 'Spiritual tradicional · domínio público',
+        mel: ['q:r q:C5 q:E5 q:F5', 'w:G5', 'q:r q:C5 q:E5 q:F5', 'w:G5', 'q:r q:C5 q:E5 q:F5', 'h:G5 h:E5', 'h:C5 h:E5', 'w:D5', 'q:r q:E5 q:E5 q:D5', 'h.:C5 q:C5', 'h:E5 q:G5 q:G5', 'h.:F5 q:F5', 'q:r q:E5 q:F5 q:G5', 'h:E5 h:C5', 'h:D5 h:D5', 'w:C5'],
+        cif: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'G', 'C', 'C', 'C', 'F', 'C', 'C', 'G', 'C'] },
+    { id: 'greensleeves', nome: 'Greensleeves', inst: 'violino', ni: 'Violino', bpm: 90, num: 3, modo: 'menor', ton: 'A', sub: 'Canção inglesa do séc. XVI · domínio público',
+        mel: ['h:r q:A4', 'h:C5 q:D5', 'q.:E5 e:F5 q:E5', 'h:D5 q:B4', 'q.:G4 e:A4 q:B4', 'h:C5 q:A4', 'q.:A4 e:G#4 q:A4', 'h:B4 q:G#4', 'h:E4 q:A4', 'h:C5 q:D5', 'q.:E5 e:F5 q:E5', 'h:D5 q:B4', 'q.:G4 e:A4 q:B4', 'q.:C5 e:B4 q:A4', 'q.:G#4 e:F#4 q:G#4', 'h.:A4'],
+        cif: ['Am', 'Am', 'Am', 'G', 'G', 'Am', 'Am', 'E', 'E', 'Am', 'Am', 'G', 'G', 'Am', 'E', 'Am'] },
+    { id: 'ciranda', nome: 'Ciranda, Cirandinha', inst: 'saxAlto', ni: 'Sax alto', bpm: 110, sub: 'Cantiga de roda brasileira · folclore',
+        mel: ['q:G4 q:G4 q:A4 q:G4', 'q:F4 q:E4 h:D4', 'q:D4 q:D4 q:E4 q:F4', 'h:E4 h:C4', 'q:G4 q:G4 q:A4 q:G4', 'q:F4 q:E4 h:D4', 'q:D4 q:E4 q:D4 q:B3', 'w:C4'],
+        cif: ['C', 'G', 'G7', 'C', 'C', 'G', 'G7', 'C'] },
+    { id: 'atirei', nome: 'Atirei o Pau no Gato', inst: 'flautaDoce', ni: 'Flauta doce', bpm: 116, sub: 'Cantiga de roda brasileira · folclore',
+        mel: ['q:G5 q:F5 q:E5 q:D5', 'q:E5 q:F5 h:G5', 'q:G5 q:A5 q:G5 q:F5', 'h:E5 h:r', 'q:F5 q:E5 q:D5 q:E5', 'q:F5 q:G5 h:G5', 'q:G5 q:F5 q:E5 q:D5', 'w:C5'],
+        cif: ['C', 'C', 'G', 'C', 'G', 'C', 'G', 'C'] },
+    { id: 'ode-sax', nome: 'Ode à Alegria (sax)', inst: 'saxAlto', ni: 'Sax alto', bpm: 108, sub: 'L. van Beethoven (1824) · domínio público',
+        mel: ['q:E5 q:E5 q:F5 q:G5', 'q:G5 q:F5 q:E5 q:D5', 'q:C5 q:C5 q:D5 q:E5', 'q.:E5 e:D5 h:D5', 'q:E5 q:E5 q:F5 q:G5', 'q:G5 q:F5 q:E5 q:D5', 'q:C5 q:C5 q:D5 q:E5', 'q.:D5 e:C5 h:C5'],
+        cif: ['C', 'G', 'C', 'G', 'C', 'G', 'C', 'C'] },
+];
+const MODELOS_FAMOSAS = FAMOSAS.map((f) => ({
+    id: 'fam-' + f.id, grupo: 'Músicas famosas', nome: `${f.nome} (${f.ni.toLowerCase()})`, texto: `${f.ni} com acompanhamento de piano. ${f.sub}.`,
+    dados: () => famosa({ titulo: f.nome, subtitulo: f.sub, bpm: f.bpm, num: f.num || 4, modo: f.modo, tonica: f.ton || 'C', inst: f.inst, nomeInst: f.ni, melodia: f.mel, cifras: f.cif }),
+}));
+
 export const MODELOS = [
     { id: 'ode-alegria', grupo: 'Peças (domínio público)', nome: 'Ode à Alegria (Beethoven)', texto: 'Tema da 9ª Sinfonia em Dó maior, melodia em graus conjuntos e acordes I e V na mão esquerda.', dados: odeAlegria },
     { id: 'fur-elise', grupo: 'Peças (domínio público)', nome: 'Für Elise, trecho inicial (Beethoven)', texto: 'Lá menor em 3/8: o motivo Mi–Ré♯ e os arpejos de Lá menor e Mi maior (sensível Sol♯).', dados: furElise },
     { id: 'pachelbel', grupo: 'Progressões', nome: 'Cânone de Pachelbel', texto: 'Ré maior: D – A – Bm – F♯m – G – D – G – A, primeiro em acordes e depois com uma linha melódica.', dados: pachelbel },
     { id: 'pop', grupo: 'Progressões', nome: 'Progressão I – V – vi – IV', texto: 'C – G – Am – F com condução de vozes próxima e baixo na fundamental.', dados: popIVviIV },
     { id: 'escala-cadencia', grupo: 'Escalas e cadências', nome: 'Escala de Dó maior e cadência I–IV–V–I', texto: 'Escala ascendente e descendente seguida da cadência perfeita (V → I).', dados: escalaCadencia },
+    ...MODELOS_FAMOSAS,
 ];
