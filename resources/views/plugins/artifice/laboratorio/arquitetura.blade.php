@@ -26,10 +26,12 @@
             <button class="lab-chip" data-vista="3d" type="button">Maquete 3D</button>
         </div>
         <div class="arq-grupo" id="arq-ferr">
-            <button class="lab-chip on" data-f="parede" type="button" title="Parede (P): clique e clique; Esc termina">▭ Parede</button>
+            <button class="lab-chip" data-f="mover" type="button" title="Selecionar (V): clique para editar, arraste para mover">✥ Selecionar</button>
+            <button class="lab-chip on" data-f="parede" type="button" title="Parede (P): clique e clique; Esc termina; Shift = ângulo livre">▭ Parede</button>
+            <button class="lab-chip" data-f="espaco" type="button" title="Espaço (E): dois cliques fazem um cômodo retangular com paredes">⬚ Espaço</button>
             <button class="lab-chip" data-f="porta" type="button" title="Porta (O): clique numa parede">🚪 Porta</button>
             <button class="lab-chip" data-f="janela" type="button" title="Janela (J): clique numa parede">🪟 Janela</button>
-            <button class="lab-chip" data-f="movel" type="button" title="Móvel (M): clique para colocar">🛋 Móvel</button>
+            <button class="lab-chip" data-f="movel" type="button" title="Elemento (M): clique para colocar o elemento escolhido no painel">🛋 Elemento</button>
             <button class="lab-chip" data-f="comodo" type="button" title="Cômodo (C): clique dentro de paredes fechadas para nomear">🏷 Cômodo</button>
             <button class="lab-chip" data-f="apagar" type="button" title="Apagar (Del): clique no item">✕ Apagar</button>
         </div>
@@ -47,12 +49,17 @@
         <label class="arq-campo">Grade (cm) <select id="arq-grade"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label>
         <label class="arq-campo">Espessura da parede (cm) <input id="arq-esp" type="number" min="5" max="60" value="15"></label>
         <label class="arq-campo">Pé-direito (cm) <input id="arq-alt" type="number" min="200" max="600" value="280"></label>
-        <label class="arq-campo">Móvel <select id="arq-movel">
+        <label class="arq-campo">Elemento <select id="arq-movel">
             <option value="cama">Cama casal</option><option value="sofa">Sofá</option><option value="mesa">Mesa 4 lugares</option>
             <option value="pia">Pia/bancada</option><option value="fogao">Fogão</option><option value="geladeira">Geladeira</option>
-            <option value="vaso">Vaso sanitário</option><option value="chuveiro">Box/chuveiro</option><option value="armario">Armário</option>
+            <option value="vaso">Vaso sanitário</option><option value="chuveiro">Box/chuveiro</option><option value="armario">Armário</option><option value="tv">Rack e TV</option><option value="escrivaninha">Escrivaninha</option>
+            <option value="coluna">Coluna</option><option value="escada">Escada</option><option value="planta">Vaso de planta</option><option value="livre">Elemento livre (medidas à vontade)</option>
         </select></label>
         <label class="mt-caixa" style="display:flex;gap:8px;font-size:.84rem"><input type="checkbox" id="arq-cotas" checked> Mostrar cotas</label>
+    </section>
+    <section class="lab-secao">
+        <h3>Selecionado</h3>
+        <div id="arq-props"></div>
     </section>
     <section class="lab-secao">
         <h3>Cômodos e áreas</h3>

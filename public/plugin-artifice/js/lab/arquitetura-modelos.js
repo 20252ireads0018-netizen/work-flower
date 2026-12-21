@@ -8,11 +8,13 @@ export const PLANTAS = {
         const p = deLinhas([...retangulo(0, 0, 1000, 800), [500, 0, 500, 800], [0, 400, 500, 400], [500, 450, 1000, 450], [750, 450, 750, 800]]);
         return {
             ...base(), paredes: p,
-            aberturas: [{ p: 0, t: .25, tipo: 'janela', larg: 150 }, { p: 0, t: .75, tipo: 'janela', larg: 150 }, { p: 2, t: .2, tipo: 'porta', larg: 90 }, { p: 2, t: .6, tipo: 'janela', larg: 120 },
-                { p: 5, t: .5, tipo: 'porta', larg: 80 }, { p: 4, t: .25, tipo: 'porta', larg: 80 }, { p: 4, t: .75, tipo: 'porta', larg: 80 }, { p: 6, t: .4, tipo: 'porta', larg: 70 }, { p: 7, t: .5, tipo: 'porta', larg: 80 }],
-            moveis: [{ tipo: 'cama', x: 250, y: 160, rot: 0 }, { tipo: 'armario', x: 380, y: 360, rot: 0 }, { tipo: 'cama', x: 250, y: 640, rot: 180 }, { tipo: 'sofa', x: 750, y: 80, rot: 0 }, { tipo: 'mesa', x: 750, y: 300, rot: 0 },
-                { tipo: 'vaso', x: 880, y: 740, rot: 180 }, { tipo: 'chuveiro', x: 940, y: 510, rot: 0 }, { tipo: 'pia', x: 620, y: 760, rot: 180 }, { tipo: 'fogao', x: 540, y: 600, rot: 90 }, { tipo: 'geladeira', x: 545, y: 500, rot: 90 }],
-            comodos: [{ nome: 'Quarto 1', x: 250, y: 250 }, { nome: 'Quarto 2', x: 250, y: 550 }, { nome: 'Sala', x: 750, y: 200 }, { nome: 'Cozinha', x: 620, y: 650 }, { nome: 'Banheiro', x: 870, y: 620 }],
+            aberturas: [{ p: 0, t: .25, tipo: 'janela', larg: 150 }, { p: 0, t: .75, tipo: 'janela', larg: 150 }, { p: 1, t: .3, tipo: 'porta', larg: 90 },
+                { p: 2, t: .15, tipo: 'janela', larg: 60, base: 150 }, { p: 2, t: .35, tipo: 'janela', larg: 120 }, { p: 3, t: .25, tipo: 'janela', larg: 120 },
+                { p: 4, t: .25, tipo: 'porta', larg: 80 }, { p: 4, t: .75, tipo: 'porta', larg: 80 }, { p: 6, t: .25, tipo: 'porta', larg: 90 }, { p: 7, t: .4, tipo: 'porta', larg: 70 }],
+            moveis: [{ tipo: 'cama', x: 250, y: 130, rot: 0 }, { tipo: 'armario', x: 110, y: 355, rot: 0 }, { tipo: 'cama', x: 250, y: 670, rot: 180 }, { tipo: 'armario', x: 110, y: 445, rot: 180 },
+                { tipo: 'sofa', x: 750, y: 60, rot: 0 }, { tipo: 'tv', x: 750, y: 410, rot: 180 }, { tipo: 'mesa', x: 640, y: 250, rot: 90 },
+                { tipo: 'vaso', x: 950, y: 755, rot: 180 }, { tipo: 'chuveiro', x: 945, y: 505, rot: 0 }, { tipo: 'pia', x: 625, y: 760, rot: 180 }, { tipo: 'fogao', x: 540, y: 620, rot: 90 }, { tipo: 'geladeira', x: 545, y: 505, rot: 90 }],
+            comodos: [{ nome: 'Quarto 1', x: 300, y: 300, cor: '#d6c4a8' }, { nome: 'Quarto 2', x: 300, y: 520, cor: '#d6c4a8' }, { nome: 'Sala', x: 870, y: 250, cor: '#c08a5b' }, { nome: 'Cozinha', x: 625, y: 560, cor: '#e6e7eb' }, { nome: 'Banheiro', x: 860, y: 640, cor: '#8fb3ff' }],
         };
     },
     quitinete() {
@@ -20,7 +22,7 @@ export const PLANTAS = {
         return {
             ...base(), paredes: p,
             aberturas: [{ p: 0, t: .5, tipo: 'janela', larg: 150 }, { p: 2, t: .85, tipo: 'porta', larg: 90 }, { p: 5, t: .5, tipo: 'porta', larg: 70 }],
-            moveis: [{ tipo: 'cama', x: 110, y: 130, rot: 0 }, { tipo: 'sofa', x: 280, y: 60, rot: 0 }, { tipo: 'pia', x: 200, y: 460, rot: 180 }, { tipo: 'fogao', x: 320, y: 460, rot: 180 }, { tipo: 'vaso', x: 560, y: 450, rot: 270 }, { tipo: 'chuveiro', x: 450, y: 450, rot: 0 }],
+            moveis: [{ tipo: 'cama', x: 110, y: 130, rot: 0 }, { tipo: 'sofa', x: 280, y: 60, rot: 0 }, { tipo: 'pia', x: 200, y: 460, rot: 180 }, { tipo: 'fogao', x: 320, y: 460, rot: 180 }, { tipo: 'vaso', x: 560, y: 450, rot: 270 }, { tipo: 'chuveiro', x: 455, y: 450, rot: 0 }],
             comodos: [{ nome: 'Estar/quarto', x: 250, y: 220 }, { nome: 'Banheiro', x: 500, y: 400 }],
         };
     },
