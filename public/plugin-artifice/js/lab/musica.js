@@ -810,6 +810,7 @@ const seguras = new Set();
 const instAtivo = () => (estado.foco !== 'todos' ? estado.foco : ultimoInst);
 document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, #mus-partitura, .janela')) return;
+    if (live.ativo && liveKeydown(e)) return;
     const k = e.key.toLowerCase();
     if (k === 'escape' && movendo) { movendo = null; aplicarCena(); return; }
     const id = instAtivo();
@@ -838,11 +839,148 @@ document.addEventListener('keydown', (e) => {
 });
 const teclaNota = new Map(); // tecla segura -> nota (para a gravação saber quando ela foi solta)
 document.addEventListener('keyup', (e) => {
+    if (live.ativo && liveKeyup(e)) return;
     const k = e.key.toLowerCase();
     seguras.delete(k);
     const n = teclaNota.get(k); teclaNota.delete(k);
     if (n && grav) fecharNotasGravadas(n.id, n.midi);
 });
+
+
+/* ---- Live Touch ----
+ * O teclado físico inteiro (por e.code, vale para qualquer layout) vira o instrumento escolhido:
+ * graves à esquerda e nas fileiras de baixo, agudos à direita e nas de cima.
+ * Piano: fileira Z = teclas brancas e fileira A = pretas (sustenidos no meio delas); Q = brancas e números = pretas, uma região acima.
+ * Outros instrumentos: cromático, fileira por fileira, a partir da nota mais grave do instrumento.
+ * ← → mudam a oitava; cada tecla pode ser trocada no painel (clique na nota e aperte a tecla nova). Salvo no navegador por instrumento.
+ */
+const LT_NAT_BAIXO = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash', 'IntlRo'];
+const LT_SUS_BAIXO = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Backslash'];
+const LT_NAT_ALTO = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'];
+const LT_SUS_ALTO = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+const LT_BRANCAS = [0, 2, 4, 5, 7, 9, 11];
+const live = { ativo: false, inst: 'piano', desloc: 0, seguras: new Map(), painel: null, esperando: null };
+const rotuloCode = (c) => ({ Comma: ',', Period: '.', Slash: '/', Semicolon: 'Ç', Quote: '~', Backslash: ']', BracketLeft: '´', BracketRight: '[', Minus: '-', Equal: '=', IntlRo: '/', IntlBackslash: '\\' }[c] || c.replace(/^Key|^Digit/, ''));
+const nomeMidi = (m) => NOMES_SEMI[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+function liveMapaPadrao(id) {
+    const I = T.INSTRUMENTOS[id];
+    const mapa = {};
+    if (id === 'piano') {
+        // cada fileira de brancas começa num Dó; a de cima continua onde a de baixo parou
+        const regiao = (nats, sus, inicio) => {
+            let m = inicio;
+            nats.forEach((c, i) => {
+                mapa[c] = m;
+                const salto = [0, 2, 5, 7, 9].includes(m % 12) ? 2 : 1; // Mi→Fá e Si→Dó não têm sustenido entre elas
+                if (salto === 2 && sus[i + 1]) mapa[sus[i + 1]] = m + 1;
+                m += salto;
+            });
+            return m;
+        };
+        const fim = regiao(LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, 48);
+        regiao(LT_NAT_ALTO, LT_SUS_ALTO, fim);
+        return mapa;
+    }
+    if (I.perc) return mapa;
+    let m = I.min;
+    for (const fileira of [LT_NAT_BAIXO.slice(0, 10), LT_SUS_BAIXO, LT_NAT_ALTO, LT_SUS_ALTO])
+        for (const c of fileira) { if (m > I.max) break; mapa[c] = m++; }
+    return mapa;
+}
+function liveMapa(id) {
+    try { const m = JSON.parse(localStorage.getItem('af-livetouch-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
+    return liveMapaPadrao(id);
+}
+function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
+function liveKeydown(e) {
+    const I = T.INSTRUMENTOS[live.inst];
+    if (live.esperando) {
+        e.preventDefault();
+        if (e.code === 'Escape') { live.esperando = null; return liveDesenhar(), true; }
+        const m = liveMapa(live.inst);
+        const antiga = Object.keys(m).find((c) => m[c] === live.esperando.midi);
+        const ocupante = m[e.code];
+        if (antiga) delete m[antiga];
+        if (ocupante != null && antiga) m[antiga] = ocupante; // troca as duas
+        m[e.code] = live.esperando.midi;
+        liveSalvar(live.inst, m);
+        aviso(`${nomeMidi(live.esperando.midi)} agora na tecla ${rotuloCode(e.code)}.`);
+        live.esperando = null; liveDesenhar();
+        return true;
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        live.desloc += e.code === 'ArrowLeft' ? -12 : 12;
+        aviso(`Live Touch: ${live.desloc >= 0 ? '+' : ''}${live.desloc / 12} oitava(s)`);
+        liveDesenhar();
+        return true;
+    }
+    if (e.code === 'Escape') { liveAlternar(false); return true; }
+    if (I.perc) return false; // bateria segue o mapa de peças
+    const base = liveMapa(live.inst)[e.code];
+    if (base == null) return false;
+    e.preventDefault();
+    if (e.repeat || live.seguras.has(e.code)) return true;
+    const midi = base + live.desloc;
+    if (midi < I.min || midi > I.max) { aviso(`Fora da extensão do ${I.nome}.`, 'erro'); return true; }
+    live.seguras.set(e.code, midi);
+    tocarInstrumento(live.inst, { inst: live.inst, midi });
+    live.painel?.querySelector(`[data-code="${e.code}"]`)?.classList.add('tocando');
+    return true;
+}
+function liveKeyup(e) {
+    const midi = live.seguras.get(e.code);
+    if (midi == null) return false;
+    live.seguras.delete(e.code);
+    live.painel?.querySelector(`[data-code="${e.code}"]`)?.classList.remove('tocando');
+    if (grav) fecharNotasGravadas(live.inst, midi);
+    return true;
+}
+function liveDesenhar() {
+    if (!live.painel) return;
+    const m = liveMapa(live.inst);
+    const fileira = (codes, preta) => `<div class="lt-fileira ${preta ? 'lt-pretas' : ''}">${codes.map((c) => {
+        const n = m[c];
+        const ok = n != null;
+        const esp = live.esperando && ok && live.esperando.midi === n;
+        return `<button type="button" class="lt-tecla ${ok ? '' : 'lt-vazia'} ${ok && !LT_BRANCAS.includes(((n % 12) + 12) % 12) ? 'lt-sus' : ''} ${esp ? 'lt-esperando' : ''}" data-code="${c}" ${ok ? `data-midi="${n}"` : 'disabled'} title="${ok ? 'Clique e aperte outra tecla para trocar' : ''}"><b>${rotuloCode(c)}</b><span>${ok ? nomeMidi(n + live.desloc) : ''}</span></button>`;
+    }).join('')}</div>`;
+    const extras = Object.keys(m).filter((c) => ![...LT_NAT_BAIXO, ...LT_SUS_BAIXO, ...LT_NAT_ALTO, ...LT_SUS_ALTO].includes(c));
+    const opts = IDS3D.filter((id) => !T.INSTRUMENTOS[id].perc).map((id) => `<option value="${id}" ${id === live.inst ? 'selected' : ''}>${T.INSTRUMENTOS[id].nome}</option>`).join('');
+    live.painel.innerHTML = `<div class="lt-topo"><strong>🎹 Live Touch</strong>
+        <label>Instrumento <select data-lt-inst>${opts}</select></label>
+        <span class="pequeno">← → oitava · clique numa nota e aperte a tecla nova para trocar · Esc sai</span>
+        <button type="button" class="botao botao-fantasma botao-pequeno" data-lt-ocultar>${live.painel.classList.contains('lt-mini') ? 'Mostrar teclas' : 'Ocultar teclas'}</button>
+        <button type="button" class="botao botao-fantasma botao-pequeno" data-lt-padrao>Restaurar</button>
+        <button type="button" class="botao botao-fantasma botao-pequeno" data-lt-sair>Sair</button></div>
+        <div class="lt-teclado">${fileira(LT_SUS_ALTO, true)}${fileira(LT_NAT_ALTO)}${fileira(LT_SUS_BAIXO, true)}${fileira(LT_NAT_BAIXO)}
+        ${extras.length ? `<div class="lt-fileira">${extras.map((c) => `<button type="button" class="lt-tecla" data-code="${c}" data-midi="${m[c]}"><b>${rotuloCode(c)}</b><span>${nomeMidi(m[c] + live.desloc)}</span></button>`).join('')}</div>` : ''}</div>`;
+}
+function liveAlternar(ligar = !live.ativo) {
+    live.ativo = ligar;
+    document.getElementById('mus-live')?.classList.toggle('ativo', ligar);
+    if (!ligar) { live.painel?.remove(); live.painel = null; live.esperando = null; live.seguras.clear(); return; }
+    const foco = instAtivo();
+    if (foco && !T.INSTRUMENTOS[foco]?.perc) live.inst = foco;
+    live.desloc = 0;
+    live.painel = document.createElement('div');
+    live.painel.className = 'lt-painel';
+    palco.appendChild(live.painel);
+    live.painel.addEventListener('click', (e) => {
+        if (e.target.closest('[data-lt-sair]')) return liveAlternar(false);
+        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
+        if (e.target.closest('[data-lt-ocultar]')) { live.painel.classList.toggle('lt-mini'); return liveDesenhar(); }
+        const t = e.target.closest('.lt-tecla[data-midi]');
+        if (t) { live.esperando = { midi: +t.dataset.midi }; liveDesenhar(); aviso(`Aperte a nova tecla para ${nomeMidi(+t.dataset.midi)} (Esc cancela).`); t.blur(); }
+    });
+    live.painel.addEventListener('change', (e) => {
+        if (e.target.matches('[data-lt-inst]')) { live.inst = e.target.value; live.desloc = 0; definirFoco(live.inst); liveDesenhar(); e.target.blur(); }
+    });
+    definirFoco(live.inst);
+    liveDesenhar();
+    aviso('Live Touch ligado: o teclado inteiro toca o ' + T.INSTRUMENTOS[live.inst].nome + '.');
+}
+document.getElementById('mus-live')?.addEventListener('click', (e) => { liveAlternar(); e.currentTarget.blur(); });
 
 /* ---- laço de desenho ---- */
 function redimensionar() {

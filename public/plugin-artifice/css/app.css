@@ -1126,3 +1126,20 @@ html.lab-compacto .lab-painel { position: absolute; z-index: 30; top: 0; right: 
     border-left: 1px solid var(--linha); border-top: 0; box-shadow: -12px 0 30px #0008; transform: translateX(105%); transition: transform .22s; }
 html.lab-compacto.lab-painel-aberto .lab-painel { transform: none; }
 html.lab-compacto .lab-dica { display: none; }
+
+/* Live Touch (laboratório de música) */
+.lt-painel { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 24px); background: color-mix(in srgb, var(--fundo-2) 92%, transparent); border: 1px solid var(--linha-forte); border-radius: 14px; padding: 10px 12px; box-shadow: 0 10px 30px #0006; backdrop-filter: blur(6px); }
+.lt-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.lt-topo select { padding: 4px 8px; background: var(--fundo-2); border: 1px solid var(--linha-forte); border-radius: 8px; color: var(--texto); font: inherit; }
+.lt-mini .lt-teclado { display: none; }
+.lt-teclado { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
+.lt-fileira { display: flex; gap: 4px; }
+.lt-fileira.lt-pretas { padding-left: 22px; }
+.lt-tecla { min-width: 44px; height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--linha-forte); background: #f4f4f4; color: #111; font: inherit; font-size: .72rem; cursor: pointer; line-height: 1.1; }
+.lt-tecla b { font-size: .85rem; }
+.lt-tecla.lt-sus { background: #1d1d22; color: #f4f4f4; }
+.lt-tecla.lt-vazia { opacity: .25; cursor: default; }
+.lt-tecla.tocando { background: var(--destaque, #8fb3ff); color: #000; transform: translateY(2px); }
+.lt-tecla.lt-esperando { outline: 3px solid #ffb02e; animation: lt-pisca .8s infinite alternate; }
+@keyframes lt-pisca { to { outline-color: transparent; } }
+#mus-live.ativo { background: var(--destaque, #8fb3ff); color: #000; }

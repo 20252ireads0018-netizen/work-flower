@@ -134,6 +134,7 @@
             <label><input type="checkbox" id="mus-metro"> Metrônomo</label>
             <button class="botao botao-fantasma botao-pequeno mus-gravar mus-so-edicao" id="mus-gravar" type="button" title="Grava tudo o que você tocar, em todos os instrumentos: cada um vai para a sua pauta (criada se faltar), com a duração de cada nota, pausas e ligaduras">● Gravar</button>
             <button class="botao botao-fantasma botao-pequeno mus-gravar mus-so-edicao" id="mus-gravar-vivo" type="button" title="Ao vivo: conta um compasso com metrônomo e grava o ritmo que você tocar (alinhado à semicolcheia) na pauta ativa, a partir do compasso selecionado">● Ao vivo</button>
+            <button class="botao botao-fantasma botao-pequeno" id="mus-live" type="button" title="Live Touch: o teclado inteiro do computador vira o instrumento escolhido, das notas graves (esquerda, fileiras de baixo) às agudas (direita, fileiras de cima)">🎹 Live Touch</button>
             <div class="mus-vistas" role="group" aria-label="Tamanho do painel">
                 <button type="button" data-vista="cena" title="Só a cena 3D">Cena</button>
                 <button type="button" data-vista="dividido" class="ativo" title="Cena e partitura">Dividido</button>
