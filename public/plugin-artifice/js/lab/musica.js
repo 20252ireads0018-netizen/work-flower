@@ -892,6 +892,8 @@ function liveMapaPadrao(id) {
     const max = id === 'piano' ? Math.min(I.max, PIANO_MAX) : I.max;
     const regiao = (nats, sus, inicio) => {
         let m = inicio;
+        // sustenido logo antes da 1ª nota da fileira (ex.: Sol♯ antes do Lá do Z) vai na 1ª tecla de sustenido (A)
+        if (![0, 5].includes(m % 12) && m - 1 >= I.min && !Object.values(mapa).includes(m - 1)) mapa[sus[0]] = m - 1;
         nats.forEach((c, i) => {
             if (m <= max) mapa[c] = m;
             const salto = [0, 2, 5, 7, 9].includes(m % 12) ? 2 : 1; // Mi→Fá e Si→Dó não têm sustenido entre elas
@@ -906,10 +908,10 @@ function liveMapaPadrao(id) {
     return mapa;
 }
 function liveMapa(id) {
-    try { const m = JSON.parse(localStorage.getItem('af-livetouch3-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
+    try { const m = JSON.parse(localStorage.getItem('af-livetouch4-' + id) || 'null'); if (m && Object.keys(m).length) return m; } catch (e) { /* padrão */ }
     return liveMapaPadrao(id);
 }
-function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch3-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
+function liveSalvar(id, m) { try { localStorage.setItem('af-livetouch4-' + id, JSON.stringify(m)); } catch (e) { /* sem storage */ } }
 function liveKeydown(e) {
     const I = T.INSTRUMENTOS[live.inst];
     if (live.esperando) {
@@ -1008,7 +1010,7 @@ function liveAlternar(ligar = !live.ativo) {
     palco.appendChild(live.painel);
     live.painel.addEventListener('click', (e) => {
         if (e.target.closest('[data-lt-sair]')) return liveAlternar(false);
-        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch3-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
+        if (e.target.closest('[data-lt-padrao]')) { localStorage.removeItem('af-livetouch4-' + live.inst); liveDesenhar(); return aviso('Mapa do Live Touch restaurado.'); }
         if (e.target.closest('[data-lt-ocultar]')) { live.painel.classList.toggle('lt-mini'); return liveDesenhar(); }
         const t = e.target.closest('.lt-tecla[data-midi]');
         if (t) { live.esperando = { midi: +t.dataset.midi }; liveDesenhar(); aviso(`Aperte a nova tecla para ${nomeMidi(+t.dataset.midi)} (Esc cancela).`); t.blur(); }
