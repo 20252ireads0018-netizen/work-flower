@@ -71,5 +71,10 @@ return [
         'client' => env('ADSENSE_CLIENT'),
     ],
 
+    // Pixel da Meta (Gerenciador de Eventos > conjunto de dados Web). Vazio = pixel desligado.
+    'meta' => [
+        'pixel' => env('META_PIXEL_ID'),
+    ],
+
 ];
 
