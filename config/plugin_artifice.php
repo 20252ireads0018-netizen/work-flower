@@ -85,6 +85,15 @@ return [
     'ferramenta' => 'Plano cartesiano e calculadora',
     'lab_descricao' => 'Desenhe funções no plano, mexa nos parâmetros com controles deslizantes, veja raízes, interseções, derivada e área sob a curva, e resolva contas na calculadora com passo a passo.',
   ),
+  'arquitetura' => 
+  array (
+    'nome' => 'Arquitetura',
+    'lema' => 'Planta baixa, esquemas e maquete 3D de casas e ambientes.',
+    'cor' => '#f59e0b',
+    'glifo' => '⌂',
+    'ferramenta' => 'Planta e maquete 3D',
+    'lab_descricao' => 'Desenhe paredes na planta baixa com cotas, coloque portas, janelas e móveis, veja a área de cada cômodo e gere a maquete 3D para girar e passear.',
+  ),
   'escrita' => 
   array (
     'nome' => 'Escrita',
