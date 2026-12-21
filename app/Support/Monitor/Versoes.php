@@ -243,10 +243,9 @@ class Versoes
             }
         }
         \App\Support\Esquema::esquecer();
-        // Rotas, eventos e telas já compilados: na hospedagem, ler e montar os ~20 arquivos de rotas e conferir cada
-        // .blade a cada visita era boa parte do tempo das páginas. A configuração fica sem cache de propósito, para
-        // uma mudança no .env valer na hora. Se algum falhar, o site segue funcionando sem aquele cache.
-        foreach (app()->runningUnitTests() ? [] : ['route:cache', 'event:cache', 'view:cache'] as $c) {
+        // Eventos e telas já compilados. Rotas ficam sem cache: com o site numa subpasta, o route:cache fazia a página
+        // inicial (/work-flower/) responder 405. A configuração também fica sem cache, para o .env valer na hora.
+        foreach (app()->runningUnitTests() ? [] : ['event:cache', 'view:cache'] as $c) {
             try {
                 Artisan::call($c);
             } catch (\Throwable $e) {
