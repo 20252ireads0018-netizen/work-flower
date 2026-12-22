@@ -1,0 +1,10 @@
+
+const w=t=>new Promise(r=>setTimeout(r,t)),B='https://raw.githubusercontent.com/20252ireads0018-netizen/work-flower/shopee-assets/',I=()=>[...document.querySelectorAll('input')];
+window.CF=()=>{const b=[...document.querySelectorAll('button')].filter(e=>/^Confirm/.test(e.innerText.trim())&&e.offsetParent);if(b[0])b[0].click();return b.length};
+window.UP=async(sel,nomes,tipo)=>{const dt=new DataTransfer();for(const n of nomes){const r=await fetch(B+n);if(!r.ok)return n+' '+r.status;dt.items.add(new File([await r.blob()],n,{type:tipo}))}const i=document.querySelector(sel);if(!i)return 'sem input';i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'};
+const cs=()=>I().map((e,n)=>e.type=='checkbox'&&/GTIN/.test(e.closest('label,div').innerText)?n:-1).filter(n=>n>=0);
+const put=async(n,v)=>{const e=I()[n];e.focus();e.select();document.execCommand(v?'insertText':'delete',false,v);e.blur();await w(150)};
+window.PZ=async P=>{const c=cs();if(c.length!=P.length)return 'caixas '+c.join(',');for(let i=0;i<P.length;i++){await put(c[i]-3,P[i]);await put(c[i]-2,'50');if(I()[c[i]-1].value)await put(c[i]-1,'');if(!I()[c[i]].checked)I()[c[i]].click();await w(200)}return cs().map(n=>I().slice(n-3,n+1).map(e=>e.type=='checkbox'?e.checked:e.value).join('/')).join(' | ')};
+window.TI=t=>{const e=I().find(e=>/Nome da marca/.test(e.placeholder)||/^Encaderna/.test(e.value));e.focus();e.select();document.execCommand('insertText',false,t);e.blur();return e.value};
+window.DE=async k=>{const t=await(await fetch(B+'sk-'+k+'.txt')).text(),e=document.querySelector('.ql-editor');e.focus();document.execCommand('selectAll');document.execCommand('delete');for(const [i,l] of t.split('\n').entries()){if(i)document.execCommand('insertParagraph');if(l)document.execCommand('insertText',false,l);await w(15)}await w(500);return e.innerText.length};
+window.TOPO=()=>{document.querySelector('input[type=file]').scrollIntoView({block:'center'});document.querySelectorAll('*').forEach(e=>{if(e.scrollTop>200&&e.scrollHeight>2000)e.scrollTop=0});return document.querySelectorAll('.shopee-image-manager__icon--delete').length+' fotos'};
