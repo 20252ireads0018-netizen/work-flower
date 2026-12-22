@@ -3,32 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Models\Candidatura;
+use App\Models\User;
 use App\Support\Pix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class CandidaturaController extends Controller
 {
-    private const ESCOLARIDADE = [
-        'Ensino médio completo', 'Ensino técnico', 'Superior em andamento', 'Superior completo',
-    ];
-    private const EXPERIENCIA = [
-        'Nenhuma ainda', 'Menos de 1 ano', 'De 1 a 3 anos', 'Mais de 3 anos',
-    ];
-    private const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-    private const TURNOS = [
-        'Manhã (6h às 12h)', 'Tarde (12h às 18h)', 'Noite (18h às 23h)', 'Varia conforme o dia',
-    ];
-
     public function index()
     {
-        return view('vagas.index', ['preco' => (float) config('vagas.curso_preco', 19.90)]);
+        return view('vagas.index', [
+            'preco' => (float) config('vagas.curso_preco'),
+            'empresas' => config('vagas.empresas'),
+            'whatsapp' => 'https://wa.me/' . config('vagas.whatsapp'),
+        ]);
     }
 
     /**
-     * Compra do curso (opcional, separada da candidatura): gera o Pix com valor fixo na chave da plataforma.
+     * Compra do curso: gera o Pix com valor fixo na chave da plataforma.
      * Chamar de novo devolve o mesmo Pix (mesmo identificador), para não gerar vários pedidos.
      */
     public function pedidoCurso(Request $request): JsonResponse
@@ -41,7 +36,7 @@ class CandidaturaController extends Controller
             $c->forceFill([
                 'curso_txid'      => $c->curso_txid ?: Pix::novoTxid(),
                 'curso_status'    => in_array($c->curso_status, ['informado', 'recusado'], true) ? $c->curso_status : 'aguardando',
-                'curso_valor'     => (float) config('vagas.curso_preco', 19.90),
+                'curso_valor'     => (float) config('vagas.curso_preco'),
                 'curso_pedido_em' => $c->curso_pedido_em ?: now(),
             ])->save();
         }
@@ -62,9 +57,24 @@ class CandidaturaController extends Controller
                 'curso_pagador'      => trim((string) ($d['pagador'] ?? '')) ?: $c->nome,
                 'curso_obs'          => null,
             ])->save();
+            $this->avisarAdministracao($c);
         }
 
         return response()->json($this->resumoCurso($c));
+    }
+
+    /** O material é mandado à mão: a administração recebe na hora quem comprou e para onde enviar. */
+    private function avisarAdministracao(Candidatura $c): void
+    {
+        try {
+            Mail::raw(
+                "{$c->nome} avisou que pagou o curso Joblinks.\n\nE-mail: {$c->email}\nWhatsApp: https://wa.me/" . $c->foneCompleto()
+                . "\nPagador: {$c->curso_pagador}\nIdentificador do Pix: {$c->curso_txid}\n\nConfira o extrato, confirme em " . route('pix.admin') . ' e mande o material.',
+                fn ($m) => $m->to(User::ADMINS)->subject('Joblinks: ' . $c->nome . ' avisou que pagou')
+            );
+        } catch (\Throwable $e) {
+            Log::warning('joblinks: aviso de compra não enviado: ' . $e->getMessage()); // a compra continua em /admin/pix
+        }
     }
 
     private function daCandidatura(Request $request): Candidatura
@@ -77,7 +87,7 @@ class CandidaturaController extends Controller
 
     private function resumoCurso(Candidatura $c): array
     {
-        $valor = (float) ($c->curso_valor ?? config('vagas.curso_preco', 19.90));
+        $valor = (float) ($c->curso_valor ?? config('vagas.curso_preco'));
 
         return [
             'ok'     => true,
@@ -89,97 +99,51 @@ class CandidaturaController extends Controller
         ];
     }
 
+    /**
+     * Cadastro de quem chega à página: fica salvo mesmo sem compra. Com a autorização marcada, quem não compra
+     * recebe até 3 e-mails (comando vagas:remarketing).
+     */
     public function store(Request $request): JsonResponse
     {
         // Campo-isca: humanos não preenchem; robôs sim.
         if ($request->filled('site')) {
-            return response()->json(['ok' => true, 'codigo' => (string) Str::uuid(), 'curso_url' => null]);
+            return response()->json(['ok' => true, 'codigo' => (string) Str::uuid()]);
         }
 
         $request->merge(['fone' => preg_replace('/\D+/', '', (string) $request->input('fone'))]);
-
         $dados = $request->validate([
-            'codigo' => ['nullable', 'uuid'],
-            'nome' => ['required', 'string', 'max:120', function ($attr, $value, $fail) {
-                $partes = preg_split('/\s+/', trim((string) $value), -1, PREG_SPLIT_NO_EMPTY);
-                if (count($partes) < 2) {
-                    $fail('Digite nome e sobrenome.');
-                }
-            }],
+            'nome' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:150'],
             'fone' => ['required', 'digits_between:10,13'],
-            'cidade' => ['required', 'string', 'min:3', 'max:120'],
-            'escolaridade' => ['required', Rule::in(self::ESCOLARIDADE)],
-            'exp' => ['required', Rule::in(self::EXPERIENCIA)],
-            'dias' => ['required', 'array', 'min:1'],
-            'dias.*' => ['string', Rule::in(self::DIAS)],
-            'turno' => ['required', Rule::in(self::TURNOS)],
-            'horas' => ['required', 'integer', 'between:10,25'],
-            'msg' => ['nullable', 'string', 'max:2000'],
-            'equip' => ['accepted'],
-            'lgpd' => ['accepted'],
+            'avisos' => ['nullable', 'boolean'],
         ], [
             'required' => 'Preencha este campo.',
+            'nome.min' => 'Digite seu nome.',
             'email' => 'Digite um e-mail válido, como nome@exemplo.com.',
             'fone.digits_between' => 'Digite o WhatsApp com DDD.',
-            'cidade.min' => 'Informe sua cidade e estado.',
-            'in' => 'Selecione uma opção válida.',
-            'dias.required' => 'Marque pelo menos um dia.',
-            'dias.min' => 'Marque pelo menos um dia.',
-            'equip.accepted' => 'Esta vaga exige computador e internet estável.',
-            'lgpd.accepted' => 'Sem esta autorização não podemos analisar a candidatura.',
         ]);
 
-        $campos = [
+        // Sempre um cadastro novo: devolver o código de um e-mail já cadastrado mostraria a compra de outra pessoa.
+        $c = new Candidatura([
+            'codigo' => (string) Str::uuid(),
             'nome' => trim($dados['nome']),
             'email' => Str::lower(trim($dados['email'])),
             'fone' => $dados['fone'],
-            'cidade' => trim($dados['cidade']),
-            'escolaridade' => $dados['escolaridade'],
-            'exp' => $dados['exp'],
-            'dias' => array_values(array_unique($dados['dias'])),
-            'turno' => $dados['turno'],
-            'horas' => (int) $dados['horas'],
-            'msg' => isset($dados['msg']) ? trim($dados['msg']) : null,
-        ];
-
-        // "Editar respostas" reenvia com o mesmo código: atualiza em vez de duplicar.
-        $candidatura = ! empty($dados['codigo'])
-            ? Candidatura::where('codigo', $dados['codigo'])->first()
-            : null;
-
-        if ($candidatura) {
-            $candidatura->update($campos);
-        } else {
-            $candidatura = Candidatura::create($campos + [
-                'codigo' => (string) Str::uuid(),
-                'lgpd_aceito_em' => now(),
-                'ip' => $request->ip(),
-                'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
-            ]);
-        }
-
-        return response()->json([
-            'ok' => true,
-            'codigo' => $candidatura->codigo,
-            'curso_url' => route('vagas.curso', ['c' => $candidatura->codigo]),
+            'lgpd_aceito_em' => now(),
+            'ip' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
         ]);
+        $c->forceFill(['origem' => 'joblinks', 'avisos_aceito_em' => $request->boolean('avisos') ? now() : null])->save();
+
+        return response()->json(['ok' => true, 'codigo' => $c->codigo]);
     }
 
-    /** A aba do curso aponta para cá; registra o clique e redireciona para o link configurado. */
-    public function curso(Request $request)
+    /** Descadastro dos e-mails (link assinado). Vale para todos os cadastros do mesmo e-mail. */
+    public function sair(Request $request, Candidatura $candidatura)
     {
-        $url = config('vagas.curso_url');
-        abort_if(blank($url), 404);
+        Candidatura::where('email', $candidatura->email)->whereNull('avisos_sair_em')->update(['avisos_sair_em' => now()]);
 
-        $codigo = $request->query('c');
-        if (is_string($codigo) && Str::isUuid($codigo)) {
-            Candidatura::where('codigo', $codigo)
-                ->whereNull('curso_clicado_em')
-                ->update(['curso_clicado_em' => now()]);
-        }
-
-        return redirect()->away($url);
+        return response()->view('vagas.sair');
     }
 
     /** Painel simples: /vagas/admin?token=SEU_TOKEN (&formato=csv para baixar). */
@@ -194,12 +158,12 @@ class CandidaturaController extends Controller
             return response()->streamDownload(function () use ($candidaturas) {
                 $out = fopen('php://output', 'w');
                 fwrite($out, "\xEF\xBB\xBF");
-                fputcsv($out, ['Data', 'Nome', 'E-mail', 'WhatsApp', 'Cidade', 'Escolaridade',
+                fputcsv($out, ['Data', 'Origem', 'Nome', 'E-mail', 'WhatsApp', 'Cidade', 'Escolaridade',
                     'Experiência', 'Dias', 'Período', 'Horas/sem', 'Mensagem', 'Curso (Pix)', 'Pagador', 'Identificador do Pix']);
                 foreach ($candidaturas as $c) {
                     fputcsv($out, array_map([$this, 'csvSeguro'], [
-                        $c->created_at?->format('d/m/Y H:i'), $c->nome, $c->email, $c->fone, $c->cidade,
-                        $c->escolaridade, $c->exp, implode(', ', $c->dias), $c->turno, $c->horas,
+                        $c->created_at?->format('d/m/Y H:i'), $c->origem, $c->nome, $c->email, $c->fone, $c->cidade,
+                        $c->escolaridade, $c->exp, implode(', ', $c->dias ?? []), $c->turno, $c->horas,
                         $c->msg, $c->curso_status ? $c->cursoSituacao() . ($c->curso_confirmado_em ? ' em ' . $c->curso_confirmado_em->format('d/m/Y H:i') : '') : '', $c->curso_pagador, $c->curso_txid,
                     ]));
                 }

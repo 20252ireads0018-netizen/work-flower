@@ -84,11 +84,11 @@
         @endforelse
     </section>
 
-    {{-- ========== Curso da página de vagas (/vagas): Pix nesta chave; o acesso é mandado por outro sistema ========== --}}
+    {{-- ========== Curso da página de vagas (/vagas): Pix nesta chave; o material é mandado à mão ========== --}}
     <section class="space-y-2" id="cursos-vagas" aria-labelledby="cursos-vagas-t">
-        <h2 id="cursos-vagas-t" class="titulo text-lg">Curso da página de vagas
+        <h2 id="cursos-vagas-t" class="titulo text-lg">Curso Joblinks
             <span class="texto-2 text-sm font-normal">· {{ $cursosVagas->where('curso_status', 'informado')->count() }} avisaram que pagaram · {{ $cursosVagas->where('curso_status', 'aguardando')->count() }} aguardando</span></h2>
-        <p class="text-xs texto-2">Compra opcional do curso, feita depois da candidatura em /vagas. Confira o identificador no extrato e confirme; depois mande o acesso pelo seu sistema para o e-mail ou WhatsApp abaixo.</p>
+        <p class="text-xs texto-2">Curso vendido em /vagas. Confira o identificador no extrato e confirme; depois mande o material para o e-mail ou WhatsApp abaixo.</p>
         @forelse ($cursosVagas as $c)
             <article class="card p-4 flex flex-wrap items-center gap-4">
                 <div class="min-w-0 flex-1 space-y-1">

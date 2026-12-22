@@ -208,7 +208,7 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('resgate')->name('pix.admin.resgate.pagar');
         Route::post('/admin/pix/resgates/{resgate}/recusar', [PixAdminController::class, 'recusarResgate'])
             ->whereNumber('resgate')->name('pix.admin.resgate.recusar');
-        // curso da página de vagas (R$ 19,90 por Pix nesta chave)
+        // curso Joblinks da página /vagas (Pix nesta chave)
         Route::post('/admin/pix/cursos/{candidatura}/confirmar', [PixAdminController::class, 'confirmarCurso'])
             ->whereNumber('candidatura')->name('pix.admin.curso.confirmar');
         Route::post('/admin/pix/cursos/{candidatura}/recusar', [PixAdminController::class, 'recusarCurso'])

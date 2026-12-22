@@ -1,14 +1,46 @@
 <?php
 
 return [
-    // Link antigo da aba "Recomendação da empresa" (/vagas/curso). A aba agora vende o curso por Pix;
-    // o acesso é mandado por outro sistema depois que o pagamento é confirmado.
-    'curso_url' => env('VAGAS_CURSO_URL'),
+    // Preço do curso Joblinks, pago por Pix na chave da plataforma (confirmado em /admin/pix).
+    'curso_preco' => (float) env('JOBLINKS_PRECO', 29.90),
 
-    // Preço do curso, pago por Pix na chave da plataforma (confirmado em /admin/pix).
-    'curso_preco' => (float) env('VAGAS_CURSO_PRECO', 19.90),
+    // WhatsApp de atendimento (só dígitos, com 55): dúvidas, reembolso e links do remarketing.
+    'whatsapp' => env('JOBLINKS_WHATSAPP', '5574999404126'),
 
-    // Token para ver as candidaturas em /vagas/admin?token=...
+    // Endereço público da página, usado nos e-mails.
+    'url' => env('JOBLINKS_URL', 'https://websight.com.br/vagas'),
+
+    // Token para ver os cadastros em /vagas/admin?token=...
     // Vazio = painel desativado.
     'admin_token' => env('VAGAS_ADMIN_TOKEN'),
+
+    // Empresas e plataformas do curso mostradas na página (revisadas em 22/12/2026). Saíram as que fecharam,
+    // mudaram ou fazem entrevista. Cada uma decide a aprovação e pode mudar o processo: revisar de tempos em tempos.
+    'empresas' => [
+        'Avaliação de anúncios e dados' => [
+            'Appen (CrowdGen)' => 'Avaliar anúncios, áudios e buscas',
+            'Clickworker' => 'Tarefas curtas de texto e pesquisa',
+            'TELUS Digital' => 'Comunidade de IA, antiga Lionbridge AI',
+            'Hive Micro' => 'Marcar imagens e vídeos',
+        ],
+        'Teste de sites e aplicativos' => [
+            'uTest' => 'Achar falhas em aplicativos',
+            'Userlytics' => 'Testar sites falando o que pensa',
+            'Userfeel' => 'Testar sites em português',
+            'UserTesting' => 'Dar opinião gravada sobre sites',
+            'UserCrowd (Lyssna)' => 'Testes rápidos de design',
+        ],
+        'Tradução' => [
+            'Stepes' => 'Traduzir pelo computador ou celular',
+            'Gengo' => 'Traduzir textos após um teste escrito',
+        ],
+        'Trabalho freelancer' => [
+            'Workana' => 'Projetos em português',
+            'Upwork' => 'Projetos do mundo todo',
+            'Fiverr' => 'Vender seu serviço por pacote',
+            'VintePila' => 'Serviços rápidos para brasileiros',
+            'Freelancer.com' => 'Projetos e concursos',
+            'Superprof' => 'Dar aulas particulares on-line',
+        ],
+    ],
 ];

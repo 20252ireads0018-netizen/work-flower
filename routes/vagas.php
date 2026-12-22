@@ -12,16 +12,17 @@ Route::prefix('vagas')->name('vagas.')->group(function () {
     // Sem conferência de CSRF: em /vagas (fora de /work-flower) o navegador não manda o cookie de sessão do app
     // (SESSION_PATH=/work-flower), então o token nunca bateria (419). O formulário é público, sem login;
     // a proteção é o limite de envios e o campo-isca.
-    Route::post('/candidaturas', [CandidaturaController::class, 'store'])
+    Route::post('/cadastro', [CandidaturaController::class, 'store'])
         ->withoutMiddleware(ValidateCsrfToken::class)
         ->middleware('throttle:10,1')
         ->name('store');
-    // compra opcional do curso (R$ 19,90, Pix na chave da plataforma; confirmado em /admin/pix). Mesmo motivo do CSRF acima.
+    // compra do curso Joblinks (Pix na chave da plataforma; confirmado em /admin/pix). Mesmo motivo do CSRF acima.
     Route::post('/curso/pedido', [CandidaturaController::class, 'pedidoCurso'])
         ->withoutMiddleware(ValidateCsrfToken::class)->middleware('throttle:20,1')->name('curso.pedido');
     Route::post('/curso/paguei', [CandidaturaController::class, 'cursoPaguei'])
         ->withoutMiddleware(ValidateCsrfToken::class)->middleware('throttle:10,1')->name('curso.paguei');
-    Route::get('/curso', [CandidaturaController::class, 'curso'])->name('curso');
+    Route::get('/sair/{candidatura}', [CandidaturaController::class, 'sair'])
+        ->whereNumber('candidatura')->middleware(['signed', 'throttle:20,1'])->name('sair');
     Route::get('/admin', [CandidaturaController::class, 'admin'])->middleware('throttle:30,1')->name('admin');
 });
 

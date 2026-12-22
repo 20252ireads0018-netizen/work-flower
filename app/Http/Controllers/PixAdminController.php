@@ -141,7 +141,7 @@ class PixAdminController extends Controller
         return back()->with('ok', 'Marcado como não encontrado. A pessoa vê o aviso na tela do Pix.');
     }
 
-    /* ---- curso da página de vagas (R$ 19,90, Pix na mesma chave): o acesso é mandado por outro sistema ---- */
+    /* ---- curso da página de vagas Joblinks (Pix na mesma chave): o material é mandado à mão ---- */
 
     public function confirmarCurso(Candidatura $candidatura): RedirectResponse
     {
@@ -150,7 +150,7 @@ class PixAdminController extends Controller
         }
         $candidatura->forceFill(['curso_status' => 'confirmado', 'curso_confirmado_em' => now(), 'curso_obs' => null])->save();
 
-        return back()->with('ok', 'Curso pago por ' . $candidatura->nome . ' (' . $candidatura->email . ' · ' . $candidatura->fone . '). Mande o acesso pelo seu sistema.');
+        return back()->with('ok', 'Curso pago por ' . $candidatura->nome . ' (' . $candidatura->email . ' · ' . $candidatura->fone . '). Mande o material do curso.');
     }
 
     public function recusarCurso(Request $request, Candidatura $candidatura): RedirectResponse

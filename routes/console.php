@@ -23,6 +23,9 @@ Schedule::command('emails:sincronizar')->everyFifteenMinutes()->withoutOverlappi
 // hora cheia: o cron do cPanel roda o schedule:run a cada 15 minutos (:00, :15, :30, :45), não a cada minuto
 Schedule::command('emails:ativacao')->hourly()->withoutOverlapping(30);
 
+// Joblinks (/vagas): quem se cadastrou e não comprou recebe até 3 e-mails, um a cada 4 dias
+Schedule::command('vagas:remarketing')->hourly()->between('9:00', '19:59')->withoutOverlapping(30);
+
 // contas dos sites que viraram plugins (Artifice) viram contas do Work Flower com o mesmo e-mail; idempotente
 Schedule::command('plugins:migrar-contas')->hourly()->withoutOverlapping(30);
 
