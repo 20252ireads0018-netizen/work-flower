@@ -51,6 +51,11 @@
             ['Novos usuários hoje', $fmt($m['usuarios']['hoje'])],
             ['Novos em 7 / 30 dias', $fmt($m['usuarios']['semana']).' / '.$fmt($m['usuarios']['mes'])],
             ['Usuários no total', $fmt($m['usuarios']['total'])],
+            ...($m['joblinks'] ? [
+                ['Joblinks: cadastros hoje', $fmt($m['joblinks']['hoje'])],
+                ['Joblinks: 7 dias / total', $fmt($m['joblinks']['semana']).' / '.$fmt($m['joblinks']['total'])],
+                ['Joblinks: compras', $fmt($m['joblinks']['compras'])],
+            ] : []),
         ] as $c)
             <div class="cartao rounded-xl border border-white/10 p-3">
                 <div class="text-xs uppercase tracking-wide opacity-60">{{ $c[0] }}</div>
@@ -96,6 +101,20 @@
             </tbody></table>
         </section>
     </div>
+
+    @if ($m['joblinks'])
+    <section class="cartao rounded-xl border border-white/10 p-4 overflow-x-auto" id="joblinks">
+        <h3 class="font-semibold mb-2">Cadastros do Joblinks <span class="text-xs opacity-60">(os 20 mais novos)</span></h3>
+        <table class="w-full text-sm"><thead class="opacity-60 text-left"><tr><th>Quando</th><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Compra</th><th>E-mails</th></tr></thead><tbody>
+        @forelse ($m['joblinks']['lista'] as $c)
+            <tr class="border-t border-white/5"><td class="py-1 pr-2 whitespace-nowrap">{{ $c->created_at?->copy()->timezone(config('monitor.fuso'))->format('d/m H:i') }}</td><td class="pr-2">{{ $c->nome }}</td><td class="pr-2">{{ $c->email }}</td>
+                <td class="pr-2"><a class="underline" href="https://wa.me/{{ $c->foneCompleto() }}" target="_blank" rel="noopener">{{ $c->fone }}</a></td>
+                <td class="pr-2">@if ($c->curso_status)<a class="underline" href="{{ route('pix.admin') }}#cursos-vagas">{{ $c->cursoSituacao() }}</a>@else Não pediu o Pix @endif</td>
+                <td>{{ $c->avisos_aceito_em ? $c->avisos_enviados.' de 3' : 'Não aceitou' }}</td></tr>
+        @empty <tr><td colspan="6" class="py-2 opacity-60">Nenhum cadastro ainda.</td></tr> @endforelse
+        </tbody></table>
+    </section>
+    @endif
 
     <section class="cartao rounded-xl border border-white/10 p-4">
         <h3 class="font-semibold mb-2">Erros recentes no log <span class="text-xs opacity-60">(laravel.log, {{ number_format($erros['tamanho'] / 1048576, 1, ',', '.') }} MB)</span></h3>

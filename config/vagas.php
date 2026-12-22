@@ -14,6 +14,14 @@ return [
     // Vazio = painel desativado.
     'admin_token' => env('VAGAS_ADMIN_TOKEN'),
 
+    // Depoimentos enviados pelo dono do curso, de clientes que já compraram. Publicados com as palavras deles.
+    'depoimentos' => [
+        ['texto' => 'Um bom quebra galho, me tirou de uma época ruim.', 'nome' => 'Carlos', 'idade' => 22],
+        ['texto' => 'Entrei em duas semanas, não me arrependo', 'nome' => 'Maria Duarte', 'idade' => 43],
+        ['texto' => 'Não me entrevistaram e não pediram experiência, foi legal', 'nome' => 'Henrique', 'idade' => 19],
+    ],
+
+    // Logo de cada empresa: public/img/joblinks/logos/<nome em slug>.png (96 px).
     // Empresas e plataformas do curso mostradas na página (revisadas em 22/12/2026). Saíram as que fecharam,
     // mudaram ou fazem entrevista. Cada uma decide a aprovação e pode mudar o processo: revisar de tempos em tempos.
     'empresas' => [

@@ -18,6 +18,7 @@ class CandidaturaController extends Controller
         return view('vagas.index', [
             'preco' => (float) config('vagas.curso_preco'),
             'empresas' => config('vagas.empresas'),
+            'depoimentos' => config('vagas.depoimentos'),
             'whatsapp' => 'https://wa.me/' . config('vagas.whatsapp'),
         ]);
     }

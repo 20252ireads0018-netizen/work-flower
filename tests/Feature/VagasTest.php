@@ -22,10 +22,11 @@ class VagasTest extends TestCase
         $r = $this->get('/vagas')->assertOk()
             ->assertSee('Trabalhando em um mês, ou devolvemos o seu dinheiro')
             ->assertSee('R$ 29,90')
-            ->assertSee('sem entrevista');
+            ->assertSee('sem entrevista')->assertSee('Maria Duarte, 43 anos');
         foreach (config('vagas.empresas') as $lista) {
             foreach (array_keys($lista) as $nome) {
                 $r->assertSee($nome);
+                $this->assertFileExists(public_path('img/joblinks/logos/' . \Illuminate\Support\Str::slug($nome) . '.png'));
             }
         }
         $this->assertGreaterThan(15, collect(config('vagas.empresas'))->flatten()->count()); // o anúncio diz "mais de 15"
@@ -39,6 +40,19 @@ class VagasTest extends TestCase
         $this->assertSame(['ana@exemplo.com', '81999991234', 'joblinks'], [$c->email, $c->fone, $c->origem]);
         $this->assertNotNull($c->avisos_aceito_em);
         $this->assertNull($c->curso_status);
+    }
+
+    public function test_cadastro_aparece_para_a_administracao_no_painel_e_no_monitoramento(): void
+    {
+        $admin = \App\Models\User::factory()->create(['email' => \App\Models\User::ADMINS[0], 'created_at' => now()->subYear()]);
+        $this->postJson('/vagas/cadastro', $this->dados());
+
+        $this->actingAs($admin)->get('/painel')->assertOk()->assertSee('1 cadastro no Joblinks')->assertSee('Ana Souza')->assertDontSee('contas novas');
+        $this->actingAs($admin)->get('/admin/monitor')->assertOk()->assertSee('Cadastros do Joblinks')->assertSee('ana@exemplo.com');
+
+        $this->actingAs($admin)->post('/admin/novos-usuarios/visto');
+        $this->actingAs($admin)->get('/painel')->assertOk()->assertDontSee('no Joblinks');
+        $this->actingAs(\App\Models\User::factory()->create())->get('/painel')->assertOk()->assertDontSee('no Joblinks');
     }
 
     public function test_validacao_e_campo_isca(): void

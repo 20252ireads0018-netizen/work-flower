@@ -70,8 +70,9 @@
   .areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px; margin-top: 36px; }
   .areas h3 { font-size: 20px; font-weight: 800; padding-bottom: 10px; border-bottom: 3px solid var(--tinta); }
   .areas ul { list-style: none; padding: 0; }
-  .areas li { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--linha); }
-  .areas li b { font-weight: 700; }
+  .areas li { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linha); }
+  .areas li b { font-weight: 700; display: flex; align-items: center; gap: 12px; }
+  .areas li img { flex: none; width: 32px; height: 32px; padding: 2px; background: #fff; object-fit: contain; }
   .areas li span { color: var(--cinza-esc); font-size: 16px; }
   .secao .nota { margin-top: 28px; max-width: 60em; font-size: 15px; }
 
@@ -84,6 +85,10 @@
   .passos li { counter-increment: p; }
   .passos li::before { content: counter(p); display: block; font-stretch: 68%; font-weight: 900; font-size: 56px; line-height: 1; color: var(--verm); }
   .passos b { display: block; margin: 8px 0 4px; font-size: 20px; }
+  .relatos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 32px; }
+  .relatos figure { margin: 0; padding-top: 18px; border-top: 3px solid var(--tinta); }
+  .relatos blockquote { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.35; }
+  .relatos figcaption { margin-top: 12px; color: var(--cinza-esc); font-size: 16px; }
   .duvidas { background: var(--branco); }
   .duvidas details { border-bottom: 1px solid var(--linha); }
   .duvidas summary { padding: 18px 0; font-size: 19px; font-weight: 700; cursor: pointer; }
@@ -107,6 +112,8 @@
     .secao { padding-block: 52px; }
     .areas, .promessa .largura, .passos { grid-template-columns: minmax(0, 1fr); gap: 30px; }
     .areas li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .areas li span { padding-left: 44px; }
+    .relatos { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
@@ -166,7 +173,7 @@
       @foreach ($empresas as $area => $lista)
         <div>
           <h3>{{ $area }}</h3>
-          <ul>@foreach ($lista as $nome => $oque)<li><b>{{ $nome }}</b><span>{{ $oque }}</span></li>@endforeach</ul>
+          <ul>@foreach ($lista as $nome => $oque)<li><b><img src="{{ $app }}/img/joblinks/logos/{{ \Illuminate\Support\Str::slug($nome) }}.png" alt="" width="32" height="32" loading="lazy">{{ $nome }}</b><span>{{ $oque }}</span></li>@endforeach</ul>
         </div>
       @endforeach
     </div>
@@ -180,6 +187,17 @@
     <div>
       <p>Você tem 30 dias, contados do dia em que recebe o curso. Se não estiver trabalhando até lá, peça a devolução pelo WhatsApp e devolvemos os {{ $precoTexto }}.</p>
       <p>Mudou de ideia antes? Nos primeiros 7 dias você pode desistir da compra por qualquer motivo.</p>
+    </div>
+  </div>
+</section>
+
+<section class="secao faixa" id="depoimentos" style="padding-bottom:0">
+  <div class="largura">
+    <h2 class="titulo">Quem já comprou</h2>
+    <div class="relatos">
+      @foreach ($depoimentos as $d)
+        <figure><blockquote>“{{ $d['texto'] }}”</blockquote><figcaption>{{ $d['nome'] }}, {{ $d['idade'] }} anos</figcaption></figure>
+      @endforeach
     </div>
   </div>
 </section>

@@ -2,6 +2,7 @@
 
 namespace App\Support\Monitor;
 
+use App\Models\Candidatura;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,24 @@ class Metricas
             'visitantes' => ['hoje' => $vis(1), 'semana' => $vis(7), 'mes' => $vis(30)],
             'visitas_dia' => $visDia,
             'usuarios' => ['total' => User::count(), 'hoje' => User::whereDate('created_at', today())->count(), 'semana' => $novos(7), 'mes' => $novos(30)],
+            'joblinks' => self::joblinks(),
             'cadastros_dia' => collect(range(13, 0))->map(fn ($i) => ['dia' => now(config('monitor.fuso'))->subDays($i)->format('d/m'), 'n' => (int) ($cadDia[now(config('monitor.fuso'))->subDays($i)->format('d/m')] ?? 0)])->all(),
+        ];
+    }
+
+    /** Cadastros da página do curso Joblinks (/vagas): números e os 20 mais novos. Null antes da migração. */
+    private static function joblinks(): ?array
+    {
+        if (! Schema::hasColumn('candidaturas', 'origem')) return null;
+        $q = fn () => Candidatura::where('origem', 'joblinks');
+        $hoje = now(config('monitor.fuso'))->startOfDay()->setTimezone(config('app.timezone'));
+
+        return [
+            'total' => $q()->count(),
+            'hoje' => $q()->where('created_at', '>=', $hoje)->count(),
+            'semana' => $q()->where('created_at', '>=', now()->subDays(7))->count(),
+            'compras' => $q()->where('curso_status', 'confirmado')->count(),
+            'lista' => $q()->orderByDesc('id')->limit(20)->get(),
         ];
     }
 

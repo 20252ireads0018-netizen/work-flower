@@ -1,16 +1,24 @@
-{{-- Painel da administração: contas criadas desde a última vez que o aviso foi marcado como visto (App\Support\NovosUsuarios). --}}
-@if (! empty($novos) && $novos['total'] > 0)
+{{-- Painel da administração: contas criadas desde a última vez que o aviso foi marcado como visto (App\Support\NovosUsuarios).
+     Inclui os cadastros feitos na página do curso Joblinks (/vagas). --}}
+@if (! empty($novos) && $novos['total'] + $novos['joblinks']['total'] > 0)
+@php
+    $nuJob = $novos['joblinks'];
+    $nuSoma = $novos['total'] + $nuJob['total'];
+@endphp
 <section class="card p-5 wf-nu" aria-labelledby="wf-nu-titulo" role="status">
     <div class="flex items-start gap-3">
         <span class="wf-nu-selo" aria-hidden="true">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3 3 0 100-6 3 3 0 000 6zM19 8v6M16 11h6"/></svg>
-            <span class="wf-nu-num">{{ $novos['total'] > 99 ? '99+' : $novos['total'] }}</span>
+            <span class="wf-nu-num">{{ $nuSoma > 99 ? '99+' : $nuSoma }}</span>
         </span>
         <div class="min-w-0 flex-1">
             <h2 id="wf-nu-titulo" class="titulo text-xl">
-                {{ $novos['total'] === 1 ? '1 conta nova' : $novos['total'] . ' contas novas' }}
+                {{ implode(' e ', array_filter([
+                    $novos['total'] ? ($novos['total'] === 1 ? '1 conta nova' : $novos['total'] . ' contas novas') : null,
+                    $nuJob['total'] ? ($nuJob['total'] === 1 ? '1 cadastro no Joblinks' : $nuJob['total'] . ' cadastros no Joblinks') : null,
+                ])) }}
             </h2>
-            <p class="text-sm texto-2 mt-1">Pessoas que entraram no Work Flower desde a última vez que você conferiu. Só a administração vê isto.</p>
+            <p class="text-sm texto-2 mt-1">Pessoas que chegaram desde a última vez que você conferiu. Só a administração vê isto.</p>
         </div>
         <form method="POST" action="{{ route('admin.novos.visto') }}" class="shrink-0">
             @csrf
@@ -18,6 +26,7 @@
         </form>
     </div>
 
+    @if ($novos['total'])
     <ul class="wf-nu-lista mt-4">
         @foreach ($novos['lista'] as $u)
             @php $pago = $u->plano_slug && $u->plano_slug !== 'gratuito' && (! $u->plano_expira_em || \Illuminate\Support\Carbon::parse($u->plano_expira_em)->isFuture()); @endphp
@@ -36,6 +45,29 @@
     </ul>
     @if ($novos['total'] > $novos['lista']->count())
         <p class="text-xs texto-2 mt-2">E mais {{ $novos['total'] - $novos['lista']->count() }} além destas {{ $novos['lista']->count() }}.</p>
+    @endif
+    @endif
+
+    @if ($nuJob['total'])
+    <h3 class="font-semibold text-sm mt-4">Joblinks (curso home office)</h3>
+    <ul class="wf-nu-lista mt-2">
+        @foreach ($nuJob['lista'] as $c)
+            <li class="wf-nu-item">
+                <span class="wf-nu-av" aria-hidden="true">{{ mb_strtoupper(mb_substr($c->nome, 0, 1)) }}</span>
+                <div class="min-w-0 flex-1">
+                    <span class="wf-nu-nome" title="{{ $c->nome }}">{{ $c->nome }}</span>
+                    <span class="wf-nu-email" title="{{ $c->email }}">{{ $c->email }} · <a class="underline" href="https://wa.me/{{ $c->foneCompleto() }}" target="_blank" rel="noopener">WhatsApp</a></span>
+                </div>
+                <div class="wf-nu-lado">
+                    @if ($c->curso_status === 'confirmado')<span class="wf-nu-plano">Comprou</span>@elseif ($c->curso_status === 'informado')<a class="wf-nu-plano" href="{{ route('pix.admin') }}#cursos-vagas">Conferir Pix</a>@endif
+                    <time datetime="{{ $c->created_at?->toIso8601String() }}">{{ $c->created_at?->diffForHumans() }}</time>
+                </div>
+            </li>
+        @endforeach
+    </ul>
+    @if ($nuJob['total'] > $nuJob['lista']->count())
+        <p class="text-xs texto-2 mt-2">E mais {{ $nuJob['total'] - $nuJob['lista']->count() }} no <a class="underline" href="{{ route('admin.monitor') }}#joblinks">Monitoramento</a>.</p>
+    @endif
     @endif
 </section>
 
