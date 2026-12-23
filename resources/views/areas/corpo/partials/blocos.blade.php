@@ -181,7 +181,7 @@
                                             <td :class="{ 'sel': tbSelecionada(b, i, j), 'ativa': tbAtiva(b, i, j) }" :style="tbTdEstilo(b, i, j)">
                                                 <input class="wf-cel" spellcheck="false" autocomplete="off"
                                                        :data-r="i" :data-c="j" :style="tbInEstilo(b, i, j)" :aria-label="'Célula ' + tbLetra(j) + (i + 1)"
-                                                       :value="tbValor(b, i, j)"
+                                                       :value="tbValor(b, i, j)" :title="tbDica(b, i, j)"
                                                        @focus="tbFoco(b, i, j)" @blur="tbBlur(b, i, j)" @input="tbInput(b, i, j, $event)"
                                                        @keydown="tbTecla($event, b, i, j)" @mousedown="tbDown($event, b, i, j)">
                                             </td>

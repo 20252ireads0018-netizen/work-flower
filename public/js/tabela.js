@@ -5,7 +5,7 @@
 (function () {
     'use strict';
 
-    const MAX_L = 1000, MAX_C = 40, HIST = 40, LARG = 140;
+    const MAX_L = 1000, MAX_C = 40, HIST = 40, LARG = 140, LARG_MAX = 600;
     const COR_OK = /^#[0-9a-fA-F]{6}$/;
     const FORMATOS = [
         { id: 'auto', nome: 'Geral' }, { id: 'texto', nome: 'Texto' }, { id: 'numero', nome: 'Número (2 casas)' },
@@ -471,6 +471,30 @@
         return novo;
     }
 
+    /* ---------- largura automática das colunas ---------- */
+    const medidas = new Map(); // texto -> largura em px (só leitura da tela, nada é salvo)
+    let caneta = null;
+    const agendadas = new Set(); // tabelas com medição marcada
+    function medir(t) {
+        let w = medidas.get(t);
+        if (w !== undefined) return w;
+        if (!caneta) {
+            caneta = document.createElement('canvas').getContext('2d');
+            const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+            const px = window.innerWidth < 768 ? 16 : rem * 0.875; // no celular o layout usa 16px nos campos
+            caneta.font = `600 ${px}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+        }
+        w = Math.ceil(caneta.measureText(t).width);
+        if (medidas.size > 5000) medidas.clear();
+        medidas.set(t, w);
+        return w;
+    }
+    window.addEventListener('resize', () => { medidas.clear(); caneta = null; });
+    // a fonte do site pode chegar depois da primeira medida
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => medidas.clear());
+    /** Maior largura automática: no celular a coluna não toma a tela toda, para a vizinha continuar à vista. */
+    const largMax = () => (window.innerWidth < 900 ? clamp(Math.round(window.innerWidth * 0.6), LARG, LARG_MAX) : LARG_MAX);
+
     /* ---------- CSV ---------- */
     function lerCsv(texto) {
         const t = texto.replace(/^\uFEFF/, '');
@@ -578,6 +602,7 @@
                 return typeof v === 'number' ? fmtNum(v, f) : raw;
             },
             tbValor(b, i, j) {
+                this.tbAgendarLarg(b); // roda de novo sempre que a célula muda
                 const u = this.tbUI(b);
                 return u.edit === i + ',' + j ? txt(b.dados.linhas[i] && b.dados.linhas[i][j]) : this.tbExibir(b, i, j);
             },
@@ -585,7 +610,7 @@
                 const c = colDe(b, j), v = valorCel(b, i, j, new Set()), num = typeof v === 'number', e = estDe(b, i, j) || {};
                 const editando = this.tbUI(b).edit === i + ',' + j;
                 const al = editando ? 'left' : (c.al ? { e: 'left', c: 'center', d: 'right' }[c.al] : (num ? 'right' : 'left'));
-                let s = `text-align:${al};`;
+                let s = `text-align:${al};text-overflow:ellipsis;`;
                 if (e.n) s += 'font-weight:700;';
                 let cor = '';
                 if (e.f && COR_OK.test(e.f)) cor = lum(e.f) > 0.6 ? '#111827' : '#f8fafc';
@@ -594,7 +619,44 @@
                 return cor ? s + `color:${cor};` : s;
             },
             tbTdEstilo(b, i, j) { const e = estDe(b, i, j); return e && COR_OK.test(e.f || '') ? `background:${e.f};` : ''; },
-            tbColW(b, j) { return colDe(b, j).w || LARG; },
+            /** Largura escolhida pela pessoa ou, sem escolha, a que mostra o maior texto da coluna (de LARG a largMax). */
+            tbColW(b, j) {
+                const w = colDe(b, j).w;
+                if (w) return w;
+                const u = this.tbUI(b);
+                if (!u.larg) u.larg = this.tbMedirCols(b);
+                txt(b.dados.cab[j]); b.dados.linhas.length; // nome da coluna ou linhas mudaram: medir de novo
+                this.tbAgendarLarg(b);
+                return u.larg[j] || LARG;
+            },
+            /** Mede todas as colunas nos dados crus (sem reatividade): barato mesmo com 1000 linhas. */
+            tbMedirCols(b) {
+                const c = window.Alpine?.raw ? window.Alpine.raw(b) : b, d = c.dados, mx = largMax();
+                return d.cab.map((nome, j) => {
+                    let maior = Math.max(LARG, medir(txt(nome)) + 44); // 44: respiro + botão de remover
+                    for (let i = 0; i < d.linhas.length && maior < mx; i++) {
+                        const t = this.tbExibir(c, i, j);
+                        if (t.length > 8) maior = Math.max(maior, medir(t) + 20);
+                    }
+                    return Math.min(maior, mx);
+                });
+            },
+            /** Junta as mudanças e mede uma vez só, para não pesar a cada tecla. */
+            tbAgendarLarg(b) {
+                if (agendadas.has(b.id)) return;
+                agendadas.add(b.id);
+                setTimeout(() => {
+                    agendadas.delete(b.id);
+                    if (!b.dados || !Array.isArray(b.dados.linhas) || !Array.isArray(b.dados.cab)) return;
+                    const u = this.tbUI(b), n = this.tbMedirCols(b);
+                    if (String(n) !== String(u.larg)) u.larg = n;
+                }, 120);
+            },
+            /** Texto completo ao passar o mouse, só quando a célula não cabe na coluna. */
+            tbDica(b, i, j) {
+                const t = this.tbExibir(b, i, j);
+                return t.length > 8 && medir(t) + 20 > (colDe(b, j).w || largMax()) ? t : null;
+            },
             tbLarg(b) { return `width:${44 + b.dados.cab.reduce((s, _, j) => s + this.tbColW(b, j), 0) + 32}px;`; },
             tbVisiveis(b) {
                 const n = b.dados.linhas.length, f = txt(this.tbUI(b).filtro).trim().toLowerCase(), todas = [...Array(n).keys()];

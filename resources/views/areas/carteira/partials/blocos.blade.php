@@ -170,7 +170,7 @@
                                             <template x-for="(c, j) in b.dados.cab" :key="j">
                                                 <td :class="{ 'sel': tbSelecionada(b, i, j), 'ativa': tbAtiva(b, i, j) }" :style="tbTdEstilo(b, i, j)">
                                                     <input class="tb-cel" :data-r="i" :data-c="j"
-                                                           :value="tbValor(b, i, j)" :style="tbInEstilo(b, i, j)"
+                                                           :value="tbValor(b, i, j)" :title="tbDica(b, i, j)" :style="tbInEstilo(b, i, j)"
                                                            :aria-label="tbLetra(j) + (i + 1)"
                                                            @focus="tbFoco(b, i, j)" @blur="tbBlur(b, i, j)"
                                                            @mousedown="tbDown($event, b, i, j)"
