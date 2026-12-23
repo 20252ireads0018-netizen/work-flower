@@ -46,6 +46,7 @@ class PreferenciasController extends Controller
             'trechos'       => ['sometimes', 'nullable', 'array', 'max:' . self::MAX_TRECHOS],
             'expansorLigado' => ['sometimes', 'boolean'],
             'ordemAbas'     => ['sometimes', 'nullable', 'array', 'max:20'],
+            'gruposAbas'    => ['sometimes', 'nullable', 'array', 'max:60'],
         ]);
 
         $atual = self::de($request->user()->id);
@@ -111,6 +112,29 @@ class PreferenciasController extends Controller
                 if ($ids) $ordem[$area] = array_slice($ids, 0, 40);
             }
             $atual['ordemAbas'] = $ordem;
+        }
+
+        if ($request->has('gruposAbas')) {
+            // grupos de abas (js/abas-grupos.js): área => grupos com nome, aberto ou fechado e os ids das abas; cada aba em um grupo só
+            $porArea = [];
+            foreach ((array) $request->input('gruposAbas', []) as $area => $grupos) {
+                if (! is_string($area) || ! preg_match('/^[a-z0-9_-]{1,40}$/', $area) || ! is_array($grupos)) continue;
+                $usadas = [];
+                $lista = [];
+                foreach (array_slice($grupos, 0, 20) as $g) {
+                    if (! is_array($g) || ! is_string($g['id'] ?? null) || ! preg_match('/^[a-z0-9]{1,40}$/', $g['id']) || isset($lista[$g['id']])) continue;
+                    $ids = [];
+                    foreach (is_array($g['abas'] ?? null) ? $g['abas'] : [] as $id) {
+                        if (! is_string($id) || ! preg_match('/^[A-Za-z0-9._-]{1,60}$/', $id) || isset($usadas[$id]) || count($ids) >= 60) continue;
+                        $usadas[$id] = true;
+                        $ids[] = $id;
+                    }
+                    $nome = is_string($g['nome'] ?? null) ? mb_substr(trim($g['nome']), 0, 40) : '';
+                    $lista[$g['id']] = ['id' => $g['id'], 'nome' => $nome !== '' ? $nome : 'Grupo', 'aberto' => ! empty($g['aberto']), 'abas' => $ids];
+                }
+                if ($lista) $porArea[$area] = array_values($lista);
+            }
+            $atual['gruposAbas'] = $porArea;
         }
 
         CorpoDado::updateOrCreate(

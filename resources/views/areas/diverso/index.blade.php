@@ -363,9 +363,9 @@
 <div x-data="diversoAbasDiagrama()" class="space-y-6">
 
     {{-- Abas: só as que você criar (cada uma com nome e ícone) + o botão de nova aba --}}
-    <nav class="wf-abas-nav flex flex-wrap items-start gap-x-5 gap-y-4" aria-label="Abas da área">
+    <nav data-area="{{ $diversoGrupo ?? 'diverso' }}" class="wf-abas-nav flex flex-wrap items-start gap-x-5 gap-y-4" aria-label="Abas da área">
         <template x-for="a in abasVisiveis()" :key="a.id">
-            <div class="flex flex-col items-center" draggable="true" title="Arraste para mudar a ordem"
+            <div class="flex flex-col items-center" :data-aba="a.id" draggable="true" title="Arraste para mudar a ordem"
                  :class="abaArrasto === a.id && 'opacity-50'"
                  @dragstart="abaArrastoIni($event, a)" @dragend="abaArrasto = null"
                  @dragover="abaArrasto && $event.preventDefault()" @drop.prevent="abaArrastoSolta($event, a)">

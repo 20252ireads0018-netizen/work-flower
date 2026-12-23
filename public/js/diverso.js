@@ -1036,6 +1036,9 @@
             irPara(id) { this.aba = id; this.menuBloco = false; this.formAba = null; },
             /** Muda a ordem das abas: anda uma casa (passo -1/+1) entre as abas visíveis desta área. */
             moverAba(a, passo) {
+                // com grupos de abas (public/js/abas-grupos.js) a ordem na tela não é só a da lista
+                const nav = document.querySelector('.wf-abas-nav');
+                if (nav && window.WFAbasGrupos && window.WFAbasGrupos.andar(nav, a.id, passo)) return;
                 const vis = this.abasVisiveis(), i = vis.findIndex(x => x.id === a.id), alvo = vis[i + passo];
                 if (i < 0 || !alvo) return;
                 this.trocarOrdemAba(a.id, alvo.id, passo > 0);
