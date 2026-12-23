@@ -22,6 +22,10 @@ class Versoes
 {
     private const PASTAS = ['app', 'config', 'database', 'resources', 'routes', 'lang'];
     private const ARQUIVOS = ['bootstrap/app.php', 'bootstrap/providers.php', 'composer.json', 'composer.lock'];
+    /** Cópias de segurança guardadas no servidor. Versões mais antigas continuam publicáveis pelo GitHub. */
+    private const COPIAS = 5;
+    /** Restos de edição (arquivo.php.bak-…, arquivo.php.antigo-…) que não entram na cópia. */
+    private const RESTO = '/\.(bak|antigo|old|orig)([-.\w]*)$/i';
     private const PUBLIC_FORA = ['index.php', '.htaccess']; // o index.php do servidor aponta para as pastas da hospedagem
 
     public static function repo(): string
@@ -199,6 +203,9 @@ class Versoes
         foreach (self::PASTAS as $p) {
             if (is_dir(base_path($p))) {
                 foreach (File::allFiles(base_path($p), true) as $f) {
+                    if (preg_match(self::RESTO, $f->getFilename())) {
+                        continue;
+                    }
                     $z->addFile($f->getPathname(), $p.'/'.$f->getRelativePathname());
                 }
             }
@@ -217,8 +224,8 @@ class Versoes
             }
         }
         $z->close();
-        // guarda as 15 cópias mais novas
-        collect(File::glob(self::dir('copias').'/*.zip'))->sortDesc()->slice(15)->each(fn ($f) => @unlink($f));
+        // guarda só as cópias mais novas
+        collect(File::glob(self::dir('copias').'/*.zip'))->sortDesc()->slice(self::COPIAS)->each(fn ($f) => @unlink($f));
 
         return $nome;
     }
