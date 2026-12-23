@@ -101,14 +101,14 @@ class LembretesController extends Controller
         return response()->json(['ok' => true, 'msg' => "Lembrete de teste enviado para {$u->email}. Confira também a pasta de spam."]);
     }
 
-    /** O site manda e-mail de verdade e o agendador rodou nos últimos 10 minutos? (sem detalhe técnico) */
+    /** O site manda e-mail de verdade e o agendador rodou há pouco (Agendador::TOLERANCIA_MIN)? (sem detalhe técnico) */
     public static function envio(): array
     {
         $ultimo = Agendador::ultimo('calendario:lembrar');
 
         return [
             'email'       => EmBreve::emailPronto(),
-            'agendador'   => $ultimo !== null && $ultimo->gt(now()->subMinutes(10)),
+            'agendador'   => $ultimo !== null && $ultimo->gt(now()->subMinutes(Agendador::TOLERANCIA_MIN)),
             'ultimo'      => $ultimo?->toIso8601String(),
         ];
     }

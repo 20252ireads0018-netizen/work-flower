@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Manda por e-mail (e para o Discord de quem ligou a integração) os lembretes do calendário que chegaram na hora.
- * Roda a cada minuto pelo agendador (routes/console.php), que no servidor depende do cron
+ * Roda a cada passada do cron, de 15 em 15 minutos (routes/console.php), que no servidor depende do cron
  * "php artisan schedule:run" no cPanel. Se o cron ficar parado, lembretes com mais de 30 minutos de atraso
  * não são mandados.
  */

@@ -215,13 +215,13 @@
                 <dt>Remetente</dt>
                 <dd x-text="cfg.envio.remetente || '(MAIL_FROM_ADDRESS vazio)'"></dd>
                 <dt>Lembretes (cron)</dt>
-                <dd :class="saudeCron(cfg.envio.calendario, 5).classe" x-text="saudeCron(cfg.envio.calendario, 5).texto"></dd>
+                <dd :class="saudeCron(cfg.envio.calendario, {{ \App\Support\Agendador::TOLERANCIA_MIN }}).classe" x-text="saudeCron(cfg.envio.calendario, {{ \App\Support\Agendador::TOLERANCIA_MIN }}).texto"></dd>
                 <dt>Leitura de e-mails</dt>
                 <dd :class="saudeCron(cfg.envio.emails, 20).classe" x-text="saudeCron(cfg.envio.emails, 20).texto"></dd>
             </dl>
         </template>
-        <p class="text-xs texto-2">O cron do cPanel precisa rodar a cada minuto: <code>php /caminho/do/projeto/artisan schedule:run</code>.
-            Se “Lembretes” mostra “nunca rodou” ou mais de 5 minutos, o cron não está ativo.</p>
+        <p class="text-xs texto-2">O cron do cPanel precisa rodar a cada 15 minutos: <code>php /caminho/do/projeto/artisan schedule:run</code>.
+            Se “Lembretes” mostra “nunca rodou” ou mais de 20 minutos, o cron não está ativo.</p>
         <button type="button" class="btn !py-1.5 !px-3 text-sm" @click="testarEnvio()" :disabled="ocupado">Enviar e-mail de teste para mim</button>
     </section>
     @endif

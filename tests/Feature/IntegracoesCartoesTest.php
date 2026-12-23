@@ -208,6 +208,18 @@ class IntegracoesCartoesTest extends TestCase
 
     // ------------------------------------------------------------------ Lembretes
 
+    public function test_aviso_de_envio_parado_respeita_o_intervalo_do_cron(): void
+    {
+        $u = User::factory()->create();
+        \App\Support\Agendador::marcar('calendario:lembrar');
+
+        $this->travel(16)->minutes(); // entre duas passadas do cron (a cada 15 minutos)
+        $this->actingAs($u)->getJson('/lembretes/cartao')->assertOk()->assertJsonPath('envio.agendador', true);
+
+        $this->travel(10)->minutes(); // perdeu uma passada
+        $this->actingAs($u)->getJson('/lembretes/cartao')->assertOk()->assertJsonPath('envio.agendador', false);
+    }
+
     public function test_lembretes_lista_liga_email_e_testa_envio(): void
     {
         $u = User::factory()->create();
