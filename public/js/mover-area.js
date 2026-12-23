@@ -41,7 +41,7 @@
         fundo.innerHTML = `<div class="card wf-mover p-5 space-y-4" role="dialog" aria-modal="true" aria-labelledby="wf-mover-titulo">
             <h2 id="wf-mover-titulo" class="titulo text-lg">Mover para outra área</h2>
             <p class="text-sm texto-2">${op.ids ? (op.quantos === 1 ? 'O cartão vai' : `Os ${op.quantos} cartões vão`) : `Todos os cartões da aba “${esc(op.abaNome)}” vão`}
-               com o conteúdo, a posição, a cor, as imagens e os PDFs. Cartões fixos da área (os que vêm com ela) ficam onde estão.</p>
+               com o conteúdo, a posição, a cor, as imagens e os PDFs.${op.ids ? '' : ' Os cartões fixos da aba (os que vêm com a área) aparecem lá com a forma original e os mesmos dados.'}</p>
             <div data-corpo class="text-sm texto-2">Carregando as áreas…</div>
             <p data-erro class="text-sm" style="color:#f87171" hidden></p>
             <div class="flex flex-wrap gap-2 justify-end">
@@ -101,7 +101,7 @@
                 fundo.dataset.feito = '1';
                 const destino = areas.find(x => x.id === selArea.value);
                 const ficaram = (r.ficaram || []).length;
-                corpo.innerHTML = `<p class="text-sm">${r.movidos === 1 ? '1 cartão movido' : `${r.movidos} cartões movidos`} para ${esc(destino ? destino.nome : 'a outra área')}.</p>`
+                corpo.innerHTML = `<p class="text-sm">${r.movidos === 1 ? '1 cartão movido' : `${r.movidos} cartões movidos`} para ${esc(destino ? destino.nome : 'a outra área')}.${r.copiados ? ' Os cartões fixos da aba também aparecem lá.' : ''}</p>`
                     + (ficaram ? `<p class="text-sm texto-2">${ficaram === 1 ? '1 cartão ficou' : `${ficaram} cartões ficaram`} aqui porque a área de destino não tem esse tipo de cartão: ${(r.ficaram || []).map(f => esc(f.titulo)).join(', ')}.</p>` : '');
                 ok.textContent = 'Ir para lá';
                 ok.disabled = false;

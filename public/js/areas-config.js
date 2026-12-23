@@ -84,7 +84,7 @@
                 } catch (e) { this.erro = e.message; this.salvando = false; }
             },
             /* ---------- levar tudo de uma área para outra ---------- */
-            destinosTudo() { return this.areas.filter(a => (a.slug === 'diverso' || a.extra) && a.slug !== this.tudo.de); },
+            destinosTudo() { return this.areas.filter(a => a.slug !== this.tudo.de); },
             acertarDestino() {
                 const d = this.destinosTudo();
                 if (!d.some(a => a.slug === this.tudo.para)) this.tudo.para = d[0]?.slug || '';
@@ -92,13 +92,13 @@
             async moverTudo() {
                 const de = this.areas.find(a => a.slug === this.tudo.de), para = this.areas.find(a => a.slug === this.tudo.para);
                 if (!de || !para) return;
-                if (!confirm(`Levar os cartões de todas as abas de "${de.nome}" para "${para.nome}"? Cada aba vira uma aba nova lá, e o conteúdo dos cartões fixos (treinos, dietas, livros, lançamentos…) vai como cópia em tabelas e listas. Os originais continuam guardados em ${de.nome}.`)) return;
+                if (!confirm(`Levar os cartões de todas as abas de "${de.nome}" para "${para.nome}"? ${para.slug === 'diverso' || para.extra ? 'Cada aba vira uma aba nova lá' : `Tudo entra no Quadro livre de ${para.nome}`}. Os cartões fixos (treinos, dietas, livros, lançamentos…) aparecem lá com a forma original e os mesmos dados, que continuam guardados em ${de.nome}.`)) return;
                 this.erro = ''; this.salvando = true;
                 try {
                     const j = await pedir(base() + '/mover-tudo', 'POST', { de: de.slug, para: para.slug, esconder: !!this.tudo.esconder });
                     const ficaram = (j.ficaram || []).length;
                     alert(`${j.movidos === 1 ? '1 cartão movido' : j.movidos + ' cartões movidos'} para ${para.nome}.`
-                        + (j.copiados ? `\n${j.copiados === 1 ? '1 cartão fixo copiado' : j.copiados + ' cartões fixos copiados'} (tabelas e listas com o conteúdo).` : '')
+                        + (j.copiados ? `\n${j.copiados === 1 ? 'Os cartões fixos de 1 aba também aparecem lá' : `Os cartões fixos de ${j.copiados} abas também aparecem lá`}, com a forma original.` : '')
                         + (ficaram ? `\n${ficaram === 1 ? '1 cartão ficou' : ficaram + ' cartões ficaram'} em ${de.nome} (tipo que ${para.nome} não mostra): ${(j.ficaram || []).map(f => f.titulo).join(', ')}.` : ''));
                     location.href = j.url || location.href;
                 } catch (e) { this.erro = e.message; this.salvando = false; }

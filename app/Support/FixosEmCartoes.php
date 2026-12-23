@@ -3,14 +3,16 @@
 namespace App\Support;
 
 /**
- * Cópia dos cartões FIXOS de uma área do sistema (Treinos, Dietas, Água, Livros, Lançamentos...) em cartões comuns
- * (tabela, lista, texto), para "Levar tudo de uma área para outra" (MoverCartoes::moverTudo).
+ * Cartões FIXOS de uma área do sistema (Treinos, Dietas, Água, Livros, Lançamentos...) quando a aba ou a área é levada
+ * para outra (MoverCartoes).
  *
- * Os cartões fixos só existem na página da própria área (corpo.js, mente.js, carteira.js), então o Diverso e as áreas
- * criadas não sabem mostrá-los. Antes, levar o Corpo para o Diverso trazia só os blocos livres e a aba ficava vazia.
- * Agora cada aba chega com uma cópia do conteúdo dos cartões fixos. O original continua guardado na área de origem.
+ * Os cartões fixos só existem na página da própria área (corpo.js, mente.js, carteira.js). Para chegarem ao destino com
+ * a forma original e funcionando, a aba vai como UM cartão ativo (tipo "vivo", bid = ABA): ele abre a aba de origem com
+ * os cartões fixos dela, no mesmo lugar, com as mesmas cores e os mesmos dados (quadro.js, EMBED). É um cartão por aba,
+ * e não um por cartão fixo, porque eles conversam entre si (editar um treino na lista abre o formulário ao lado).
  *
- * Entrada: o estado da área (objeto lido do banco). Saída por aba: lista de [titulo, tipo, dados, largura, altura].
+ * De 20 a 23/12/2026 eles iam como cópia em tabelas, listas e textos (cartoes()). consertarConta() troca essas cópias
+ * pelo cartão ativo; por isso a montagem das cópias continua aqui (é com ela que se sabe se a cópia foi editada).
  */
 class FixosEmCartoes
 {
@@ -23,6 +25,219 @@ class FixosEmCartoes
     private const REFEICOES = ['cafe' => 'Café da manhã', 'almoco' => 'Almoço', 'lanche' => 'Lanche', 'jantar' => 'Jantar'];
 
     private const DIAS = ['seg' => 'Seg', 'ter' => 'Ter', 'qua' => 'Qua', 'qui' => 'Qui', 'sex' => 'Sex', 'sab' => 'Sáb', 'dom' => 'Dom'];
+
+    /** "Cartão" que representa a aba inteira num cartão ativo (o mesmo nome em quadro.js). */
+    public const ABA = '_aba';
+
+    /** Altura do topo do cartão ativo + bordas. */
+    private const TOPO = 50;
+
+    /** Posição padrão dos cartões fixos: a mesma de PADRAO em corpo.js, mente.js e carteira.js. [x, y, w, h] */
+    public const PADRAO = [
+        'corpo' => [
+            'tarefas' => ['tarefa-form' => [0, 0, 340, 600], 'tarefa-lista' => [356, 0, 732, 520]],
+            'treinos' => ['semana' => [0, 0, 1088, 250], 'treino-form' => [0, 266, 380, 600], 'treino-lista' => [396, 266, 692, 600]],
+            'cargas' => ['carga-nova' => [0, 0, 340, 360], 'carga-lista' => [356, 0, 732, 580]],
+            'dietas' => ['dieta-resumo' => [0, 0, 340, 420], 'dieta-plano' => [356, 0, 732, 660]],
+            'agua' => ['agua-hoje' => [0, 0, 420, 520], 'agua-meta' => [436, 0, 300, 380], 'agua-semana' => [752, 0, 336, 380]],
+            'calorias' => ['cal-registrar' => [0, 0, 380, 560], 'cal-resumo' => [396, 0, 692, 380], 'cal-diario' => [396, 396, 692, 420]],
+            'metas' => ['metas' => [0, 0, 560, 480]],
+        ],
+        'mente' => [
+            'tarefas' => ['tarefa-form' => [0, 0, 340, 440], 'tarefa-lista' => [356, 0, 732, 520]],
+            'livros' => ['livro-lista' => [0, 0, 340, 640], 'livro-leitor' => [356, 0, 732, 760], 'livro-destaques' => [0, 656, 340, 560]],
+            'estudos' => ['est-novo' => [0, 0, 340, 420], 'est-cursos' => [0, 436, 340, 380], 'est-revisar' => [356, 0, 732, 320], 'est-lista' => [356, 336, 732, 480]],
+            'notas' => ['nota-lista' => [0, 0, 340, 640], 'nota-editor' => [356, 0, 732, 640]],
+            'faculdade' => ['fac-semana' => [0, 0, 1088, 300], 'fac-disc-form' => [0, 316, 340, 640], 'fac-disc' => [356, 316, 732, 300], 'fac-aval' => [356, 632, 732, 440]],
+        ],
+        'carteira' => [
+            'tarefas' => ['tarefa-form' => [0, 0, 340, 440], 'tarefa-lista' => [356, 0, 732, 520]],
+            'carteira' => ['cart-resumo' => [0, 0, 1088, 150], 'cart-contas' => [0, 166, 340, 460], 'cart-novo' => [356, 166, 340, 460], 'cart-cats' => [712, 166, 376, 460],
+                'cart-relatorio' => [0, 642, 1088, 560], 'cart-portfolio' => [0, 1218, 540, 230]],
+            'invest' => ['inv-resumo' => [0, 0, 1088, 230], 'inv-novo' => [0, 246, 340, 640], 'inv-lista' => [356, 246, 732, 640], 'inv-radar' => [0, 902, 1088, 380],
+                'inv-renda' => [0, 1298, 1088, 560], 'inv-filtro' => [0, 1874, 1088, 620], 'inv-simulador' => [0, 2510, 1088, 700]],
+            'livre' => ['projetos' => [0, 0, 1088, 440]],
+        ],
+        'negocios' => [
+            'negocios' => ['neg-negocios' => [0, 0, 340, 490], 'neg-resumo' => [356, 0, 732, 190], 'neg-lanc' => [356, 206, 732, 284], 'neg-caixa' => [0, 506, 540, 520],
+                'neg-dash' => [556, 506, 532, 520], 'neg-conexoes' => [0, 1042, 1088, 380], 'neg-api' => [0, 1438, 1088, 560]],
+            'clientes' => ['cli-lista' => [0, 0, 1088, 520]],
+            'docs' => ['doc-lista' => [0, 0, 232, 520], 'doc-editor' => [248, 0, 400, 860], 'doc-previa' => [664, 0, 424, 860]],
+            'tarefas' => ['tarefa-form' => [0, 0, 340, 440], 'tarefa-lista' => [356, 0, 732, 520]],
+        ],
+        'diverso' => [
+            'quadro' => ['tarefa-form' => [0, 0, 340, 440], 'tarefa-lista' => [356, 0, 732, 520]],
+        ],
+    ];
+
+    /**
+     * Abas da área cujos cartões fixos têm algo da pessoa (as vazias não viram aba nova no destino).
+     *
+     * @return list<string>
+     */
+    public static function abasComConteudo(string $area, object $e, bool $temTarefas): array
+    {
+        $tem = fn (string $k) => ! empty((array) ($e->$k ?? null));
+        $abas = match ($area) {
+            'carteira' => array_keys(array_filter(['carteira' => $tem('lanc') || $tem('contas'), 'invest' => $tem('invest') || $tem('radar'), 'livre' => $tem('projetos')])),
+            'negocios' => array_keys(array_filter(['negocios' => $tem('negocios'), 'clientes' => $tem('clientes'), 'docs' => $tem('docs')])),
+            'diverso' => [],
+            default => array_keys(self::cartoes($area, $e)),
+        };
+        if ($temTarefas) array_unshift($abas, $area === 'diverso' ? 'quadro' : 'tarefas');
+
+        return $abas;
+    }
+
+    /**
+     * O cartão ativo de uma aba e o lugar dele, do tamanho que os cartões fixos ocupam: [bloco, retângulo], ou null se a
+     * aba não tem cartões fixos.
+     *
+     * @return array{0:object,1:object}|null
+     */
+    public static function ativo(string $area, string $aba, string $titulo, object $e): ?array
+    {
+        $fixos = self::PADRAO[$area][$aba] ?? null;
+        if (! $fixos || ($area === 'carteira' && $aba === 'livre' && empty($e->projetos))) return null;
+        $lay = $e->layout->$aba ?? null;
+        $x0 = $y0 = INF;
+        $x1 = $y1 = -INF;
+        foreach ($fixos as $id => $p) {
+            $r = is_object($lay) && is_object($lay->$id ?? null) ? $lay->$id : null;
+            [$x, $y, $w, $h] = array_map(fn ($k, $i) => is_numeric($r?->$k ?? null) ? (float) $r->$k : (float) $p[$i], ['x', 'y', 'w', 'h'], [0, 1, 2, 3]);
+            $x0 = min($x0, $x);
+            $y0 = min($y0, $y);
+            $x1 = max($x1, $x + $w);
+            $y1 = max($y1, $y + $h);
+        }
+
+        return [
+            (object) ['id' => 'v' . substr(self::id(), 1), 'secao' => $aba, 'tipo' => 'vivo', 'titulo' => $titulo, 'links' => [],
+                'dados' => (object) ['pagina' => '/areas/' . $area, 'sec' => $aba, 'bid' => self::ABA]],
+            (object) ['x' => (int) round($x0), 'y' => 0, 'w' => (int) round($x1 - $x0) + 2, 'h' => (int) round($y1 - $y0) + self::TOPO, 'z' => 1],
+        ];
+    }
+
+    /* ------------------------------------------------------------------ conserto das cópias antigas */
+
+    /** Área e aba de origem de uma cópia antiga, pelo cabeçalho da tabela (ou o tipo), ou null se não for uma. */
+    private static function origemDaCopia(object $b): ?array
+    {
+        if (! preg_match('/^f[0-9a-z]{8}[0-9a-f]{6}$/', (string) ($b->id ?? ''))) return null;
+        $tipo = $b->tipo ?? '';
+        if ($tipo === 'texto') return ['mente', 'notas'];
+        if ($tipo === 'lista') return ($b->titulo ?? '') === 'Metas' ? ['corpo', 'metas'] : null;
+        if ($tipo !== 'tabela') return null;
+
+        return match (implode('|', array_filter((array) ($b->dados->cab ?? []), 'is_string'))) {
+            'Treino|Dias|Hora|Exercícios|Observação' => ['corpo', 'treinos'],
+            'Exercício|Séries|Reps|Carga (kg)|Último registro|Registros' => ['corpo', 'cargas'],
+            'Refeição|Hora|Alimentos|kcal|Observação' => ['corpo', 'dietas'],
+            'Dia|Total (ml)' => ['corpo', 'agua'],
+            'Hora|Alimento|g|kcal|Proteína|Carboidrato|Gordura',
+            'Dia|kcal|Proteína|Carboidrato|Gordura',
+            'kcal|Proteína (g)|Carboidrato (g)|Gordura (g)|Fibra (g)' => ['corpo', 'calorias'],
+            'Título|Autor|Status|Páginas lidas' => ['mente', 'livros'],
+            'Conteúdo|Curso|Último estudo|Revisões|Nota' => ['mente', 'estudos'],
+            'Disciplina|Professor|Faltas', 'Disciplina|Avaliação|Tipo|Data|Peso|Nota' => ['mente', 'faculdade'],
+            'Data|Tipo|Descrição|Categoria|Conta|Valor (R$)' => ['carteira', 'carteira'],
+            'Ativo|Tipo|Quantidade|Preço médio|Preço atual' => ['carteira', 'invest'],
+            default => null,
+        };
+    }
+
+    /** O conteúdo de uma cópia, para comparar (sem larguras, cores e ids). */
+    private static function conteudo(string $tipo, mixed $dados): string
+    {
+        $d = json_decode(json_encode($dados), true) ?: [];
+
+        return json_encode(match ($tipo) {
+            'tabela' => array_map(fn ($l) => array_map('strval', (array) $l), (array) ($d['linhas'] ?? [])),
+            'lista' => array_map(fn ($i) => [(string) ($i['t'] ?? ''), ! empty($i['f'])], (array) ($d['itens'] ?? [])),
+            default => (string) ($d['texto'] ?? ''),
+        });
+    }
+
+    /**
+     * Abas do Diverso (e das áreas criadas) que receberam as cópias em tabela: entra o cartão ativo no lugar delas.
+     * Sai só a cópia igual ao que está na área de origem; a que foi editada (ou de que a origem já mudou) fica, embaixo.
+     * O que sai é guardado num arquivo (storage/app/private/areas-copias). Chamado ao abrir o Diverso; devolve true se gravou.
+     */
+    public static function consertarConta(int $dono): bool
+    {
+        $linha = \App\Models\DiversoDado::where('user_id', $dono)->where('chave', 'estado')->first();
+        // atalho: sem nenhum id de cópia no texto, não decodifica o JSON
+        if (! $linha || ! is_string($linha->valor) || ! preg_match('/"id":"f[0-9a-z]{8}[0-9a-f]{6}"/', $linha->valor)) return false;
+        $e = AbasRetiradas::decodificar($linha->valor);
+        if (! $e || ($e->v ?? null) !== 2 || ! is_array($e->blocos ?? null) || ! is_object($e->layout ?? null)) return false;
+
+        $grupos = [];
+        foreach ($e->blocos as $b) {
+            if (is_object($b) && is_string($b->secao ?? null) && ($o = self::origemDaCopia($b))) $grupos[$b->secao . "\n" . $o[0] . "\n" . $o[1]][] = $b;
+        }
+        if (! $grupos) return false;
+
+        $origens = [];
+        $guardar = [];
+        foreach ($grupos as $chave => $copias) {
+            [$sec, $area, $aba] = explode("\n", $chave);
+            if (! isset($origens[$area])) {
+                [$classe, $prefixo] = Sincronia::armazenamento($area);
+                $o = AbasRetiradas::decodificar($classe::where('user_id', $dono)->where('chave', $prefixo . 'estado')->value('valor')) ?? new \stdClass;
+                $origens[$area] = [$o, self::cartoes($area, $o)];
+            }
+            [$o, $deAgora] = $origens[$area];
+            $iguais = array_map(fn ($c) => $c[1] . self::conteudo($c[1], $c[2]), $deAgora[$aba] ?? []);
+            $lay = is_object($e->layout->$sec ?? null) ? $e->layout->$sec : new \stdClass;
+            $topo = INF;
+            $saem = [];
+            $ficam = [];
+            foreach ($copias as $b) {
+                $topo = min($topo, (float) ($lay->{$b->id}->y ?? 0));
+                if (in_array($b->tipo . self::conteudo($b->tipo, $b->dados ?? null), $iguais, true)) $saem[] = $b;
+                else $ficam[] = $b;
+            }
+
+            $ja = false;
+            foreach ($e->blocos as $b) {
+                if (is_object($b) && ($b->secao ?? null) === $sec && ($b->tipo ?? '') === 'vivo' && ($b->dados->pagina ?? '') === '/areas/' . $area
+                    && ($b->dados->sec ?? '') === $aba && ($b->dados->bid ?? '') === self::ABA) $ja = true;
+            }
+            foreach ($saem as $b) {
+                $guardar[] = ['bloco' => $b, 'lugar' => $lay->{$b->id} ?? null];
+                unset($lay->{$b->id});
+            }
+            $e->blocos = array_values(array_filter($e->blocos, fn ($b) => ! in_array($b, $saem, true)));
+            if (! $ja && ([$novo, $r] = self::ativo($area, $aba, MoverCartoes::ABAS[$area][$aba], $o))) {
+                $novo->secao = $sec;
+                $r->y = (int) round(is_finite($topo) ? $topo : 0);
+                // o que estava da primeira cópia para baixo desce a altura do cartão ativo
+                foreach (get_object_vars($lay) as $l) {
+                    if (is_object($l) && is_numeric($l->y ?? null) && is_numeric($l->h ?? null) && $l->y + $l->h > $r->y) $l->y += $r->h + 16;
+                }
+                $e->blocos[] = $novo;
+                $lay->{$novo->id} = $r;
+            }
+            // a cópia que fica ganha outro id: na próxima vez ela já é um cartão comum
+            foreach ($ficam as $b) {
+                $id = 'c' . substr($b->id, 1);
+                if (isset($lay->{$b->id})) {
+                    $lay->$id = $lay->{$b->id};
+                    unset($lay->{$b->id});
+                }
+                $b->id = $id;
+            }
+            $e->layout->$sec = $lay;
+        }
+
+        if ($guardar) {
+            \Illuminate\Support\Facades\Storage::disk('local')->put('areas-copias/' . $dono . '-' . now()->format('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.json',
+                json_encode($guardar, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+        // só grava se ninguém gravou entre a leitura e agora (senão conserta na próxima abertura)
+        return (bool) \App\Models\DiversoDado::where('id', $linha->id)->where('valor', $linha->valor)
+            ->update(['valor' => AbasRetiradas::codificar($e), 'updated_at' => now()]);
+    }
 
     /** @return array<string, list<array{0:string,1:string,2:array,3:int,4:int}>> aba => cartões */
     public static function cartoes(string $area, object $e): array

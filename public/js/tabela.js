@@ -474,7 +474,7 @@
     /* ---------- largura automática das colunas ---------- */
     const medidas = new Map(); // texto -> largura em px (só leitura da tela, nada é salvo)
     let caneta = null;
-    const agendadas = new Set(); // tabelas com medição marcada
+    const agendadas = new Map(); // id da tabela -> bloco mais novo, com medição marcada
     function medir(t) {
         let w = medidas.get(t);
         if (w !== undefined) return w;
@@ -643,10 +643,12 @@
             },
             /** Junta as mudanças e mede uma vez só, para não pesar a cada tecla. */
             tbAgendarLarg(b) {
-                if (agendadas.has(b.id)) return;
-                agendadas.add(b.id);
+                const id = b.id, marcada = agendadas.has(id);
+                agendadas.set(id, b); // o estado pode ser trocado inteiro (sincronia) antes de medir
+                if (marcada) return;
                 setTimeout(() => {
-                    agendadas.delete(b.id);
+                    b = agendadas.get(id);
+                    agendadas.delete(id);
                     if (!b.dados || !Array.isArray(b.dados.linhas) || !Array.isArray(b.dados.cab)) return;
                     const u = this.tbUI(b), n = this.tbMedirCols(b);
                     if (String(n) !== String(u.larg)) u.larg = n;

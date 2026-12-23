@@ -217,12 +217,18 @@ class AreasPersonalizaveisTest extends TestCase
         $d = $this->estado(DiversoDado::class, $u->id);
         $this->assertSame(['id' => $aba, 'nome' => 'Treinos', 'icone' => 'pasta'], $d['abas'][1]);
         $movidos = array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === $aba));
-        $this->assertSame(['p1', 'f1'], array_column($movidos, 'id'));
+        $this->assertSame(['p1', 'f1'], array_slice(array_column($movidos, 'id'), 0, 2));
+        // os cartões fixos da aba (Semana, Novo treino, Meus treinos) vão num cartão ativo, acima dos blocos
+        $this->assertCount(3, $movidos);
+        $this->assertSame(1, $r->json('copiados'));
+        $this->assertSame(['vivo', 'Treinos', ['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => '_aba']], [$movidos[2]['tipo'], $movidos[2]['titulo'], $movidos[2]['dados']]);
+        $V = $d['layout'][$aba][$movidos[2]['id']];
+        $this->assertSame(0, $V['y']);
         $this->assertSame('p1', $movidos[1]['pasta']);   // continua dentro da pasta
         $this->assertSame([], $movidos[1]['links']);     // vínculos eram do Corpo
         $L = $d['layout'][$aba];
-        $this->assertSame(['x' => 0, 'y' => 0, 'w' => 400, 'h' => 300, 'cor' => '#2dd4bf'], $L['p1']);
-        $this->assertSame(10, $L['f1']['y']);
+        $this->assertSame(['x' => 0, 'y' => $V['h'] + 16, 'w' => 400, 'h' => 300, 'cor' => '#2dd4bf'], $L['p1']);
+        $this->assertSame($V['h'] + 26, $L['f1']['y']);
         $this->assertSame('"data:image/png;base64,FOTO"', DiversoDado::where('user_id', $u->id)->where('chave', 'img.f1')->value('valor'));
         $this->assertTrue(DiversoDado::where('user_id', $u->id)->where('chave', 'img.f1.camadas')->exists());
 
@@ -452,7 +458,7 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame(2, $d['v']);
         $this->assertSame(['Corpo · Treinos', 'Corpo · Quadro livre'], array_column($d['abas'], 'nome'));
         $this->assertSame([$x, $x], array_column($d['abas'], 'grupo'));
-        $this->assertSame(1, $r->json('copiados')); // o treino "Pernas" (cartão fixo) foi como tabela
+        $this->assertSame(1, $r->json('copiados')); // a aba Treinos (cartões fixos) foi como cartão ativo
         $this->assertCount(5, $d['blocos']);
         $this->assertSame([], $this->estado(CorpoDado::class, $u->id)['blocos']);
         $this->assertTrue(AreasConta::lista($u->fresh())['corpo']['oculta']);
@@ -485,21 +491,87 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame(6, $r->json('copiados'));
 
         $d = $this->estado(DiversoDado::class, $u->id);
-        $nomes = array_column($d['abas'], 'nome', 'id');
-        foreach (['Corpo · Treinos', 'Corpo · Cargas', 'Corpo · Dietas', 'Corpo · Água', 'Corpo · Calorias', 'Corpo · Metas'] as $n) $this->assertContains($n, $nomes);
-        $porAba = fn (string $nome) => array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === array_search($nome, $nomes, true)));
-
-        $dieta = $porAba('Corpo · Dietas')[0];
-        $this->assertSame('tabela', $dieta['tipo']);
-        $this->assertSame([['Café da manhã', '07:30', 'Ovo (100 g)', '143', 'sem açúcar']], $dieta['dados']['linhas']); // refeição vazia não entra
-        $this->assertSame('Agachamento 4×8 · 60 kg', $porAba('Corpo · Treinos')[0]['dados']['linhas'][0][3]);
-        $this->assertSame([['20/12/2026', '500'], ['19/12/2026', '2500']], $porAba('Corpo · Água')[0]['dados']['linhas']);
-        $this->assertSame('Correr 5 km', $porAba('Corpo · Metas')[0]['dados']['itens'][0]['t']);
+        $this->assertSame(['Corpo · Treinos', 'Corpo · Cargas', 'Corpo · Dietas', 'Corpo · Água', 'Corpo · Calorias', 'Corpo · Metas'], array_column($d['abas'], 'nome'));
+        // nada de tabela: um cartão ativo por aba, do tamanho que os cartões fixos ocupam
+        $this->assertSame(['vivo'], array_values(array_unique(array_column($d['blocos'], 'tipo'))));
+        $this->assertSame(['treinos', 'cargas', 'dietas', 'agua', 'calorias', 'metas'], array_map(fn ($b) => $b['dados']['sec'], $d['blocos']));
         foreach ($d['blocos'] as $b) $this->assertArrayHasKey($b['id'], $d['layout'][$b['secao']]); // todos têm lugar no quadro
+        $this->assertSame(['x' => 0, 'y' => 0, 'w' => 1090, 'h' => 916, 'z' => 1], $d['layout'][$d['abas'][0]['id']][$d['blocos'][0]['id']]);
+
+        // levar de novo não repete
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'diverso'])->assertOk()->assertJson(['copiados' => 0, 'abas' => 0]);
+        $this->assertCount(6, $this->estado(DiversoDado::class, $u->id)['blocos']);
 
         // o original continua no Corpo
         $this->assertSame('Pernas', $this->estado(CorpoDado::class, $u->id)['treinos'][0]['nome']);
         $this->actingAs($u->fresh())->get('/areas/diverso')->assertOk();
+    }
+
+    public function test_levar_uma_area_inteira_para_qualquer_outra(): void
+    {
+        $u = User::factory()->create();
+        $this->corpoComCartoes($u);
+        $this->gravar(CorpoDado::class, $u->id, 'mente.estado', ['layout' => [], 'livros' => [['id' => 'l1', 'titulo' => 'Duna']], 'blocos' => [['id' => 'n1', 'secao' => 'notas', 'tipo' => 'texto', 'titulo' => 'N']]]);
+        $this->gravar(\App\Models\NegocioDado::class, $u->id, 'estado', ['layout' => [], 'blocos' => [], 'negocios' => [['id' => 'g1', 'nome' => 'Loja']], 'clientes' => [['id' => 'c1', 'nome' => 'Ana']]]);
+        \App\Models\Tarefa::create(['user_id' => $u->id, 'area' => 'mente', 'titulo' => 'Ler']);
+        $vivos = fn (array $e) => array_values(array_map(fn ($b) => $b['dados']['pagina'] . '/' . $b['dados']['sec'], array_filter($e['blocos'], fn ($b) => $b['tipo'] === 'vivo')));
+
+        // Corpo → Mente: tudo no Quadro livre, uma aba embaixo da outra
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'mente'])->assertOk()->assertJson(['movidos' => 4, 'copiados' => 1]);
+        $m = $this->estado(CorpoDado::class, $u->id, 'mente.estado');
+        $this->assertSame(['/areas/corpo/treinos'], $vivos($m));
+        $this->assertSame(['livre'], array_values(array_unique(array_column(array_slice($m['blocos'], 1), 'secao'))));
+        $this->assertSame('"data:image/png;base64,FOTO"', CorpoDado::where('user_id', $u->id)->where('chave', 'mente.img.f1')->value('valor'));
+
+        // Mente → Corpo: os livros e as tarefas vão; o cartão ativo do Corpo não volta (os cartões de verdade estão lá)
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'mente', 'para' => 'corpo'])->assertOk()->assertJson(['movidos' => 5, 'copiados' => 2]);
+        $this->assertSame(['/areas/mente/tarefas', '/areas/mente/livros'], $vivos($this->estado(CorpoDado::class, $u->id)));
+        $this->assertSame([], $this->estado(CorpoDado::class, $u->id, 'mente.estado')['blocos']);
+
+        // Negócios → Diverso e Diverso → Carteira
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'negocios', 'para' => 'diverso'])->assertOk()->assertJson(['copiados' => 2, 'abas' => 2]);
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'diverso', 'para' => 'carteira'])->assertOk()->assertJson(['movidos' => 2]);
+        $this->assertSame(['/areas/negocios/negocios', '/areas/negocios/clientes'], $vivos($this->estado(CarteiraDado::class, $u->id)));
+
+        foreach (['corpo', 'mente', 'carteira', 'negocios', 'diverso'] as $a) $this->actingAs($u->fresh())->get('/areas/' . $a)->assertOk();
+    }
+
+    /** As abas levadas de 20 a 23/12/2026 vieram em tabelas: ao abrir o Diverso, o cartão ativo entra no lugar delas. */
+    public function test_copias_em_tabela_viram_o_cartao_ativo_ao_abrir_o_diverso(): void
+    {
+        Storage::fake('local');
+        $u = User::factory()->create();
+        $this->gravar(CorpoDado::class, $u->id, 'estado', ['layout' => [], 'blocos' => [],
+            'treinos' => [['id' => 't1', 'nome' => 'Full Body', 'dias' => ['seg', 'ter'], 'itens' => []]],
+            'agua' => ['meta' => 3000, 'hist' => ['2026-12-22' => 2500]]]);
+        $id = fn (int $n) => 'fmjiq0a1b' . str_repeat((string) $n, 6);
+        $this->gravar(DiversoDado::class, $u->id, 'estado', ['v' => 2,
+            'abas' => [['id' => 'a1', 'nome' => 'Corpo · Treinos', 'icone' => 'pasta'], ['id' => 'a2', 'nome' => 'Corpo · Água', 'icone' => 'pasta']],
+            'layout' => ['a1' => [$id(1) => ['x' => 0, 'y' => 0, 'w' => 1088, 'h' => 144, 'z' => 1], 'meu' => ['x' => 0, 'y' => 200, 'w' => 300, 'h' => 100]],
+                'a2' => [$id(2) => ['x' => 0, 'y' => 0, 'w' => 420, 'h' => 144, 'z' => 1]]],
+            'blocos' => [
+                ['id' => $id(1), 'secao' => 'a1', 'tipo' => 'tabela', 'titulo' => 'Treinos', 'links' => [], 'dados' => ['cab' => ['Treino', 'Dias', 'Hora', 'Exercícios', 'Observação'], 'linhas' => [['Full Body', 'Seg, Ter', '', '', '']], 'cols' => [120]]],
+                ['id' => 'meu', 'secao' => 'a1', 'tipo' => 'tabela', 'titulo' => 'Minha', 'dados' => ['cab' => ['Dia', 'Total (ml)'], 'linhas' => [['x', 'y']]]],
+                ['id' => $id(2), 'secao' => 'a2', 'tipo' => 'tabela', 'titulo' => 'Água', 'links' => [], 'dados' => ['cab' => ['Dia', 'Total (ml)'], 'linhas' => [['anotei à mão', '1']]]],
+            ]]);
+
+        $this->actingAs($u)->get('/areas/diverso')->assertOk();
+        $d = $this->estado(DiversoDado::class, $u->id);
+        $por = fn (string $aba) => array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === $aba));
+
+        $this->assertSame(['tabela', 'vivo'], array_column($por('a1'), 'tipo')); // a tabela da pessoa fica; a cópia igual à origem sai
+        $vivo = $por('a1')[1];
+        $this->assertSame(['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => '_aba'], $vivo['dados']);
+        $this->assertSame(0, $d['layout']['a1'][$vivo['id']]['y']);
+        $this->assertGreaterThanOrEqual($d['layout']['a1'][$vivo['id']]['h'], $d['layout']['a1']['meu']['y']); // nada fica por baixo
+        $this->assertSame(['tabela', 'vivo'], array_column($por('a2'), 'tipo')); // a cópia editada fica
+        $this->assertSame('anotei à mão', $por('a2')[0]['dados']['linhas'][0][0]);
+        $this->assertCount(1, Storage::disk('local')->allFiles('areas-copias'));
+
+        // abrir de novo não muda mais nada
+        $antes = $this->estadoBruto(DiversoDado::class, $u->id);
+        $this->actingAs($u)->get('/areas/diverso')->assertOk();
+        $this->assertSame($antes, $this->estadoBruto(DiversoDado::class, $u->id));
     }
 
     public function test_destinos_e_mover_exigem_login(): void
