@@ -185,8 +185,23 @@
         const i = v.indexOf('/');
         if (i < 1) return null;
         const sec = v.slice(0, i), bid = v.slice(i + 1);
-        return SEG.test(sec) && SEG.test(bid) ? { sec, bid } : null;
+        // bid "_aba": a aba inteira, com os cartões fixos no lugar de sempre (App\Support\FixosEmCartoes)
+        return SEG.test(sec) && SEG.test(bid) ? { sec, bid, aba: bid === '_aba' } : null;
     })();
+    {
+        // cartão ativo de uma aba inteira (areas/partials/bloco-vivo): sem moldura, para ficar como na área de origem
+        const st = document.createElement('style');
+        st.textContent = `
+            .wf-item:has(.wf-vivo-aba) { background: transparent; border-color: transparent; }
+            .wf-item:has(.wf-vivo-aba):hover { border-color: var(--linha); }
+            .wf-item:has(.wf-vivo-aba) > .wf-topo { background: color-mix(in srgb, var(--superficie-2) 55%, transparent); border-bottom: 0; border-radius: .6rem; }
+            .wf-item:has(.wf-vivo-aba) > .wf-corpo { padding: 0; overflow: hidden; }
+            @media (min-width: 900px) { .wf-item:has(.wf-vivo-aba) > .wf-corpo { position: relative; } .wf-vivo-aba { position: absolute; inset: 0; } }
+            .wf-vivo-aba .wf-vivo-rodape { display: none; }
+            .wf-vivo-aba iframe { border-radius: 0; }
+            @media (max-width: 899px) { .wf-vivo-aba iframe { flex: none; height: var(--alt, 70vh); } }`;
+        document.head.appendChild(st);
+    }
     if (EMBED) {
         const st = document.createElement('style');
         st.textContent = `
@@ -198,6 +213,8 @@
             .wf-item.wf-alvo { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 1 !important; }
             .wf-alvo .wf-redim, .wf-alvo .wf-cor, .wf-alvo .wf-topo .mini-btn[title="Salvar na biblioteca"] { display: none !important; }
             .wf-alvo .wf-topo { cursor: default; }
+            html.wf-embed-aba, html.wf-embed-aba body { overflow: auto !important; }
+            .wf-quadro.wf-alvo-aba { margin: 0 !important; }
             .wf-embed-vazio { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem;
                               text-align: center; font: 14px/1.4 sans-serif; color: #94a3b8; }`;
         document.head.appendChild(st);
@@ -207,7 +224,8 @@
     /** Esconde tudo da página, menos o caminho até o cartão pedido; o cartão passa a ocupar a janela inteira. */
     function mostrarSoAlvo(alvo) {
         document.documentElement.classList.add('wf-embed');
-        alvo.classList.add('wf-alvo');
+        if (EMBED.aba) document.documentElement.classList.add('wf-embed-aba');
+        alvo.classList.add(EMBED.aba ? 'wf-alvo-aba' : 'wf-alvo');
         let n = alvo;
         while (n && n.parentElement && n !== document.documentElement) {
             const pai = n.parentElement;
@@ -717,7 +735,10 @@
                     if (r.status === 403) { this.salvo = 'erro'; this.aviso('Você não tem mais acesso a este workflow. Recarregue a página.'); return; }
                     if (!r.ok) throw new Error(String(r.status));
                     const j = await r.json().catch(() => ({}));
-                    if (j && typeof j.versao === 'string') { this._versao = j.versao; this._baseTexto = texto; }
+                    if (j && typeof j.versao === 'string') {
+                        this._versao = j.versao; this._baseTexto = texto;
+                        if (this._irmaos) this._irmaos.postMessage({ texto, versao: j.versao });
+                    }
                     if (v === this._v) this.salvo = 'ok';
                 } catch {
                     this.salvo = 'erro';
@@ -764,12 +785,14 @@
              * Mudança numa aba que não é a aberta: bolinha no botão da aba e um aviso discreto (js/novidades.js).
              */
             prepararSincronia() {
-                if (this._sincPronta || EMBED) return;
+                if (this._sincPronta) return;
                 this._sincPronta = true;
                 if (metaWF('wf-versao') !== '' || document.querySelector('meta[name="wf-versao"]')) {
                     this._versao = metaWF('wf-versao');
                     this._baseTexto = (this.cfg && this.cfg.dados && typeof this.cfg.dados.estado === 'string') ? this.cfg.dados.estado : JSON.stringify(this.estado);
                 }
+                this.ouvirIrmaos();
+                if (EMBED) return; // cartão ativo: as mudanças chegam das outras páginas abertas (ouvirIrmaos)
                 const url = metaWF('wf-sincronia-url');
                 if (!url) return;
                 const conferir = async () => {
@@ -820,6 +843,24 @@
                 window.addEventListener('wf-compartilhado', iniciar);
             },
 
+            /**
+             * A mesma área aberta em mais de um lugar deste navegador (cartões ativos de abas diferentes, a própria página):
+             * quem grava avisa, e os cartões ativos mostram o estado novo na hora. Quem tem mudança por gravar não troca
+             * nada: a gravação dele junta as duas (409 → juntarComOutros).
+             */
+            ouvirIrmaos() {
+                if (!window.BroadcastChannel || !this.cfg || !this.cfg.url) return;
+                try { this._irmaos = new BroadcastChannel('wf-estado:' + this.cfg.url + ':' + metaWF('wf-dono')); } catch { return; }
+                if (!EMBED) return;
+                this._irmaos.onmessage = e => {
+                    const d = e.data || {};
+                    if (this.salvo !== 'ok' || this.arrastando || typeof d.texto !== 'string') return;
+                    let novo; try { novo = JSON.parse(d.texto); } catch { return; }
+                    this.aplicarSemGravar(novo);
+                    this._versao = d.versao; this._baseTexto = d.texto;
+                };
+            },
+
             /* ---------- quadro: medir, arrastar, redimensionar, cor ---------- */
             initQuadro() {
                 // avisa a biblioteca (configurações) que esta página aceita blocos colados
@@ -850,6 +891,7 @@
                 this.$nextTick(() => {
                     const area = this.$refs.area, pai = area.parentElement;
                     const medir = () => {
+                        if (EMBED && EMBED.aba) { this.medirAbaEmbed(); return; }
                         this.col = pai.clientWidth || 1088;
                         if (this.empilhado()) {
                             area.style.width = ''; area.style.marginLeft = '';
@@ -886,7 +928,9 @@
             },
             /** Modo cartão ativo (dentro de um iframe): abre a aba certa e mostra só o cartão pedido. */
             prepararEmbed() {
-                const procurar = () => document.querySelector(`.wf-item[data-sec="${EMBED.sec}"][data-bid="${EMBED.bid}"]`);
+                const procurar = () => (EMBED.aba
+                    ? document.querySelector(`.wf-quadro .wf-item[data-sec="${EMBED.sec}"]`)?.closest('.wf-quadro')
+                    : document.querySelector(`.wf-item[data-sec="${EMBED.sec}"][data-bid="${EMBED.bid}"]`));
                 let tentativas = 0;
                 // cartão guardado numa pasta: abre a pasta dele para o cartão aparecer
                 const bl = (this.estado.blocos || []).find(x => x.id === EMBED.bid);
@@ -895,7 +939,12 @@
                 const t = setInterval(() => {
                     this.aba = EMBED.sec;
                     const alvo = procurar();
-                    if (alvo) { clearInterval(t); mostrarSoAlvo(alvo); return; }
+                    if (alvo) {
+                        clearInterval(t);
+                        mostrarSoAlvo(alvo);
+                        if (EMBED.aba) this.prepararAbaEmbed(alvo);
+                        return;
+                    }
                     if (++tentativas > 50) {
                         clearInterval(t);
                         const m = document.createElement('div');
@@ -905,12 +954,44 @@
                     }
                 }, 100);
             },
+            /** Aba inteira num cartão ativo: a tela é o retângulo que os cartões ocupam (sem a margem de cima e da esquerda). */
+            medirAbaEmbed() {
+                const janela = document.documentElement.clientWidth || 1088;
+                if (this.empilhado()) { this.ox = 0; this.col = this.larg = janela; return; }
+                this.col = 1088;
+                const r = this.cartoesDe(EMBED.sec).map(id => this.rect(EMBED.sec, id));
+                if (!r.length) { this.ox = 0; this.larg = janela; return; }
+                const esq = Math.min(...r.map(l => l.x)), dir = Math.max(...r.map(l => l.x + l.w));
+                this.ox = -esq;
+                this.larg = Math.max(janela, dir - esq);
+                this._topoEmbed = Math.min(...r.map(l => l.y));
+            },
+            prepararAbaEmbed(quadro) {
+                const ajustar = () => {
+                    if (this.arrastando) return;
+                    this.medirAbaEmbed();
+                    // setProperty com important: a página zera a margem do que está no caminho do cartão
+                    quadro.style.setProperty('margin-top', this.empilhado() ? '0' : -(this._topoEmbed || 0) + 'px', 'important');
+                    // no celular os cartões empilham e a altura muda: o cartão de fora acompanha (partials/bloco-vivo)
+                    try { if (window.frameElement) window.frameElement.style.setProperty('--alt', quadro.scrollHeight + 'px'); } catch { /* outra origem */ }
+                };
+                ajustar();
+                new ResizeObserver(ajustar).observe(quadro);
+                window.addEventListener('resize', ajustar);
+                this.$watch('arrastando', ajustar);
+                // um botão que levaria a outra aba não esvazia o cartão
+                this.$watch('aba', a => { if (a !== EMBED.sec) this.aba = EMBED.sec; });
+            },
             /** Endereço do cartão ativo de um bloco colado (só caminhos internos /areas/...). */
             urlVivo(b) {
                 const d = b.dados || {};
                 if (!/^\/areas\/[a-z]+$/.test(d.pagina || '') || !SEG.test(d.sec || '') || !SEG.test(d.bid || '')) return 'about:blank';
-                return `${d.pagina}?embed=${encodeURIComponent(d.sec + '/' + d.bid)}`;
+                return `${this.basePagina()}${d.pagina}?embed=${encodeURIComponent(d.sec + '/' + d.bid)}`;
             },
+            /** O que vem antes de /areas no endereço (o site pode ficar numa subpasta, como /work-flower). */
+            basePagina() { const i = location.pathname.indexOf('/areas/'); return i > 0 ? location.pathname.slice(0, i) : ''; },
+            /** O cartão ativo mostra a área de quem está logado: no workflow de outra pessoa ele não abre. */
+            vivoDeOutro() { return metaWF('wf-dono') !== ''; },
             empilhado() { return window.matchMedia('(max-width: 899px)').matches; },
             maiorZ() {
                 let z = 10;
@@ -941,16 +1022,16 @@
                 this.cartoesDe(sec).forEach(id => { const l = this.rect(sec, id); alt = Math.max(alt, l.y + l.h); });
                 return alt;
             },
-            alturaQuadro(sec) { return Math.max(360, this.alturaConteudo(sec) + 40); },
+            alturaQuadro(sec) { return EMBED && EMBED.aba ? this.alturaConteudo(sec) : Math.max(360, this.alturaConteudo(sec) + 40); },
             frente(sec, id) {
-                if (EMBED) return;
+                if (EMBED && !EMBED.aba) return;
                 this.atual = id; // último cartão clicado: é nele que agem os atalhos (excluir, duplicar, tela cheia…)
                 const l = this.rect(sec, id);
                 if ((l.z || 1) >= this.zTop) return;
                 this.entrada(sec, id).z = ++this.zTop;
             },
             arrastar(e, sec, id) {
-                if (EMBED) return;
+                if (EMBED && !EMBED.aba) return;
                 if (e.button !== 0 || this.empilhado()) return;
                 if (e.target.closest('button,input,select,textarea,label,a')) return;
                 e.preventDefault();
@@ -1024,7 +1105,7 @@
                 window.addEventListener('pointercancel', fim);
             },
             redimensionar(e, sec, id, minw, minh) {
-                if (EMBED) return;
+                if (EMBED && !EMBED.aba) return;
                 if (this.empilhado()) return;
                 const l = this.entrada(sec, id);
                 const larg = this.larg, ox = this.ox;
@@ -1692,7 +1773,7 @@
                     // importar/exportar Notion e Obsidian (public/js/notas.js)
                     ...(window.WFNotas ? window.WFNotas.menuQuadro(this, sec) : []),
                     this.pastaAberta(sec) ? { rotulo: 'Fechar a pasta', icone: '⤴', acao: () => this.fecharPasta(sec) } : null,
-                    this.podeMoverArea() && this.estado.blocos.some(b => b.secao === sec)
+                    this.podeMoverArea() && (this.estado.blocos.some(b => b.secao === sec) || Object.keys(PADRAO[sec] || {}).length > 0)
                         ? { rotulo: 'Mover os cartões desta aba para outra área…', icone: '⇄', acao: () => this.moverParaArea(sec, null) } : null,
                 ]);
             },

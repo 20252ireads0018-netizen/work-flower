@@ -37,6 +37,8 @@ class DiversoController extends Controller
     {
         $id = Compartilhar::dono($request, self::SLUG);
         $tarefas = Tarefa::daArea($id, self::SLUG)->get();
+        // cópias em tabela de quando uma área era levada para cá: viram o cartão ativo, com a forma original
+        rescue(fn () => \App\Support\FixosEmCartoes::consertarConta($id));
         $dados = static::dados($id);
         $area = Tarefa::AREAS[self::SLUG];
         if ($extra) {

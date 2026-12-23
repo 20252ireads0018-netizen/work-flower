@@ -4,7 +4,9 @@
     // ID do AdSense (ca-pub-XXXXXXXXXXXXXXXX). Vazio = nenhum anúncio é carregado.
     $adsenseClient = config('services.adsense.client');
     // visitantes e plano Gratuito, fora de login, pagamento, planos e admin (App\Support\Publicidade)
-    $comAnuncios = \App\Support\Publicidade::permitida();
+    // ?embed=aba/cartao: a página está dentro de um cartão ativo de outra (quadro.js): sem anúncio, música, avisos e lembretes repetidos
+    $wfEmbed = is_string(request()->query('embed')) && request()->query('embed') !== '';
+    $comAnuncios = ! $wfEmbed && \App\Support\Publicidade::permitida();
 
     $usuario = auth()->user();
     $prim    = $usuario?->cor_primaria  ?? User::COR_PRIMARIA_PADRAO;
@@ -67,7 +69,7 @@
     $wfAmb = null;
     $wfAmbUrls = [];
     $wfAmbExtra = [];
-    if ($usuario && $wfArea && in_array($wfArea, \App\Support\Ambiente::AREAS, true)) {
+    if (! $wfEmbed && $usuario && $wfArea && in_array($wfArea, \App\Support\Ambiente::AREAS, true)) {
         $wfAmbDono = (int) ($wfDono ?: $usuario->id);
         $wfAmb = \App\Support\Ambiente::paraPagina($wfAmbDono, $wfArea);
         $deQ = $wfDono ? '&de=' . (int) $wfDono : '';
@@ -424,7 +426,7 @@
         {{-- aviso discreto quando outra pessoa muda um workflow compartilhado em outra página (js/novidades.js) --}}
         <meta name="wf-novidades-url" content="{{ route('sincronia.novidades') }}">
         <meta name="wf-eu" content="{{ auth()->id() }}">
-        <script src="{{ asset('js/novidades.js') }}?v={{ @filemtime(public_path('js/novidades.js')) }}" defer></script>
+        @unless ($wfEmbed)<script src="{{ asset('js/novidades.js') }}?v={{ @filemtime(public_path('js/novidades.js')) }}" defer></script>@endunless
       @endauth
     @include('partials.workflows-transfer')
     {{-- Tailwind já gerado (public/css/tailwind.css, Tailwind 3.4 sem configuração, lendo as views e os JS).
@@ -856,7 +858,7 @@
     {{-- Promoção nova (admin em /admin/promocoes): aviso uma vez por pessoa, na primeira página depois que ela começou --}}
     @unless (request()->routeIs('promocoes.admin*', 'pix.*', 'assinar*'))
         @php $wfPromoAviso = \App\Models\Promocao::avisoPara(auth()->user()); @endphp
-        @if ($wfPromoAviso)
+        @if ($wfPromoAviso && ! $wfEmbed)
             @include('partials.aviso-promocao', ['promo' => $wfPromoAviso])
         @endif
     @endunless
@@ -2006,7 +2008,7 @@
         })();
     </script>
     {{-- lembretes do calendário (aviso do navegador em qualquer página): public/js/lembretes.js --}}
-    @if (\Illuminate\Support\Facades\Route::has('calendario.lembretes'))
+    @if (! $wfEmbed && \Illuminate\Support\Facades\Route::has('calendario.lembretes'))
         <script src="{{ asset('js/lembretes.js') }}?v={{ @filemtime(public_path('js/lembretes.js')) }}" defer
                 data-url="{{ route('calendario.lembretes') }}" data-painel="{{ route('painel') }}"></script>
     @endif
