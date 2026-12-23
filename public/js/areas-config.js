@@ -87,7 +87,7 @@
             destinosTudo() { return this.areas.filter(a => a.slug !== this.tudo.de); },
             acertarDestino() {
                 const d = this.destinosTudo();
-                if (!d.some(a => a.slug === this.tudo.para)) this.tudo.para = d[0]?.slug || '';
+                if (!d.some(a => a.slug === this.tudo.para)) this.tudo.para = (d.find(a => a.slug === 'diverso') || d[0])?.slug || ''; // o Diverso é o destino mais comum
             },
             async moverTudo() {
                 const de = this.areas.find(a => a.slug === this.tudo.de), para = this.areas.find(a => a.slug === this.tudo.para);
