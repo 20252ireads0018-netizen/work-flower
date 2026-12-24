@@ -43,4 +43,12 @@ class AbasGruposTest extends TestCase
                 ->assertSee(':data-aba="a.id"', false);
         }
     }
+
+    public function test_grupo_guarda_mais_de_60_abas(): void
+    {
+        $ids = array_map(fn ($i) => "a{$i}", range(1, 90));
+        $this->actingAs(User::factory()->create())
+            ->putJson('/preferencias', ['gruposAbas' => ['diverso' => [['id' => 'g1', 'nome' => 'Tudo', 'aberto' => true, 'abas' => $ids]]]])
+            ->assertOk()->assertJsonPath('preferencias.gruposAbas.diverso.0.abas', $ids);
+    }
 }

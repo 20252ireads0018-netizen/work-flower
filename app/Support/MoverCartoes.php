@@ -87,9 +87,6 @@ class MoverCartoes
     /** Aba principal do Diverso (guarda os cartões de tarefas; diverso.js, SEC). */
     public const SEC_DIVERSO = 'quadro';
 
-    /** Abas por área do Diverso (o Diverso e cada área criada); diverso.js usa o mesmo número. */
-    public const MAX_ABAS_GRUPO = 20;
-
     private const MAX_CHAVE = 60;
 
     private const FOLGA = 16;
@@ -280,7 +277,6 @@ class MoverCartoes
                     }
                     continue;
                 }
-                $m->conferirLimite($e, (string) $gPara, 1);
                 if ($gPara) $a->grupo = $gPara; else unset($a->grupo);
                 $movidos += count($m->blocosDaAba($e, $a->id));
                 $abasCriadas++;
@@ -319,7 +315,6 @@ class MoverCartoes
             $n++;
             if (! $apagar) {
                 unset($a->grupo);
-                $m->conferirLimite($e, '', 0);
                 $fica[] = $a;
                 continue;
             }
@@ -340,7 +335,6 @@ class MoverCartoes
     {
         [$sPara, $gPara] = $this->resolver($para);
         $E2 = $this->estado($sPara);
-        $this->conferirLimite($E2, (string) $gPara, 1);
         $nome = mb_substr(trim($nome), 0, 40) ?: 'Aba';
         do {
             $id = 'a' . strtolower(base_convert((string) (int) (microtime(true) * 1000), 10, 36)) . bin2hex(random_bytes(2));
@@ -402,17 +396,6 @@ class MoverCartoes
     private function blocosDaAba(object $e, string $aba): array
     {
         return array_values(array_filter($e->blocos, fn ($b) => ($b->secao ?? null) === $aba));
-    }
-
-    private function conferirLimite(object $e, string $grupo, int $novas): void
-    {
-        $n = 0;
-        foreach ($e->abas as $a) {
-            if (is_object($a) && $this->grupoDe($a) === $grupo) $n++;
-        }
-        if ($n + $novas > self::MAX_ABAS_GRUPO) {
-            throw self::falha('A área de destino chegou ao limite de ' . self::MAX_ABAS_GRUPO . ' abas. Exclua alguma ou escolha uma aba que já existe.');
-        }
     }
 
     private function moverAba(string $de, string $deAba, ?array $ids, string $para, ?string $paraAba, ?string $nomeNovo): array

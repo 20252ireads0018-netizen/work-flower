@@ -488,7 +488,7 @@
         },
         {
             t: 'Diverso', v: 'diverso', area: 'Diverso',
-            x: 'A área em branco: até 12 abas suas, cada uma um quadro.',
+            x: 'A área em branco: quantas abas você quiser, cada uma um quadro.',
             campos: [
                 ['Abas suas', 'Nome e ícone à escolha.'],
                 ['Mapa mental', 'Desenho livre e borracha.'],

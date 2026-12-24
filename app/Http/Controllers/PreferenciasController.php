@@ -125,7 +125,7 @@ class PreferenciasController extends Controller
                     if (! is_array($g) || ! is_string($g['id'] ?? null) || ! preg_match('/^[a-z0-9]{1,40}$/', $g['id']) || isset($lista[$g['id']])) continue;
                     $ids = [];
                     foreach (is_array($g['abas'] ?? null) ? $g['abas'] : [] as $id) {
-                        if (! is_string($id) || ! preg_match('/^[A-Za-z0-9._-]{1,60}$/', $id) || isset($usadas[$id]) || count($ids) >= 60) continue;
+                        if (! is_string($id) || ! preg_match('/^[A-Za-z0-9._-]{1,60}$/', $id) || isset($usadas[$id])) continue;
                         $usadas[$id] = true;
                         $ids[] = $id;
                     }

@@ -12,7 +12,6 @@
     const COR_OK = /^#[0-9a-fA-F]{6}$/;
     const MAX_TRACOS = 600;
     const SEC = 'quadro'; // primeira aba criada: é nela que ficam os cartões de tarefas
-    const MAX_ABAS = 20;  // máximo de abas por área (o Diverso e cada área criada; MoverCartoes::MAX_ABAS_GRUPO no servidor)
     const ICONE_PADRAO = 'pasta';
     // Tipos de bloco que não existem mais: blocos antigos desses tipos são apagados ao abrir a página.
     // (O "Documento" saiu desta lista: ele vem da Mente quando cartões ou a área são levados para cá; partials/documento-cartao.)
@@ -992,7 +991,7 @@
         return {
             ...Q.estadoUI(), ...motor, ...vivo,
             cfg, estado, imagens, tarefas: cfg.tarefas || [], aba: abasDaVista(estado, cfg)[0]?.id ?? null,
-            grupos: cfg.grupos || [], maxAbas: MAX_ABAS,
+            grupos: cfg.grupos || [],
             icones: listaIcones(), formAba: null,
             ui: {}, ultimo: null,
             paleta: PALETA,
@@ -1063,7 +1062,6 @@
                 this.trocarOrdemAba(id, a.id, e.clientX > r.left + r.width / 2);
             },
             abrirNovaAba() {
-                if (this.abasVisiveis().length >= MAX_ABAS) { this.aviso(`Limite de ${MAX_ABAS} abas. Exclua alguma para criar outra.`); return; }
                 this.menuBloco = false;
                 const ic = listaIcones();
                 this.formAba = { id: null, nome: '', icone: ic.length ? ic[this.abasVisiveis().length % ic.length] : ICONE_PADRAO, grupo: this.cfg.grupo || '' };
@@ -1090,8 +1088,6 @@
                         a.nome = String(f.nome || '').trim().slice(0, 40) || a.nome; a.icone = icone;
                         // trocar de área (Diverso ou uma área criada): a aba vai inteira, com os cartões e as imagens
                         if (a.id !== SEC && grupo !== this.grupoDe(a)) {
-                            const lotada = this.estado.abas.filter(x => x.id !== a.id && this.grupoDe(x) === grupo).length >= MAX_ABAS;
-                            if (lotada) { this.aviso(`${this.nomeGrupo(grupo)} já tem ${MAX_ABAS} abas. Exclua alguma antes de mover esta.`); return; }
                             if (grupo) a.grupo = grupo; else delete a.grupo;
                             if (!this.cfg.todas) {
                                 this.aba = this.abasVisiveis()[0]?.id ?? null;
@@ -1102,7 +1098,6 @@
                     this.formAba = null;
                     return;
                 }
-                if (this.abasVisiveis().length >= MAX_ABAS) { this.formAba = null; return; }
                 let n = this.abasVisiveis().length + 1;
                 const nome = String(f.nome || '').trim().slice(0, 40) || `Aba ${n}`;
                 // a primeira aba do Diverso guarda os cartões de tarefas (eles pertencem ao quadro "quadro")

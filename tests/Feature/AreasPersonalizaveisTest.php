@@ -574,6 +574,19 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame($antes, $this->estadoBruto(DiversoDado::class, $u->id));
     }
 
+    /** Não há limite de abas por área (até 24/12/2026 eram 20). */
+    public function test_levar_aba_para_area_com_mais_de_20_abas(): void
+    {
+        $u = User::factory()->create();
+        $this->corpoComCartoes($u);
+        $abas = [['id' => 'quadro', 'nome' => 'Geral', 'icone' => 'pin']];
+        for ($i = 1; $i < 70; $i++) $abas[] = ['id' => "a{$i}", 'nome' => "Aba {$i}", 'icone' => 'pasta'];
+        $this->gravar(DiversoDado::class, $u->id, 'estado', ['v' => 2, 'abas' => $abas, 'layout' => ['quadro' => []], 'blocos' => []]);
+
+        $this->actingAs($u)->postJson('/areas-config/mover', ['de' => 'corpo', 'aba' => 'treinos', 'para' => 'diverso'])->assertOk();
+        $this->assertCount(71, $this->estado(DiversoDado::class, $u->id)['abas']);
+    }
+
     public function test_destinos_e_mover_exigem_login(): void
     {
         $this->getJson('/areas-config/destinos')->assertUnauthorized();

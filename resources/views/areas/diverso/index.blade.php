@@ -388,7 +388,7 @@
             </div>
         </template>
 
-        <div class="flex flex-col items-center" x-show="abasVisiveis().length < maxAbas">
+        <div class="flex flex-col items-center">
             <button type="button" class="circ circ-nova" @click="abrirNovaAba()" title="Criar nova aba">
                 <span class="circ-bola">+</span>
                 <span class="circ-rotulo">Nova aba</span>
