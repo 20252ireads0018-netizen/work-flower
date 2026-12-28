@@ -203,7 +203,14 @@
             @media (min-width: 900px) { .wf-item:has(.wf-vivo-aba) > .wf-corpo { position: relative; } .wf-vivo-aba { position: absolute; inset: 0; } }
             .wf-vivo-aba .wf-vivo-rodape { display: none; }
             .wf-vivo-aba iframe { border-radius: 0; }
-            @media (max-width: 899px) { .wf-vivo-aba iframe { flex: none; height: var(--alt, 70vh); } }`;
+            @media (max-width: 899px) { .wf-vivo-aba iframe { flex: none; height: var(--alt, 70vh); } }
+            /* cartão fixo levado para outra aba (dados.fixo): o conteúdo ocupa o cartão todo, como na área de origem. A janela do
+               iframe tem a largura da página (e não a do cartão), para os tamanhos de tela valerem igual aos da origem */
+            .wf-item:has(.wf-vivo-fixo) > .wf-corpo { padding: 0; overflow: hidden; overflow: clip; }
+            .wf-vivo-fixo .wf-vivo-rodape { display: none; }
+            .wf-vivo-fixo iframe { border-radius: 0; flex: none; height: 100%; max-width: none; width: max(100%, 100vw); }
+            @media (min-width: 900px) { .wf-item:has(.wf-vivo-fixo) > .wf-corpo { position: relative; } .wf-vivo-fixo { position: absolute; inset: 0; overflow: hidden; overflow: clip; } }
+            @media (max-width: 899px) { .wf-vivo-fixo { height: auto; } .wf-vivo-fixo iframe { width: 100%; height: var(--alt, 40vh); } }`;
         document.head.appendChild(st);
     }
     if (EMBED) {
@@ -219,6 +226,13 @@
             .wf-alvo .wf-topo { cursor: default; }
             html.wf-embed-aba, html.wf-embed-aba body { overflow: auto !important; }
             .wf-quadro.wf-alvo-aba { margin: 0 !important; }
+            /* cartão fixo levado para outra aba: o topo, a moldura e o fundo são os do cartão de fora; aqui fica só o conteúdo */
+            html.wf-embed-fixo .wf-item.wf-alvo.wf-alvo { width: var(--vis, 100%) !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; }
+            html.wf-embed-fixo .wf-item.wf-alvo.wf-alvo::before { display: none !important; }
+            html.wf-embed-fixo .wf-alvo > .wf-topo { background: transparent !important; padding: .4rem .75rem; justify-content: flex-end; }
+            html.wf-embed-fixo .wf-alvo > .wf-topo > :is(h2, .mini-btn, .wf-cor), html.wf-embed-fixo .wf-alvo > .wf-topo.wf-so-titulo { display: none !important; }
+            html.wf-embed-fixo .doc-overlay { right: auto !important; width: var(--vis, 100%) !important; }
+            @media (max-width: 899px) { html.wf-embed-fixo .wf-item.wf-alvo.wf-alvo { position: static !important; height: auto !important; } }
             .wf-embed-vazio { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem;
                               text-align: center; font: 14px/1.4 sans-serif; color: #94a3b8; }`;
         document.head.appendChild(st);
@@ -239,6 +253,17 @@
         }
         document.documentElement.classList.remove('wf-embed-pendente');
     }
+
+    /* Cartões fixos que conversam entre si: levados para outra aba, cada um abre num iframe próprio e o que a pessoa escolhe
+       num deles (o treino em edição, o livro aberto, o filtro...) é avisado aos outros da mesma aba de origem. */
+    const JUNTOS = {
+        'corpo/treinos': ['tf'],
+        'mente/livros': ['leitor.id'],
+        'mente/notas': ['notaSel', 'nt', 'nq'],
+        'mente/faculdade': ['df'],
+        'carteira/invest': ['iv', 'sim.inicial', 'sim.mensal', 'sim.anos', 'sim.reinvestir', 'sim.alvo', 'sim.ativos'],
+        'negocios/negocios': ['fn'],
+    };
 
     const PALETA = ['#2f6fc7', '#2dd4bf', '#a78bfa', '#fb923c', '#f472b6', '#f2c230', '#94a3b8', '#4ade80'];
     const NOMES_COR = { '#2f6fc7': 'Azul', '#2dd4bf': 'Turquesa', '#a78bfa': 'Lilás', '#fb923c': 'Laranja', '#f472b6': 'Rosa', '#f2c230': 'Amarelo', '#94a3b8': 'Cinza', '#4ade80': 'Verde' };
@@ -947,6 +972,7 @@
                         clearInterval(t);
                         mostrarSoAlvo(alvo);
                         if (EMBED.aba) this.prepararAbaEmbed(alvo);
+                        else this.prepararCartaoEmbed(alvo);
                         return;
                     }
                     if (++tentativas > 50) {
@@ -957,6 +983,70 @@
                         document.documentElement.appendChild(m);
                     }
                 }, 100);
+            },
+            /** Um cartão só: encaixa no cartão de fora e se liga aos outros cartões da mesma aba (JUNTOS). */
+            prepararCartaoEmbed(alvo) {
+                // um botão que levaria a outra aba não esvazia o cartão
+                this.$watch('aba', a => { if (a !== EMBED.sec) this.aba = EMBED.sec; });
+                let fora = null;
+                try { fora = window.frameElement && window.frameElement.closest('.wf-vivo-fixo'); } catch { /* outra origem */ }
+                if (!fora) return;
+                document.documentElement.classList.add('wf-embed-fixo');
+                const topo = alvo.querySelector(':scope > .wf-topo');
+                if (topo && ![...topo.children].some(f => !f.matches('h2, .mini-btn, .wf-cor'))) topo.classList.add('wf-so-titulo');
+                const ajustar = () => {
+                    if (!window.frameElement) return;
+                    document.documentElement.style.setProperty('--vis', fora.clientWidth + 'px');
+                    // no celular os cartões empilham: o de fora fica da altura do conteúdo
+                    if (this.empilhado()) window.frameElement.style.setProperty('--alt', Math.max(80, Math.ceil(alvo.offsetHeight)) + 'px');
+                };
+                ajustar();
+                const ro = new ResizeObserver(ajustar);
+                ro.observe(fora); ro.observe(alvo);
+                this.ligarJuntos();
+            },
+            ligarJuntos() {
+                const area = (location.pathname.match(/\/areas\/([a-z]+)/) || [])[1], sala = area + '/' + EMBED.sec;
+                if (!window.BroadcastChannel) return;
+                let canal; try { canal = new BroadcastChannel('wf-juntos:' + this.cfg.url + ':' + sala); } catch { return; }
+                this._juntos = canal;
+                const chaves = JUNTOS[sala] || [], visto = {};
+                const ler = k => k.split('.').reduce((o, p) => (o == null ? o : o[p]), this);
+                const por = (k, v) => { const p = k.split('.'), u = p.pop(); p.reduce((o, x) => o[x], this)[u] = v; };
+                const txt = v => JSON.stringify(v === undefined ? null : v);
+                chaves.forEach(k => {
+                    visto[k] = txt(ler(k));
+                    this.$watch(() => txt(ler(k)), v => { if (v === visto[k]) return; visto[k] = v; this._mexeu = true; canal.postMessage({ k, v }); });
+                });
+                canal.onmessage = e => {
+                    const d = e.data || {};
+                    // um cartão que abriu depois (os de baixo carregam ao rolar) pergunta o que está escolhido
+                    if (d.pedir) { if (this._mexeu) chaves.forEach(k => canal.postMessage({ k, v: visto[k] })); return; }
+                    if (d.lista) { this.trocarListas(d.lista); return; }
+                    if (d.acao) { if (typeof this.aoAvisarJuntos === 'function') this.aoAvisarJuntos(d.acao, d.valor); return; }
+                    if (!chaves.includes(d.k) || typeof d.v !== 'string' || d.v === visto[d.k]) return;
+                    let v; try { v = JSON.parse(d.v); } catch { return; }
+                    visto[d.k] = d.v; this._mexeu = true;
+                    if (typeof this.aoReceberJuntos === 'function' && this.aoReceberJuntos(d.k, v)) return;
+                    por(d.k, v);
+                };
+                canal.postMessage({ pedir: true });
+                // tarefas: quem gravou manda a lista nova (os formulários data-ajax do layout trocam só a própria página)
+                document.addEventListener('wf-ajax-ok', e => canal.postMessage({ lista: e.detail }));
+            },
+            trocarListas(listas) {
+                document.querySelectorAll('[data-atualiza]').forEach(el => {
+                    const html = listas[el.dataset.atualiza];
+                    if (typeof html !== 'string') return;
+                    const novo = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-atualiza]');
+                    if (novo) el.replaceWith(novo);
+                });
+            },
+            /** Este cartão está sozinho num iframe e não é o `bid`? (o que só o outro sabe fazer vai para ele) */
+            pedirAoCartao(bid, acao, valor) {
+                if (!EMBED || EMBED.aba || EMBED.bid === bid || !this._juntos) return false;
+                this._juntos.postMessage({ acao, valor });
+                return true;
             },
             /** Aba inteira num cartão ativo: a tela é o retângulo que os cartões ocupam (sem a margem de cima e da esquerda). */
             medirAbaEmbed() {

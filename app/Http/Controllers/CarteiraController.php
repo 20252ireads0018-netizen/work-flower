@@ -22,6 +22,7 @@ class CarteiraController extends Controller
         $donoId = Compartilhar::dono($request, self::SLUG); // workflow compartilhado: dados do dono
         // abas retiradas (Trabalho e Mapa mental): os cartões delas vão para o Quadro livre antes de ler o estado
         \App\Support\AbasRetiradas::migrarConta(self::SLUG, $donoId);
+        rescue(fn () => \App\Support\FixosEmCartoes::separarConta(self::SLUG, $donoId));
 
         // as linhas do cartão Banco de dados (sqlz.*, PedacosBanco) ficam fora da página
         $dados = CarteiraDado::where('user_id', $donoId)->where('chave', 'not like', PedacosBanco::PREFIXO . '%')->pluck('valor', 'chave');

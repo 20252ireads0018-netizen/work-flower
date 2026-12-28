@@ -29,6 +29,7 @@ class NegociosController extends Controller
     {
         $donoId = Compartilhar::dono($request, self::SLUG);
         self::trazerDaCarteira($donoId);
+        rescue(fn () => \App\Support\FixosEmCartoes::separarConta(self::SLUG, $donoId));
 
         // as linhas do cartão Banco de dados (sqlz.*, PedacosBanco) ficam fora da página
         $dados = NegocioDado::where('user_id', $donoId)->where('chave', 'not like', PedacosBanco::PREFIXO . '%')->pluck('valor', 'chave');

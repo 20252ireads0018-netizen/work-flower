@@ -7,9 +7,12 @@ namespace App\Support;
  * para outra (MoverCartoes).
  *
  * Os cartões fixos só existem na página da própria área (corpo.js, mente.js, carteira.js). Para chegarem ao destino com
- * a forma original e funcionando, a aba vai como UM cartão ativo (tipo "vivo", bid = ABA): ele abre a aba de origem com
- * os cartões fixos dela, no mesmo lugar, com as mesmas cores e os mesmos dados (quadro.js, EMBED). É um cartão por aba,
- * e não um por cartão fixo, porque eles conversam entre si (editar um treino na lista abre o formulário ao lado).
+ * a forma original e funcionando, cada cartão fixo vai como um cartão ativo próprio (tipo "vivo", dados.fixo = true), no
+ * mesmo lugar, com as mesmas cores e os mesmos dados: assim dá para arrastar, redimensionar e organizar no destino.
+ * Os que conversam entre si (editar um treino na lista abre o formulário ao lado) se avisam pelo quadro.js (JUNTOS).
+ *
+ * De 23 a 28/12/2026 ia UM cartão por aba (bid = ABA) e os cartões ficavam presos dentro dele. separarConta() troca
+ * esses pelos cartões soltos ao abrir a área.
  *
  * De 20 a 23/12/2026 eles iam como cópia em tabelas, listas e textos (cartoes()). consertarConta() troca essas cópias
  * pelo cartão ativo; por isso a montagem das cópias continua aqui (é com ela que se sabe se a cópia foi editada).
@@ -26,11 +29,27 @@ class FixosEmCartoes
 
     private const DIAS = ['seg' => 'Seg', 'ter' => 'Ter', 'qua' => 'Qua', 'qui' => 'Qui', 'sex' => 'Sex', 'sab' => 'Sáb', 'dom' => 'Dom'];
 
-    /** "Cartão" que representa a aba inteira num cartão ativo (o mesmo nome em quadro.js). */
+    /** "Cartão" que representava a aba inteira num cartão ativo (o mesmo nome em quadro.js); ver separar(). */
     public const ABA = '_aba';
 
-    /** Altura do topo do cartão ativo + bordas. */
-    private const TOPO = 50;
+    /** Título de cada cartão fixo no destino. */
+    private const TITULOS = [
+        'tarefa-form' => 'Nova tarefa', 'tarefa-lista' => 'Tarefas',
+        'semana' => 'Semana', 'treino-form' => 'Novo treino', 'treino-lista' => 'Meus treinos', 'carga-nova' => 'Nova carga', 'carga-lista' => 'Exercícios e cargas',
+        'dieta-resumo' => 'Resumo do plano', 'dieta-plano' => 'Refeições', 'agua-hoje' => 'Água de hoje', 'agua-meta' => 'Meta e atalhos', 'agua-semana' => 'Últimos 7 dias',
+        'cal-registrar' => 'Registrar alimento', 'cal-resumo' => 'Resumo de hoje', 'cal-diario' => 'Diário de hoje', 'metas' => 'Metas',
+        'livro-lista' => 'Biblioteca', 'livro-leitor' => 'Leitor', 'livro-destaques' => 'Destaques e marcadores',
+        'est-novo' => 'Estudei hoje', 'est-cursos' => 'Cursos', 'est-revisar' => 'Para revisar', 'est-lista' => 'Conteúdos estudados',
+        'nota-lista' => 'Anotações', 'nota-editor' => 'Editor',
+        'fac-semana' => 'Semana', 'fac-disc-form' => 'Nova disciplina', 'fac-disc' => 'Disciplinas', 'fac-aval' => 'Provas e trabalhos',
+        'cart-resumo' => 'Visão geral', 'cart-contas' => 'Contas e bancos', 'cart-novo' => 'Novo lançamento', 'cart-cats' => 'Gastos por categoria',
+        'cart-relatorio' => 'Relatório de gastos', 'cart-portfolio' => 'Portfólio',
+        'inv-resumo' => 'Resultado dos investimentos', 'inv-novo' => 'Novo ativo', 'inv-lista' => 'Meus ativos', 'inv-radar' => 'Radar: oportunidades para acompanhar',
+        'inv-renda' => 'Renda passiva, indicadores e alocação', 'inv-filtro' => 'Filtro de ativos', 'inv-simulador' => 'Simulador', 'projetos' => 'Projetos',
+        'neg-negocios' => 'Meus negócios', 'neg-resumo' => 'Resumo do mês', 'neg-lanc' => 'Lançar venda ou custo', 'neg-caixa' => 'Fluxo de caixa',
+        'neg-dash' => 'Dashboard', 'neg-conexoes' => 'Marketplaces e tráfego', 'neg-api' => 'Conectar seu sistema', 'cli-lista' => 'Clientes',
+        'doc-lista' => 'Documentos', 'doc-editor' => 'Editor', 'doc-previa' => 'Prévia',
+    ];
 
     /** Posição padrão dos cartões fixos: a mesma de PADRAO em corpo.js, mente.js e carteira.js. [x, y, w, h] */
     public const PADRAO = [
@@ -90,32 +109,110 @@ class FixosEmCartoes
     }
 
     /**
-     * O cartão ativo de uma aba e o lugar dele, do tamanho que os cartões fixos ocupam: [bloco, retângulo], ou null se a
-     * aba não tem cartões fixos.
+     * Os cartões ativos de uma aba (um por cartão fixo) e o lugar de cada um, o mesmo da área de origem:
+     * lista de [bloco, retângulo], vazia se a aba não tem cartões fixos.
      *
-     * @return array{0:object,1:object}|null
+     * @return list<array{0:object,1:object}>
      */
-    public static function ativo(string $area, string $aba, string $titulo, object $e): ?array
+    public static function ativos(string $area, string $aba, object $e): array
     {
         $fixos = self::PADRAO[$area][$aba] ?? null;
-        if (! $fixos || ($area === 'carteira' && $aba === 'livre' && empty($e->projetos))) return null;
+        if (! $fixos || ($area === 'carteira' && $aba === 'livre' && empty($e->projetos))) return [];
         $lay = $e->layout->$aba ?? null;
-        $x0 = $y0 = INF;
-        $x1 = $y1 = -INF;
+        $saida = [];
         foreach ($fixos as $id => $p) {
-            $r = is_object($lay) && is_object($lay->$id ?? null) ? $lay->$id : null;
-            [$x, $y, $w, $h] = array_map(fn ($k, $i) => is_numeric($r?->$k ?? null) ? (float) $r->$k : (float) $p[$i], ['x', 'y', 'w', 'h'], [0, 1, 2, 3]);
-            $x0 = min($x0, $x);
-            $y0 = min($y0, $y);
-            $x1 = max($x1, $x + $w);
-            $y1 = max($y1, $y + $h);
+            // o retângulo guardado vai inteiro: leva junto a cor e o fundo do cartão
+            $r = is_object($lay) && is_object($lay->$id ?? null) ? clone $lay->$id : new \stdClass;
+            foreach (['x', 'y', 'w', 'h'] as $i => $k) $r->$k = (int) round(is_numeric($r->$k ?? null) ? (float) $r->$k : $p[$i]);
+            $r->z = is_numeric($r->z ?? null) ? $r->z : 1;
+            $saida[] = [
+                (object) ['id' => 'v' . substr(self::id(), 1), 'secao' => $aba, 'tipo' => 'vivo', 'titulo' => self::TITULOS[$id] ?? 'Cartão', 'links' => [],
+                    'dados' => (object) ['pagina' => '/areas/' . $area, 'sec' => $aba, 'bid' => $id, 'fixo' => true]],
+                $r,
+            ];
         }
 
-        return [
-            (object) ['id' => 'v' . substr(self::id(), 1), 'secao' => $aba, 'tipo' => 'vivo', 'titulo' => $titulo, 'links' => [],
-                'dados' => (object) ['pagina' => '/areas/' . $area, 'sec' => $aba, 'bid' => self::ABA]],
-            (object) ['x' => (int) round($x0), 'y' => 0, 'w' => (int) round($x1 - $x0) + 2, 'h' => (int) round($y1 - $y0) + self::TOPO, 'z' => 1],
-        ];
+        return $saida;
+    }
+
+    /** O bloco é um cartão ativo trazido por levar uma aba (e não um colado da biblioteca)? */
+    public static function veioDeAba(object $b): bool
+    {
+        return ($b->tipo ?? '') === 'vivo' && (! empty($b->dados->fixo) || ($b->dados->bid ?? '') === self::ABA);
+    }
+
+    /** Os dois cartões ativos mostram o mesmo cartão de origem? */
+    public static function mesmoAtivo(object $a, object $b): bool
+    {
+        foreach (['pagina', 'sec', 'bid'] as $k) {
+            if (($a->dados->$k ?? null) !== ($b->dados->$k ?? null)) return false;
+        }
+
+        return ($a->tipo ?? '') === 'vivo' && ($b->tipo ?? '') === 'vivo';
+    }
+
+    /**
+     * Troca os cartões "aba inteira" (bid = ABA) do estado pelos cartões soltos, no lugar em que apareciam.
+     * $origem(área) devolve o estado da área de origem. Devolve true se mudou algo.
+     */
+    public static function separar(object $e, callable $origem): bool
+    {
+        $mudou = false;
+        foreach (is_array($e->blocos ?? null) ? $e->blocos : [] as $b) {
+            if (! is_object($b) || ($b->tipo ?? '') !== 'vivo' || ($b->dados->bid ?? '') !== self::ABA) continue;
+            $area = substr((string) ($b->dados->pagina ?? ''), strlen('/areas/'));
+            $aba = (string) ($b->dados->sec ?? '');
+            if (! isset(self::PADRAO[$area][$aba])) continue;
+            $novos = self::ativos($area, $aba, $origem($area));
+            if (! $novos) continue;
+            $sec = (string) ($b->secao ?? '');
+            $x0 = min(array_map(fn ($n) => $n[1]->x, $novos));
+            $y0 = min(array_map(fn ($n) => $n[1]->y, $novos));
+            // o layout de agora e os guardados para os outros tamanhos de tela (estado.telas)
+            $layouts = array_filter([$e->layout ?? null, ...array_values(is_object($e->telas ?? null) ? get_object_vars($e->telas) : [])],
+                fn ($l) => is_object($l) && is_object($l->$sec ?? null));
+            $soltos = [];
+            foreach ($novos as [$n, $r]) {
+                foreach ($e->blocos as $x) if (is_object($x) && ($x->secao ?? '') === $sec && self::mesmoAtivo($x, $n)) continue 2;
+                $n->secao = $sec;
+                if (isset($b->pasta)) $n->pasta = $b->pasta;
+                foreach ($layouts as $l) {
+                    $de = is_object($l->$sec->{$b->id} ?? null) ? $l->$sec->{$b->id} : (object) ['x' => 0, 'y' => 0];
+                    $c = clone $r;
+                    $c->x = (int) round((float) ($de->x ?? 0) + $r->x - $x0);
+                    $c->y = (int) round((float) ($de->y ?? 0) + $r->y - $y0);
+                    $l->$sec->{$n->id} = $c;
+                }
+                $soltos[] = $n;
+            }
+            foreach ($layouts as $l) unset($l->$sec->{$b->id});
+            $i = array_search($b, $e->blocos, true);
+            array_splice($e->blocos, $i, 1, $soltos);
+            $mudou = true;
+        }
+
+        return $mudou;
+    }
+
+    /** separar() no estado guardado de uma área, chamado antes de abrir a página. Devolve true se gravou. */
+    public static function separarConta(string $area, int $dono): bool
+    {
+        [$classe, $prefixo] = Sincronia::armazenamento($area);
+        $linha = $classe::where('user_id', $dono)->where('chave', $prefixo . 'estado')->first();
+        // atalho: sem nenhum cartão "aba inteira" no texto, não decodifica o JSON
+        if (! $linha || ! is_string($linha->valor) || ! str_contains($linha->valor, '"' . self::ABA . '"')) return false;
+        $e = AbasRetiradas::decodificar($linha->valor);
+        if (! $e) return false;
+        $origem = function (string $a) use ($dono) {
+            [$c, $p] = Sincronia::armazenamento($a);
+
+            return AbasRetiradas::decodificar($c::where('user_id', $dono)->where('chave', $p . 'estado')->value('valor')) ?? new \stdClass;
+        };
+        if (! self::separar($e, $origem)) return false;
+
+        // só grava se ninguém gravou entre a leitura e agora (senão separa na próxima abertura)
+        return (bool) $classe::where('id', $linha->id)->where('valor', $linha->valor)
+            ->update(['valor' => AbasRetiradas::codificar($e), 'updated_at' => now()]);
     }
 
     /* ------------------------------------------------------------------ conserto das cópias antigas */
@@ -198,25 +295,36 @@ class FixosEmCartoes
                 else $ficam[] = $b;
             }
 
-            $ja = false;
-            foreach ($e->blocos as $b) {
-                if (is_object($b) && ($b->secao ?? null) === $sec && ($b->tipo ?? '') === 'vivo' && ($b->dados->pagina ?? '') === '/areas/' . $area
-                    && ($b->dados->sec ?? '') === $aba && ($b->dados->bid ?? '') === self::ABA) $ja = true;
-            }
+            // os cartões ativos que ainda não estão na aba (a "aba inteira" conta: separarConta() solta os cartões dela depois)
+            $novos = array_values(array_filter(self::ativos($area, $aba, $o), function ($n) use ($e, $sec) {
+                foreach ($e->blocos as $b) {
+                    if (is_object($b) && ($b->secao ?? null) === $sec && (self::mesmoAtivo($b, $n[0])
+                        || (self::veioDeAba($b) && $b->dados->bid === self::ABA && $b->dados->pagina === $n[0]->dados->pagina && $b->dados->sec === $n[0]->dados->sec))) return false;
+                }
+
+                return true;
+            }));
             foreach ($saem as $b) {
                 $guardar[] = ['bloco' => $b, 'lugar' => $lay->{$b->id} ?? null];
                 unset($lay->{$b->id});
             }
             $e->blocos = array_values(array_filter($e->blocos, fn ($b) => ! in_array($b, $saem, true)));
-            if (! $ja && ([$novo, $r] = self::ativo($area, $aba, MoverCartoes::ABAS[$area][$aba], $o))) {
-                $novo->secao = $sec;
-                $r->y = (int) round(is_finite($topo) ? $topo : 0);
-                // o que estava da primeira cópia para baixo desce a altura do cartão ativo
+            if ($novos) {
+                $inicio = (int) round(is_finite($topo) ? $topo : 0);
+                $x0 = min(array_map(fn ($n) => $n[1]->x, $novos));
+                $y0 = min(array_map(fn ($n) => $n[1]->y, $novos));
+                $alt = max(array_map(fn ($n) => $n[1]->y + $n[1]->h, $novos)) - $y0;
+                // o que estava da primeira cópia para baixo desce a altura dos cartões que entram
                 foreach (get_object_vars($lay) as $l) {
-                    if (is_object($l) && is_numeric($l->y ?? null) && is_numeric($l->h ?? null) && $l->y + $l->h > $r->y) $l->y += $r->h + 16;
+                    if (is_object($l) && is_numeric($l->y ?? null) && is_numeric($l->h ?? null) && $l->y + $l->h > $inicio) $l->y += $alt + 16;
                 }
-                $e->blocos[] = $novo;
-                $lay->{$novo->id} = $r;
+                foreach ($novos as [$novo, $r]) {
+                    $novo->secao = $sec;
+                    $r->x -= $x0;
+                    $r->y += $inicio - $y0;
+                    $e->blocos[] = $novo;
+                    $lay->{$novo->id} = $r;
+                }
             }
             // a cópia que fica ganha outro id: na próxima vez ela já é um cartão comum
             foreach ($ficam as $b) {

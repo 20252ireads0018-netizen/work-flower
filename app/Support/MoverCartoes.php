@@ -17,8 +17,8 @@ use Illuminate\Validation\ValidationException;
  *
  * - Só os dados da própria conta (nada de workflow de outra pessoa).
  * - Cartões fixos das áreas (Treinos, Contas, Livros...) não saem do lugar: são parte da página da área e continuam
- *   guardados lá mesmo com a área escondida. Quando a aba inteira é levada, o destino ganha um cartão ativo que mostra
- *   esses cartões com a forma original (FixosEmCartoes::ativo).
+ *   guardados lá mesmo com a área escondida. Quando a aba inteira é levada, o destino ganha um cartão ativo para cada um
+ *   deles, com a forma original (FixosEmCartoes::ativos).
  * - Tipos que nasceram numa área só e viajam (TIPOS_QUE_VIAJAM: "Documento" da Mente; "Banco de dados",
  *   "GitHub / VS Code" e "Tabletop" do Diverso) vão junto: a área de destino passa a mostrá-los (partials/documento-cartao;
  *   partials/tipos-diverso, só nas páginas que têm o tipo, ver tiposDoDiverso) e a criá-los no "+ Bloco"
@@ -144,8 +144,11 @@ class MoverCartoes
         }
         $e->layout = isset($e->layout) && is_object($e->layout) ? $e->layout : new \stdClass;
         $e->blocos = is_array($e->blocos ?? null) ? array_values(array_filter($e->blocos, fn ($b) => is_object($b) && isset($b->id))) : [];
+        $this->estados[$storage] = $e;
+        // cartões "aba inteira" de antes de 28/12/2026 viram os cartões soltos (a origem pode ser esta mesma conta em outra área)
+        FixosEmCartoes::separar($e, fn (string $area) => $this->estado($area));
 
-        return $this->estados[$storage] = $e;
+        return $e;
     }
 
     /** Nomes dos grupos válidos do Diverso (os ids das áreas criadas da conta). */
@@ -212,8 +215,8 @@ class MoverCartoes
     public static function mover(Request $request, User $u, string $de, string $deAba, ?array $ids, string $para, ?string $paraAba, ?string $nomeNovo = null): array
     {
         $m = new self($u);
-        // a aba inteira: os cartões fixos dela vão junto, como cartão ativo
-        $copiados = $ids === null ? $m->porAtivo($de, $deAba, $para, $m->abasDe($de)[$deAba] ?? 'Aba') : 0;
+        // a aba inteira: os cartões fixos dela vão junto, como cartões ativos
+        $copiados = $ids === null ? $m->porAtivos($de, $deAba, $para) : 0;
         $r = $m->moverAba($de, $deAba, $ids, $para, $paraAba, $nomeNovo);
         $r['movidos'] -= $copiados;
         $r['copiados'] = $copiados;
@@ -251,7 +254,7 @@ class MoverCartoes
             $daqui = $m->abasDe($de);
             $e->blocos = array_values(array_filter($e->blocos, function ($b) use ($e, $sDe, $sPara, $daqui) {
                 $sec = (string) ($b->secao ?? '');
-                if (($b->tipo ?? '') !== 'vivo' || ($b->dados->bid ?? '') !== FixosEmCartoes::ABA || ($b->dados->pagina ?? '') !== '/areas/' . $sPara) return true;
+                if (! FixosEmCartoes::veioDeAba($b) || ($b->dados->pagina ?? '') !== '/areas/' . $sPara) return true;
                 if ($sDe === 'diverso' && ! isset($daqui[$sec])) return true; // é de outra área criada
                 unset($e->layout->$sec->{$b->id});
 
@@ -348,10 +351,10 @@ class MoverCartoes
         return $id;
     }
 
-    /** Leva uma aba inteira (blocos e, se $fixos, o cartão ativo dos cartões fixos). null = não havia nada para levar. */
+    /** Leva uma aba inteira (blocos e, se $fixos, os cartões ativos dos cartões fixos). null = não havia nada para levar. */
     private function levarAba(string $de, string $aba, string $para, string $nome, bool $fixos): ?array
     {
-        $copiados = $fixos ? $this->porAtivo($de, $aba, $para, self::ABAS[$de][$aba] ?? $nome) : 0;
+        $copiados = $fixos ? $this->porAtivos($de, $aba, $para) : 0;
         if (! $this->blocosDaAba($this->estado($this->resolver($de)[0]), $aba)) return null;
         $r = $this->moverAba($de, $aba, null, $para, null, $nome);
         $r['movidos'] -= $copiados;
@@ -361,10 +364,10 @@ class MoverCartoes
     }
 
     /**
-     * Põe na aba de origem o cartão ativo dos cartões fixos dela (FixosEmCartoes::ativo), acima dos blocos, para ele ir
-     * junto quando a aba for movida. Não repete se o destino já tem esse cartão. Devolve quantos colocou (0 ou 1).
+     * Põe na aba de origem os cartões ativos dos cartões fixos dela (FixosEmCartoes::ativos), no lugar dos originais, para
+     * irem junto quando a aba for movida. Não repete os que o destino já tem. Devolve quantos colocou.
      */
-    private function porAtivo(string $de, string $aba, string $para, string $titulo): int
+    private function porAtivos(string $de, string $aba, string $para): int
     {
         [$sDe, $gDe] = $this->resolver($de);
         [$sPara] = $this->resolver($para);
@@ -372,25 +375,19 @@ class MoverCartoes
         // aba de tarefas sem nenhuma tarefa: não há o que mostrar
         if (in_array($aba, ['tarefas', self::SEC_DIVERSO], true) && ! Tarefa::daArea($this->dono, $sDe)->exists()) return 0;
         $E = $this->estado($sDe);
-        $novo = FixosEmCartoes::ativo($sDe, $aba, $titulo, $E);
-        if (! $novo) return 0;
-        [$b, $r] = $novo;
         $abasPara = $this->abasDe($para);
-        foreach ($this->estado($sPara)->blocos as $x) {
-            if (($x->tipo ?? '') === 'vivo' && isset($abasPara[(string) ($x->secao ?? '')]) && ($x->dados ?? null) == $b->dados) return 0;
-        }
+        $la = array_filter($this->estado($sPara)->blocos, fn ($x) => isset($abasPara[(string) ($x->secao ?? '')]));
         $lay = isset($E->layout->$aba) && is_object($E->layout->$aba) ? $E->layout->$aba : new \stdClass;
-        $topo = null;
-        foreach ($this->blocosDaAba($E, $aba) as $x) {
-            $y = $lay->{$x->id}->y ?? 0;
-            $topo = min($topo ?? INF, is_numeric($y) ? (float) $y : 0);
+        $n = 0;
+        foreach (FixosEmCartoes::ativos($sDe, $aba, $E) as [$b, $r]) {
+            foreach ($la as $x) if (FixosEmCartoes::mesmoAtivo($x, $b)) continue 2;
+            $E->blocos[] = $b;
+            $lay->{$b->id} = $r;
+            $n++;
         }
-        if ($topo !== null) $r->y = (int) round($topo - $r->h - self::FOLGA); // moverAba() acerta o topo da aba de destino
-        $E->blocos[] = $b;
-        $lay->{$b->id} = $r;
         $E->layout->$aba = $lay;
 
-        return 1;
+        return $n;
     }
 
     private function blocosDaAba(object $e, string $aba): array

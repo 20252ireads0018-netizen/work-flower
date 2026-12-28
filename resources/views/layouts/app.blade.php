@@ -1782,10 +1782,13 @@
         if (!resp.ok) throw new Error(resp.status);
 
         const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+        const lista = doc.querySelector('[data-atualiza="lista"]')?.outerHTML; // antes de o bloco sair de doc
         document.querySelectorAll('[data-atualiza]').forEach(el => {
             const novo = doc.querySelector(`[data-atualiza="${el.dataset.atualiza}"]`);
             if (novo) el.replaceWith(novo);
         });
+        // cartões da mesma aba abertos em outros iframes (quadro.js, ligarJuntos)
+        if (lista) document.dispatchEvent(new CustomEvent('wf-ajax-ok', { detail: { lista } }));
 
         if (form.hasAttribute('data-limpar') && form.isConnected) {
             form.reset();

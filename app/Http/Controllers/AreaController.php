@@ -21,6 +21,7 @@ class AreaController extends Controller
         $tarefas   = Tarefa::daArea($usuarioId, $area)->get();
         // abas retiradas (Mapa mental): os cartões delas vão para o Quadro livre antes de a página ler o estado
         \App\Support\AbasRetiradas::migrarConta($area, $usuarioId);
+        if (in_array($area, ['corpo', 'mente'], true)) rescue(fn () => \App\Support\FixosEmCartoes::separarConta($area, $usuarioId));
 
         $dados = [
             'slug'    => $area,

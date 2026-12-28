@@ -591,6 +591,7 @@
             </x-carteira.item>
 
             <x-carteira.item sec="'negocios'" bid="'neg-resumo'" titulo="Resumo do mês" :minw="360" :minh="150">
+                <p class="text-xs texto-2 mb-3 flex flex-wrap gap-x-2" x-show="neg() && temFiltro()" x-cloak><span x-text="'Filtro: ' + filtroTexto(neg())"></span><button type="button" class="link-prim" @click="limparFiltro()">Limpar</button></p>
                 <p x-show="!neg()" class="text-sm texto-2">Selecione ou crie um negócio.</p>
                 <template x-if="neg()">
                     <div x-data="{ get k() { return kpisNeg(neg()) } }" class="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -652,7 +653,34 @@
                 <template x-if="neg()">
                     <div x-data="{ get c() { return caixaNeg(neg()) } }" class="space-y-3">
                         <div class="wf-stat"><p class="text-xs texto-2">Saldo em caixa</p><p class="titulo text-2xl" :style="{ color: cor(c.saldo) }" x-text="brl(c.saldo)"></p></div>
-                        <p x-show="!c.itens.length" class="text-sm texto-2">Sem movimentações ainda.</p>
+                        {{-- filtros: valem também no Resumo e no Dashboard (carteira.js, movsFiltrados) --}}
+                        <div class="wf-stat space-y-2" role="group" aria-label="Filtros">
+                            <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))">
+                                <label class="text-xs texto-2">Dia<input type="date" class="campo" x-model="fn.dia" @change="if (fn.dia) fn.mes = ''"></label>
+                                <label class="text-xs texto-2">Mês<input type="month" class="campo" x-model="fn.mes" placeholder="AAAA-MM" pattern="[0-9]{4}-[0-9]{2}" @change="if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fn.mes)) fn.mes = ''; if (fn.mes) fn.dia = ''"></label>
+                                <label class="text-xs texto-2">Canal
+                                    <select class="campo" x-model="fn.canal">
+                                        <option value="">Todos</option>
+                                        <template x-for="k in canaisUsados(neg())" :key="k.id"><option :value="k.id" :selected="fn.canal === k.id" x-text="k.nome"></option></template>
+                                        <option value="-">Sem canal</option>
+                                    </select>
+                                </label>
+                                <div class="text-xs texto-2">Preço (R$)
+                                    <div class="flex gap-1">
+                                        <input type="number" min="0" step="0.01" class="campo min-w-0" x-model="fn.min" placeholder="de" aria-label="Preço mínimo">
+                                        <input type="number" min="0" step="0.01" class="campo min-w-0" x-model="fn.max" placeholder="até" aria-label="Preço máximo">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" x-show="temFiltro()">
+                                <span x-text="c.itens.length + (c.itens.length === 1 ? ' lançamento' : ' lançamentos')"></span>
+                                <span style="color:#4ade80" x-text="'+ ' + brl(c.entradas)"></span>
+                                <span style="color:#f87171" x-text="'− ' + brl(c.saidas)"></span>
+                                <span class="texto-2" x-show="fn.canal">Custos não têm canal e ficam de fora.</span>
+                                <button type="button" class="link-prim ml-auto" @click="limparFiltro()">Limpar filtros</button>
+                            </div>
+                        </div>
+                        <p x-show="!c.itens.length" class="text-sm texto-2" x-text="temFiltro() ? 'Nenhum lançamento com esse filtro.' : 'Sem movimentações ainda.'"></p>
                         <ul class="space-y-1.5">
                             <template x-for="m in c.itens" :key="m.id">
                                 <li class="wf-linha">
@@ -671,6 +699,7 @@
 
             <x-carteira.item sec="'negocios'" bid="'neg-dash'" titulo="Dashboard" :minw="320" :minh="240">
                 <x-slot name="acoes"><button type="button" class="btn-sec" x-show="neg()" @click="addGrafico()">+ Gráfico</button></x-slot>
+                <p class="text-xs texto-2 mb-3 flex flex-wrap gap-x-2" x-show="neg() && temFiltro()" x-cloak><span x-text="'Filtro: ' + filtroTexto(neg())"></span><button type="button" class="link-prim" @click="limparFiltro()">Limpar</button></p>
                 <p x-show="!neg()" class="text-sm texto-2">Selecione um negócio.</p>
                 <template x-if="neg()">
                     <div class="space-y-4">
@@ -682,7 +711,7 @@
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <select class="campo wf-link-sel" x-model="g.metrica"><option value="vendas">Vendas</option><option value="custos">Custos</option><option value="lucro">Lucro</option></select>
-                                    <select class="campo wf-link-sel" x-model="g.janela"><option value="7d">7 dias</option><option value="4s">4 semanas</option><option value="6m">6 meses</option></select>
+                                    <select class="campo wf-link-sel" x-model="g.janela" x-show="!fn.dia && !fn.mes"><option value="7d">7 dias</option><option value="4s">4 semanas</option><option value="6m">6 meses</option></select>
                                     <select class="campo wf-link-sel" x-model="g.estilo"><option value="barras">Barras</option><option value="linha">Linha</option></select>
                                 </div>
                                 <template x-if="g.estilo === 'barras'">

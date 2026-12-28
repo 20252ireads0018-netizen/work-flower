@@ -218,17 +218,17 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame(['id' => $aba, 'nome' => 'Treinos', 'icone' => 'pasta'], $d['abas'][1]);
         $movidos = array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === $aba));
         $this->assertSame(['p1', 'f1'], array_slice(array_column($movidos, 'id'), 0, 2));
-        // os cartões fixos da aba (Semana, Novo treino, Meus treinos) vão num cartão ativo, acima dos blocos
-        $this->assertCount(3, $movidos);
-        $this->assertSame(1, $r->json('copiados'));
-        $this->assertSame(['vivo', 'Treinos', ['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => '_aba']], [$movidos[2]['tipo'], $movidos[2]['titulo'], $movidos[2]['dados']]);
-        $V = $d['layout'][$aba][$movidos[2]['id']];
-        $this->assertSame(0, $V['y']);
+        // os cartões fixos da aba (Semana, Novo treino, Meus treinos) vão soltos, um cartão ativo para cada, no lugar de origem
+        $this->assertCount(5, $movidos);
+        $this->assertSame(3, $r->json('copiados'));
+        $this->assertSame(['Semana', 'Novo treino', 'Meus treinos'], array_column(array_slice($movidos, 2), 'titulo'));
+        $this->assertSame(['vivo', ['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => 'semana', 'fixo' => true]], [$movidos[2]['tipo'], $movidos[2]['dados']]);
         $this->assertSame('p1', $movidos[1]['pasta']);   // continua dentro da pasta
         $this->assertSame([], $movidos[1]['links']);     // vínculos eram do Corpo
         $L = $d['layout'][$aba];
-        $this->assertSame(['x' => 0, 'y' => $V['h'] + 16, 'w' => 400, 'h' => 300, 'cor' => '#2dd4bf'], $L['p1']);
-        $this->assertSame($V['h'] + 26, $L['f1']['y']);
+        $this->assertSame(['x' => 0, 'y' => 0, 'w' => 500, 'h' => 300, 'z' => 1], $L[$movidos[4]['id']]); // o lugar que a pessoa deu na origem
+        $this->assertSame(['x' => 0, 'y' => 320, 'w' => 400, 'h' => 300, 'cor' => '#2dd4bf'], $L['p1']);
+        $this->assertSame(330, $L['f1']['y']);
         $this->assertSame('"data:image/png;base64,FOTO"', DiversoDado::where('user_id', $u->id)->where('chave', 'img.f1')->value('valor'));
         $this->assertTrue(DiversoDado::where('user_id', $u->id)->where('chave', 'img.f1.camadas')->exists());
 
@@ -458,8 +458,8 @@ class AreasPersonalizaveisTest extends TestCase
         $this->assertSame(2, $d['v']);
         $this->assertSame(['Corpo · Treinos', 'Corpo · Quadro livre'], array_column($d['abas'], 'nome'));
         $this->assertSame([$x, $x], array_column($d['abas'], 'grupo'));
-        $this->assertSame(1, $r->json('copiados')); // a aba Treinos (cartões fixos) foi como cartão ativo
-        $this->assertCount(5, $d['blocos']);
+        $this->assertSame(3, $r->json('copiados')); // os 3 cartões fixos de Treinos foram como cartões ativos
+        $this->assertCount(7, $d['blocos']);
         $this->assertSame([], $this->estado(CorpoDado::class, $u->id)['blocos']);
         $this->assertTrue(AreasConta::lista($u->fresh())['corpo']['oculta']);
 
@@ -488,19 +488,19 @@ class AreasPersonalizaveisTest extends TestCase
 
         $r = $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'diverso'])->assertOk();
         $this->assertSame(0, $r->json('movidos'));
-        $this->assertSame(6, $r->json('copiados'));
+        $this->assertSame(14, $r->json('copiados'));
 
         $d = $this->estado(DiversoDado::class, $u->id);
         $this->assertSame(['Corpo · Treinos', 'Corpo · Cargas', 'Corpo · Dietas', 'Corpo · Água', 'Corpo · Calorias', 'Corpo · Metas'], array_column($d['abas'], 'nome'));
-        // nada de tabela: um cartão ativo por aba, do tamanho que os cartões fixos ocupam
+        // nada de tabela: um cartão ativo para cada cartão fixo, com o tamanho dele
         $this->assertSame(['vivo'], array_values(array_unique(array_column($d['blocos'], 'tipo'))));
-        $this->assertSame(['treinos', 'cargas', 'dietas', 'agua', 'calorias', 'metas'], array_map(fn ($b) => $b['dados']['sec'], $d['blocos']));
+        $this->assertSame(['treinos', 'cargas', 'dietas', 'agua', 'calorias', 'metas'], array_values(array_unique(array_map(fn ($b) => $b['dados']['sec'], $d['blocos']))));
         foreach ($d['blocos'] as $b) $this->assertArrayHasKey($b['id'], $d['layout'][$b['secao']]); // todos têm lugar no quadro
-        $this->assertSame(['x' => 0, 'y' => 0, 'w' => 1090, 'h' => 916, 'z' => 1], $d['layout'][$d['abas'][0]['id']][$d['blocos'][0]['id']]);
+        $this->assertSame(['x' => 0, 'y' => 0, 'w' => 1088, 'h' => 250, 'z' => 1], $d['layout'][$d['abas'][0]['id']][$d['blocos'][0]['id']]);
 
         // levar de novo não repete
         $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'diverso'])->assertOk()->assertJson(['copiados' => 0, 'abas' => 0]);
-        $this->assertCount(6, $this->estado(DiversoDado::class, $u->id)['blocos']);
+        $this->assertCount(14, $this->estado(DiversoDado::class, $u->id)['blocos']);
 
         // o original continua no Corpo
         $this->assertSame('Pernas', $this->estado(CorpoDado::class, $u->id)['treinos'][0]['nome']);
@@ -514,23 +514,23 @@ class AreasPersonalizaveisTest extends TestCase
         $this->gravar(CorpoDado::class, $u->id, 'mente.estado', ['layout' => [], 'livros' => [['id' => 'l1', 'titulo' => 'Duna']], 'blocos' => [['id' => 'n1', 'secao' => 'notas', 'tipo' => 'texto', 'titulo' => 'N']]]);
         $this->gravar(\App\Models\NegocioDado::class, $u->id, 'estado', ['layout' => [], 'blocos' => [], 'negocios' => [['id' => 'g1', 'nome' => 'Loja']], 'clientes' => [['id' => 'c1', 'nome' => 'Ana']]]);
         \App\Models\Tarefa::create(['user_id' => $u->id, 'area' => 'mente', 'titulo' => 'Ler']);
-        $vivos = fn (array $e) => array_values(array_map(fn ($b) => $b['dados']['pagina'] . '/' . $b['dados']['sec'], array_filter($e['blocos'], fn ($b) => $b['tipo'] === 'vivo')));
+        $vivos = fn (array $e) => array_values(array_unique(array_map(fn ($b) => $b['dados']['pagina'] . '/' . $b['dados']['sec'], array_filter($e['blocos'], fn ($b) => $b['tipo'] === 'vivo'))));
 
         // Corpo → Mente: tudo no Quadro livre, uma aba embaixo da outra
-        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'mente'])->assertOk()->assertJson(['movidos' => 4, 'copiados' => 1]);
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'corpo', 'para' => 'mente'])->assertOk()->assertJson(['movidos' => 4, 'copiados' => 3]);
         $m = $this->estado(CorpoDado::class, $u->id, 'mente.estado');
         $this->assertSame(['/areas/corpo/treinos'], $vivos($m));
         $this->assertSame(['livre'], array_values(array_unique(array_column(array_slice($m['blocos'], 1), 'secao'))));
         $this->assertSame('"data:image/png;base64,FOTO"', CorpoDado::where('user_id', $u->id)->where('chave', 'mente.img.f1')->value('valor'));
 
         // Mente → Corpo: os livros e as tarefas vão; o cartão ativo do Corpo não volta (os cartões de verdade estão lá)
-        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'mente', 'para' => 'corpo'])->assertOk()->assertJson(['movidos' => 5, 'copiados' => 2]);
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'mente', 'para' => 'corpo'])->assertOk()->assertJson(['movidos' => 5, 'copiados' => 5]);
         $this->assertSame(['/areas/mente/tarefas', '/areas/mente/livros'], $vivos($this->estado(CorpoDado::class, $u->id)));
         $this->assertSame([], $this->estado(CorpoDado::class, $u->id, 'mente.estado')['blocos']);
 
         // Negócios → Diverso e Diverso → Carteira
-        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'negocios', 'para' => 'diverso'])->assertOk()->assertJson(['copiados' => 2, 'abas' => 2]);
-        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'diverso', 'para' => 'carteira'])->assertOk()->assertJson(['movidos' => 2]);
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'negocios', 'para' => 'diverso'])->assertOk()->assertJson(['copiados' => 8, 'abas' => 2]);
+        $this->actingAs($u)->postJson('/areas-config/mover-tudo', ['de' => 'diverso', 'para' => 'carteira'])->assertOk()->assertJson(['movidos' => 8]);
         $this->assertSame(['/areas/negocios/negocios', '/areas/negocios/clientes'], $vivos($this->estado(CarteiraDado::class, $u->id)));
 
         foreach (['corpo', 'mente', 'carteira', 'negocios', 'diverso'] as $a) $this->actingAs($u->fresh())->get('/areas/' . $a)->assertOk();
@@ -559,12 +559,12 @@ class AreasPersonalizaveisTest extends TestCase
         $d = $this->estado(DiversoDado::class, $u->id);
         $por = fn (string $aba) => array_values(array_filter($d['blocos'], fn ($b) => $b['secao'] === $aba));
 
-        $this->assertSame(['tabela', 'vivo'], array_column($por('a1'), 'tipo')); // a tabela da pessoa fica; a cópia igual à origem sai
+        $this->assertSame(['tabela', 'vivo', 'vivo', 'vivo'], array_column($por('a1'), 'tipo')); // a tabela da pessoa fica; a cópia igual à origem sai
         $vivo = $por('a1')[1];
-        $this->assertSame(['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => '_aba'], $vivo['dados']);
+        $this->assertSame(['pagina' => '/areas/corpo', 'sec' => 'treinos', 'bid' => 'semana', 'fixo' => true], $vivo['dados']);
         $this->assertSame(0, $d['layout']['a1'][$vivo['id']]['y']);
         $this->assertGreaterThanOrEqual($d['layout']['a1'][$vivo['id']]['h'], $d['layout']['a1']['meu']['y']); // nada fica por baixo
-        $this->assertSame(['tabela', 'vivo'], array_column($por('a2'), 'tipo')); // a cópia editada fica
+        $this->assertSame(['tabela', 'vivo', 'vivo', 'vivo'], array_column($por('a2'), 'tipo')); // a cópia editada fica
         $this->assertSame('anotei à mão', $por('a2')[0]['dados']['linhas'][0][0]);
         $this->assertCount(1, Storage::disk('local')->allFiles('areas-copias'));
 
@@ -572,6 +572,34 @@ class AreasPersonalizaveisTest extends TestCase
         $antes = $this->estadoBruto(DiversoDado::class, $u->id);
         $this->actingAs($u)->get('/areas/diverso')->assertOk();
         $this->assertSame($antes, $this->estadoBruto(DiversoDado::class, $u->id));
+    }
+
+    /** De 23 a 28/12/2026 a aba levada vinha num cartão só: ao abrir, os cartões ficam soltos, no lugar em que apareciam. */
+    public function test_aba_num_cartao_so_vira_cartoes_soltos_ao_abrir(): void
+    {
+        $u = User::factory()->create();
+        $this->gravar(\App\Models\NegocioDado::class, $u->id, 'estado', ['blocos' => [], 'negocios' => [['id' => 'g1', 'nome' => 'Loja']],
+            'layout' => ['negocios' => ['neg-caixa' => ['x' => 0, 'y' => 506, 'w' => 600, 'h' => 500, 'z' => 3, 'cor' => '#2dd4bf']]]]);
+        $aba = fn (string $id, string $sec) => ['id' => $id, 'secao' => $sec, 'tipo' => 'vivo', 'titulo' => 'Negócios', 'links' => [], 'dados' => ['pagina' => '/areas/negocios', 'sec' => 'negocios', 'bid' => '_aba']];
+        $lugar = ['x' => 40, 'y' => 100, 'w' => 1090, 'h' => 2048, 'z' => 1];
+        $this->gravar(DiversoDado::class, $u->id, 'estado', ['v' => 2, 'abas' => [['id' => 'a1', 'nome' => 'Negócios', 'icone' => 'pasta']],
+            'layout' => ['a1' => ['v1' => $lugar]], 'telas' => ['grande' => ['a1' => ['v1' => $lugar]]], 'blocos' => [$aba('v1', 'a1')]]);
+        $this->gravar(\App\Models\CarteiraDado::class, $u->id, 'estado', ['layout' => ['livre' => ['v2' => $lugar]], 'blocos' => [$aba('v2', 'livre')]]);
+
+        foreach (['diverso' => DiversoDado::class, 'carteira' => \App\Models\CarteiraDado::class] as $area => $classe) {
+            $this->actingAs($u)->get('/areas/' . $area)->assertOk();
+            $d = $this->estado($classe, $u->id);
+            $por = array_column(array_map(fn ($b) => ['bid' => $b['dados']['bid']] + $b, $d['blocos']), null, 'bid');
+            $this->assertSame(['neg-negocios', 'neg-resumo', 'neg-lanc', 'neg-caixa', 'neg-dash', 'neg-conexoes', 'neg-api'], array_keys($por));
+            $sec = $area === 'diverso' ? 'a1' : 'livre';
+            $this->assertCount(7, $d['layout'][$sec]); // o lugar do cartão antigo saiu
+            $this->assertEquals(['x' => 40, 'y' => 606, 'w' => 600, 'h' => 500, 'z' => 3, 'cor' => '#2dd4bf'], $d['layout'][$sec][$por['neg-caixa']['id']]);
+            if ($area === 'diverso') $this->assertSame($d['layout'], $d['telas']['grande']);
+
+            $antes = $this->estadoBruto($classe, $u->id);
+            $this->actingAs($u)->get('/areas/' . $area)->assertOk();
+            $this->assertSame($antes, $this->estadoBruto($classe, $u->id));
+        }
     }
 
     /** Não há limite de abas por área (até 24/12/2026 eram 20). */

@@ -39,6 +39,8 @@ class DiversoController extends Controller
         $tarefas = Tarefa::daArea($id, self::SLUG)->get();
         // cópias em tabela de quando uma área era levada para cá: viram o cartão ativo, com a forma original
         rescue(fn () => \App\Support\FixosEmCartoes::consertarConta($id));
+        // abas levadas para cá num cartão só: os cartões ficam soltos no quadro
+        rescue(fn () => \App\Support\FixosEmCartoes::separarConta(self::SLUG, $id));
         $dados = static::dados($id);
         $area = Tarefa::AREAS[self::SLUG];
         if ($extra) {

@@ -13,6 +13,7 @@
     const brl = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const mesIni = () => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth(), 1)); };
     const somaDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+    const filtroVazio = () => ({ dia: '', mes: '', canal: '', min: '', max: '' });
     const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
     const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -260,6 +261,9 @@
                   form: { phone_number_id: '', waba_id: '', access_token: '', app_secret: '', verify_token: '' }, salvando: false, erroCfg: '', okCfg: '',
                   conversa: null, msgs: [], erro: '', enviando: false, modelos: null, erroModelos: '', modelo: '', params: [] },
 
+            // filtros de Negócios (dia ou mês, canal e valor): valem no resumo, no fluxo de caixa e no dashboard
+            fn: filtroVazio(),
+
             // "Conectar seu sistema" (NegociosApiController): a chave só aparece logo depois de gerada
             api: { carregado: false, ligado: false, chave: '', base: '', ling: 'curl', ocupado: false, erro: '', ok: '' },
 
@@ -278,6 +282,7 @@
                 this.zTop = this.maiorZ();
                 this.ln.conta = this.estado.contas[0]?.id || '';
                 this.$watch('estado', () => this.agendar());
+                this.$watch('estado.negAtivo', () => { this.fn.canal = ''; }); // os canais são de cada negócio
                 this.initQuadro();
                 this.zapIniciar();
 
@@ -789,24 +794,64 @@
             },
             /* Vendas do negócio + pedidos pagos da loja (quando o negócio soma a loja). */
             vendasDe(n) { return n ? (n.comLoja ? [...n.vendas, ...this.lojaVendas] : n.vendas) : []; },
+            /* ---------- filtros ---------- */
+            /** Canais que aparecem nas vendas do negócio (maiúsculas e acentos não separam o mesmo canal). */
+            canaisUsados(n) {
+                const m = new Map();
+                this.vendasDe(n).forEach(v => { const c = (v.canal || '').trim(); if (c && !m.has(norm(c))) m.set(norm(c), c); });
+                return [...m.entries()].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+            },
+            temFiltro() { const f = this.fn; return !!(f.dia || f.mes || f.canal || f.min !== '' || f.max !== ''); },
+            limparFiltro() { this.fn = filtroVazio(); },
+            filtroTexto(n) {
+                const f = this.fn, p = [];
+                if (f.dia) p.push(f.dia.split('-').reverse().join('/'));
+                if (f.mes) p.push(MESES[+f.mes.slice(5, 7) - 1] + '/' + f.mes.slice(0, 4));
+                if (f.canal) p.push(f.canal === '-' ? 'Sem canal' : (this.canaisUsados(n).find(c => c.id === f.canal)?.nome || ''));
+                if (f.min !== '' && f.max !== '') p.push(brl(num(f.min)) + ' a ' + brl(num(f.max)));
+                else if (f.min !== '') p.push('a partir de ' + brl(num(f.min)));
+                else if (f.max !== '') p.push('até ' + brl(num(f.max)));
+                return p.filter(Boolean).join(' · ');
+            },
+            passaData(x) { const f = this.fn; return f.dia ? x.d === f.dia : f.mes ? String(x.d).startsWith(f.mes) : true; },
+            passaValor(x) { const f = this.fn, v = num(x.valor); return (f.min === '' || v >= num(f.min)) && (f.max === '' || v <= num(f.max)); },
+            /** Vendas e custos que passam no filtro. Custo não tem canal: com um canal escolhido, só as vendas entram. */
+            movsFiltrados(n) {
+                if (!n) return { vendas: [], custos: [] };
+                const c = this.fn.canal;
+                return {
+                    vendas: this.vendasDe(n).filter(x => this.passaData(x) && this.passaValor(x) && (!c || norm(x.canal || '').trim() === (c === '-' ? '' : c))),
+                    custos: c ? [] : n.custos.filter(x => this.passaData(x) && this.passaValor(x)),
+                };
+            },
             kpisNeg(n) {
                 if (!n) return { vendas: 0, custos: 0, cmv: 0, lucro: 0, margem: 0, ticket: 0, qtd: 0 };
-                const ini = mesIni();
-                const v = this.vendasDe(n).filter(x => x.d >= ini), c = n.custos.filter(x => x.d >= ini);
+                const m = this.movsFiltrados(n), ini = this.fn.dia || this.fn.mes ? '' : mesIni(); // sem dia nem mês: o mês atual
+                const v = m.vendas.filter(x => x.d >= ini), c = m.custos.filter(x => x.d >= ini);
                 const vendas = v.reduce((s, x) => s + num(x.valor), 0);
                 const cmv = v.reduce((s, x) => s + num(x.custo), 0); // custo dos produtos vendidos (do catálogo)
                 const custos = c.reduce((s, x) => s + num(x.valor), 0) + cmv;
                 return { vendas, custos, cmv, lucro: vendas - custos, margem: vendas > 0 ? (vendas - custos) / vendas * 100 : 0, ticket: v.length ? vendas / v.length : 0, qtd: v.length };
             },
+            /** Fluxo de caixa: o saldo é sempre o real (de tudo); o filtro escolhe quais lançamentos aparecem e soma só eles. */
             caixaNeg(n) {
-                if (!n) return { itens: [], saldo: 0 };
+                if (!n) return { itens: [], saldo: 0, entradas: 0, saidas: 0 };
+                const m = this.movsFiltrados(n), passa = new Set([...m.vendas, ...m.custos].map(x => x.id));
                 const l = [
                     ...this.vendasDe(n).map(v => ({ id: v.id, d: v.d, desc: v.item + (v.canal ? ' · ' + v.canal : ''), v: num(v.valor), tipo: 'venda', loja: String(v.id).startsWith('lj') })),
                     ...n.custos.map(c => ({ id: c.id, d: c.d, desc: c.nome + (c.cat ? ' · ' + c.cat : ''), v: -num(c.valor), tipo: 'custo' })),
                 ].sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
                 let s = 0;
                 l.forEach(x => { s += x.v; x.saldo = s; });
-                return { itens: l.reverse(), saldo: s };
+                const itens = l.reverse().filter(x => passa.has(x.id));
+                return { itens, saldo: s, entradas: itens.reduce((t, x) => t + Math.max(x.v, 0), 0), saidas: itens.reduce((t, x) => t - Math.min(x.v, 0), 0) };
+            },
+            /** Colunas do gráfico quando há dia ou mês no filtro: o próprio dia, ou cada dia do mês. */
+            baldesFiltro() {
+                const f = this.fn;
+                if (f.dia) return [{ a: f.dia, b: f.dia, l: dataBR(f.dia) }];
+                const [a, m] = f.mes.split('-').map(Number), n = new Date(a, m, 0).getDate();
+                return Array.from({ length: n }, (_, i) => { const d = f.mes + '-' + String(i + 1).padStart(2, '0'); return { a: d, b: d, l: i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : '' }; });
             },
             baldes(j) {
                 const out = [], h = new Date();
@@ -829,9 +874,9 @@
             serieGrafico(n, g) {
                 if (!n) return { itens: [], pontos: '', total: 0 };
                 const soma = (arr, a, b, campo = 'valor') => arr.filter(x => x.d >= a && x.d <= b).reduce((s, x) => s + num(x[campo]), 0);
-                const vendas = this.vendasDe(n);
-                const itens = this.baldes(g.janela).map(k => {
-                    const custos = soma(n.custos, k.a, k.b) + soma(vendas, k.a, k.b, 'custo');
+                const { vendas, custos: gastos } = this.movsFiltrados(n);
+                const itens = (this.fn.dia || this.fn.mes ? this.baldesFiltro() : this.baldes(g.janela)).map(k => {
+                    const custos = soma(gastos, k.a, k.b) + soma(vendas, k.a, k.b, 'custo');
                     const v = g.metrica === 'vendas' ? soma(vendas, k.a, k.b)
                         : g.metrica === 'custos' ? custos
                         : soma(vendas, k.a, k.b) - custos;
@@ -840,7 +885,7 @@
                 const max = Math.max(...itens.map(i => Math.abs(i.v)), 1);
                 itens.forEach(i => { i.h = Math.round(Math.abs(i.v) / max * 100); i.neg = i.v < 0; });
                 const vs = itens.map(i => i.v), mn = Math.min(...vs), span = (Math.max(...vs) - mn) || 1;
-                const pontos = itens.map((i, k) => `${(k / (itens.length - 1) * 100).toFixed(1)},${(36 - ((i.v - mn) / span) * 32).toFixed(1)}`).join(' ');
+                const pontos = (itens.length > 1 ? itens : [...itens, ...itens]).map((i, k, l) => `${(k / (l.length - 1) * 100).toFixed(1)},${(36 - ((i.v - mn) / span) * 32).toFixed(1)}`).join(' ');
                 return { itens, pontos, total: vs.reduce((a, b) => a + b, 0) };
             },
             addGrafico() {

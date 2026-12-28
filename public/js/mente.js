@@ -296,9 +296,21 @@
                 const i = this.estado.livros.findIndex(x => x.id === l.id);
                 if (i >= 0) this.estado.livros.splice(i, 1);
             },
+            /* cartões da aba abertos cada um no seu iframe (quadro.js, ligarJuntos) */
+            aoAvisarJuntos(acao, v) {
+                if (acao === 'pagina' && window.WFQuadro.EMBED?.bid === 'livro-leitor' && pdfDoc && v) this.irPagina(num(v.pg) || 1, num(v.y));
+            },
+            aoReceberJuntos(k, id) {
+                if (k !== 'leitor.id' || window.WFQuadro.EMBED?.bid !== 'livro-leitor' || !id) return false;
+                // um livro (ou PDF) recém-enviado chega ao estado deste cartão logo depois
+                const abrir = n => { const l = this.livroPorId(id); if (l && (l.pdf || n > 8)) this.abrirLivro(l); else if (n <= 8) setTimeout(() => abrir(n + 1), 250); };
+                abrir(0);
+                return true;
+            },
             async abrirLivro(l) {
                 this.ir('livros');
                 const lt = this.leitor;
+                if (window.WFQuadro.EMBED && window.WFQuadro.EMBED.bid !== 'livro-leitor' && this._juntos) { lt.id = l.id; return; } // o cartão Leitor abre
                 lt.id = l.id; lt.erro = ''; lt.total = 0; pdfDoc = null;
                 this.limparPaginas();
                 lt.pg = Math.max(1, l.atual || 1);
@@ -613,7 +625,7 @@
             destPg() { return this.destDe(this.leitor.pg); },
             destDe(n) { return (this.livroAtual()?.destaques || []).filter(d => d.pg === n && d.rects?.length); },
             destaquesOrdenados(l) { return [...(l?.destaques || [])].sort((a, b) => a.pg - b.pg); },
-            irDestaque(d) { if (pdfDoc) this.irPagina(d.pg, d.rects?.[0]?.y || 0); },
+            irDestaque(d) { if (this.pedirAoCartao('livro-leitor', 'pagina', { pg: d.pg, y: d.rects?.[0]?.y || 0 })) return; if (pdfDoc) this.irPagina(d.pg, d.rects?.[0]?.y || 0); },
             remDestaque(l, id) { const i = l.destaques.findIndex(x => x.id === id); if (i >= 0) l.destaques.splice(i, 1); },
             addTrecho() {
                 const l = this.livroAtual(), f = this.dm;
