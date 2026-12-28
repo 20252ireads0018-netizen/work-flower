@@ -57,6 +57,8 @@
         return [
             `${sel}{background:transparent!important;isolation:isolate;${f.vidro ? 'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);' : ''}}`,
             `${sel}::before{content:"";position:absolute;${blur}z-index:-1;pointer-events:none;background:${fundo};opacity:${op};border-radius:inherit}`,
+            // celular: os cartões empilhados são "static" e o ::before se esticava pela aba inteira, tapando os cartões de cima
+            `@media (max-width:899px){${sel}:not(.wf-fs){position:relative;inset:auto;z-index:auto!important}}`,
             // o topo e o corpo ficam translúcidos para o fundo aparecer
             `${sel}>.wf-topo{background:color-mix(in srgb,var(--superficie-2) ${Math.min(55, f.opac)}%,transparent)!important}`,
             // mapas mentais e diagramas: as formas deixam o fundo do cartão aparecer em vez de caixas cinza opacas
