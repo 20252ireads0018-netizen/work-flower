@@ -2044,6 +2044,8 @@
     <script src="{{ asset('js/baixar-imagem.js') }}?v={{ @filemtime(public_path('js/baixar-imagem.js')) }}" data-url="{{ route('fundo.baixar') }}"></script>
     {{-- GIFs grandes (até 25 MB) dos fundos e dos cartões: envio em pedaços (public/js/midia.js) --}}
     <script src="{{ asset('js/midia.js') }}?v={{ @filemtime(public_path('js/midia.js')) }}" data-url="{{ url('/midia') }}"></script>
+    {{-- celular: fundos desfocados prontos, sem filtro ao rolar: public/js/fundo-leve.js (antes do fundo-cartao.js) --}}
+    <script src="{{ asset('js/fundo-leve.js') }}?v={{ @filemtime(public_path('js/fundo-leve.js')) }}"></script>
     {{-- fundo próprio de cada cartão (cor, transparência, imagem ou GIF): public/js/fundo-cartao.js --}}
     <script src="{{ asset('js/fundo-cartao.js') }}?v={{ @filemtime(public_path('js/fundo-cartao.js')) }}"></script>
     {{-- tela "Áreas" e "Mover para outra área" dos cartões (public/js/areas-config.js e mover-area.js) --}}

@@ -217,6 +217,12 @@
 
     /* cartão com mapa mental ou diagrama: translúcido, para o fundo da área aparecer (o "Fundo do cartão" próprio continua valendo por cima) */
     .wf-item:has(.wf-dd) { background: color-mix(in srgb, var(--superficie) 42%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    /* celular: cada camada extra gasta memória de vídeo; quando ela acaba, cartões e fundo somem ao rolar até redesenhar */
+    @media (max-width: 899px), (pointer: coarse) {
+        .wf-item:has(.wf-dd), .wf-dd .wf-mapa-col { -webkit-backdrop-filter: none; backdrop-filter: none; }
+        /* will-change aqui criava, por mapa, uma camada da altura da página inteira para tudo o que vem depois dele */
+        .wf-dd-topo { will-change: auto; }
+    }
     .wf-item:has(.wf-dd) > .wf-topo { background: color-mix(in srgb, var(--superficie-2) 55%, transparent); }
     .wf-dd-lona { position: relative; outline: none; background-color: transparent; user-select: none; -webkit-user-select: none;
         --wf-no-fundo: color-mix(in srgb, color-mix(in srgb, var(--superficie-2) 78%, var(--prim)) 62%, transparent);

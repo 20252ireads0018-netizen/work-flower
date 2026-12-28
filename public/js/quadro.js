@@ -193,8 +193,12 @@
         const st = document.createElement('style');
         st.textContent = `
             .wf-item:has(.wf-vivo-aba) { background: transparent; border-color: transparent; }
-            .wf-item:has(.wf-vivo-aba):hover { border-color: var(--linha); }
-            .wf-item:has(.wf-vivo-aba) > .wf-topo { background: color-mix(in srgb, var(--superficie-2) 55%, transparent); border-bottom: 0; border-radius: .6rem; }
+            .wf-item:has(.wf-vivo-aba):not(.wf-fs) { overflow: visible; }
+            .wf-item:has(.wf-vivo-aba):not(.wf-fs) > .wf-corpo { min-height: var(--alt-aba, 0); }
+            .wf-item:has(.wf-vivo-aba):is(.arrastando, :has(> .wf-redim:hover)) { border-color: var(--linha); }
+            .wf-item:has(.wf-vivo-aba) > .wf-topo { background: transparent; border-bottom: 0; }
+            .wf-item:has(.wf-vivo-aba) > .wf-topo > * { opacity: .55; transition: opacity .15s; }
+            .wf-item:has(.wf-vivo-aba) > .wf-topo:is(:hover, :focus-within) > * { opacity: 1; }
             .wf-item:has(.wf-vivo-aba) > .wf-corpo { padding: 0; overflow: hidden; }
             @media (min-width: 900px) { .wf-item:has(.wf-vivo-aba) > .wf-corpo { position: relative; } .wf-vivo-aba { position: absolute; inset: 0; } }
             .wf-vivo-aba .wf-vivo-rodape { display: none; }
@@ -973,7 +977,12 @@
                     // setProperty com important: a página zera a margem do que está no caminho do cartão
                     quadro.style.setProperty('margin-top', this.empilhado() ? '0' : -(this._topoEmbed || 0) + 'px', 'important');
                     // no celular os cartões empilham e a altura muda: o cartão de fora acompanha (partials/bloco-vivo)
-                    try { if (window.frameElement) window.frameElement.style.setProperty('--alt', quadro.scrollHeight + 'px'); } catch { /* outra origem */ }
+                    try { if (window.frameElement) {
+                        window.frameElement.style.setProperty('--alt', quadro.scrollHeight + 'px');
+                        // no computador o corpo do cartão de fora nunca fica menor que a aba: sem uma segunda barra de rolagem dentro dele
+                        const fora = window.frameElement.closest('.wf-corpo');
+                        if (fora) fora.style.setProperty('--alt-aba', this.empilhado() ? '0px' : Math.ceil(quadro.offsetHeight - (this._topoEmbed || 0) + 2) + 'px');
+                    } } catch { /* outra origem */ }
                 };
                 ajustar();
                 new ResizeObserver(ajustar).observe(quadro);

@@ -35,17 +35,25 @@
         };
     }
 
-    function regra(sec, id, f) {
+    function regra(sec, id, f, l, refazer) {
         const sel = `.wf-item[data-sec="${q(sec)}"][data-bid="${q(id)}"]`;
         const base = `color-mix(in srgb, ${f.cor} ${f.tipo === 'cor' ? 100 : 100}%, transparent)`;
         let fundo = base;
-        if (f.tipo === 'imagem' && f.img) {
+        // celular: um filtro por cartão estoura a memória de vídeo e os cartões somem ao rolar (public/js/fundo-leve.js)
+        const leve = window.WFFundoLeve && window.WFFundoLeve.ativo();
+        let filtro = f.tipo === 'imagem' && f.desfoque ? Math.max(1, Math.round(f.desfoque / 2)) : 0;
+        let url = f.img ? urlMidia(f.img) : '';
+        if (filtro && f.img && leve && f.ajuste !== 'repeat') {
+            const pronta = window.WFFundoLeve.obter(url, filtro, Math.max(Math.min(l.w || innerWidth, innerWidth), (l.h || 0) * 1.6), refazer);
+            if (pronta !== false) { url = pronta; filtro = 0; } // null: ainda preparando, mostra só a cor
+        }
+        if (f.tipo === 'imagem' && url) {
             const e = (f.escurecer / 100).toFixed(2);
             const tam = f.ajuste === 'repeat' ? '40%' : f.ajuste;
-            fundo = `linear-gradient(rgba(0,0,0,${e}),rgba(0,0,0,${e})),url("${urlMidia(f.img)}") center/${tam} ${f.ajuste === 'repeat' ? 'repeat' : 'no-repeat'},${base}`;
+            fundo = `linear-gradient(rgba(0,0,0,${e}),rgba(0,0,0,${e})),url("${url}") center/${tam} ${f.ajuste === 'repeat' ? 'repeat' : 'no-repeat'},${base}`;
         }
         const op = (f.opac / 100).toFixed(2);
-        const blur = f.tipo === 'imagem' && f.desfoque ? `filter:blur(${Math.max(1, Math.round(f.desfoque / 2))}px);inset:-12px;` : 'inset:0;';
+        const blur = filtro ? `filter:blur(${filtro}px);inset:-12px;` : 'inset:0;';
         return [
             `${sel}{background:transparent!important;isolation:isolate;${f.vidro ? 'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);' : ''}}`,
             `${sel}::before{content:"";position:absolute;${blur}z-index:-1;pointer-events:none;background:${fundo};opacity:${op};border-radius:inherit}`,
@@ -53,16 +61,17 @@
             `${sel}>.wf-topo{background:color-mix(in srgb,var(--superficie-2) ${Math.min(55, f.opac)}%,transparent)!important}`,
             // mapas mentais e diagramas: as formas deixam o fundo do cartão aparecer em vez de caixas cinza opacas
             `${sel}{--wf-no-fundo:color-mix(in srgb,var(--superficie-2) 58%,transparent);--wf-no-sup:color-mix(in srgb,var(--superficie) 70%,transparent)}`,
-            `${sel} .wf-no{background:color-mix(in srgb,var(--superficie) 62%,transparent)!important;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}`,
+            `${sel} .wf-no{background:color-mix(in srgb,var(--superficie) 62%,transparent)!important${leve ? '' : ';-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)'}}`,
         ].join('\n');
     }
 
     function css(c) {
         const out = [];
+        const refazer = c && (c._refazerFundos = c._refazerFundos || (() => c.atualizarCssFundos && c.atualizarCssFundos()));
         const lay = (c && c.estado && c.estado.layout) || {};
         Object.keys(lay).forEach(sec => Object.keys(lay[sec] || {}).forEach(id => {
             const f = limpo(lay[sec][id] && lay[sec][id].fundo);
-            if (f) out.push(regra(sec, id, f));
+            if (f) out.push(regra(sec, id, f, lay[sec][id], refazer));
         }));
         return out.join('\n');
     }
