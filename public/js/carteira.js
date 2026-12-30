@@ -208,7 +208,7 @@
             ...D.estadoUI(),
             ...D.metodos(),
             cfg, estado, imagens, tarefas: cfg.tarefas || [], projetosNoLivre,
-            paleta: PALETA, formatos: FORMATOS, catsCusto: CATS_CUSTO, tiposInvest: TIPOS_INVEST,
+            paleta: PALETA, formatos: FORMATOS, tiposInvest: TIPOS_INVEST,
             fontes: D.FONTES_LISTA,
             colunas: [{ id: 'fazer', nome: 'A fazer' }, { id: 'andando', nome: 'Em andamento' }, { id: 'feito', nome: 'Concluído' }],
             modo: MODO,
@@ -249,6 +249,8 @@
             tiposMercado: NOMES_MERCADO, coresSim: CORES_SIM,
             nv: { nome: '', formato: 'marketplace' }, nvErro: '',
             mv: { modo: 'venda', d: hoje(), item: '', valor: '', canal: '', cat: 'Variável', produto: '', qtd: 1 }, mvErro: '', mvEnviando: false,
+            // cadastro aberto dentro do cartão "Lançar venda ou custo": '' (lançamento), 'produtos', 'canais' ou 'cats'
+            cad: { aberto: '', nome: '', editando: null, texto: '', erro: '', busca: '' },
             // catálogo de produtos (Negócios › Produtos), carregado do servidor; lojaVendas = pedidos pagos da loja
             prod: { lista: [], cats: [], carregado: false, erro: '', busca: '', cat: '', form: produtoVazio(), salvando: false, temLoja: false, aberto: false },
             lojaVendas: [], lojaNome: null,
@@ -282,7 +284,7 @@
                 this.zTop = this.maiorZ();
                 this.ln.conta = this.estado.contas[0]?.id || '';
                 this.$watch('estado', () => this.agendar());
-                this.$watch('estado.negAtivo', () => { this.fn.canal = ''; }); // os canais são de cada negócio
+                this.$watch('estado.negAtivo', () => { this.fn.canal = ''; this.limparCad(); this.ajustarCat(); }); // canais e categorias são de cada negócio
                 this.initQuadro();
                 this.zapIniciar();
 
@@ -711,7 +713,96 @@
             /* ================= negócios ================= */
             neg() { return this.estado.negocios.find(n => n.id === this.estado.negAtivo) || null; },
             formatoNome(id) { return FORMATOS.find(f => f.id === id)?.nome || ''; },
-            canais() { return FORMATOS.find(f => f.id === this.neg()?.formato)?.canais || []; },
+            canais() { return this.listaCad('canais').map(c => c.nome); },
+            catsCusto() { return this.listaCad('cats').map(c => c.nome); },
+            /* ---------- cadastro de canais e categorias de custo (cartão "Lançar venda ou custo") ----------
+               Ficam no próprio negócio: n.canais e n.catsCusto = [{ id, nome }]. Enquanto a pessoa não mexe, nada é gravado:
+               vale a lista padrão mais o que já foi usado nos lançamentos. A venda e o custo guardam só o nome (como na API),
+               então tirar um item da lista não muda o que já foi lançado. */
+            listaCad(tipo) {
+                const n = this.neg();
+                if (!n) return [];
+                const guardada = tipo === 'canais' ? n.canais : n.catsCusto;
+                if (Array.isArray(guardada)) return guardada;
+                const nomes = tipo === 'canais'
+                    ? [...(FORMATOS.find(f => f.id === n.formato)?.canais || []), ...n.vendas.map(v => v.canal)]
+                    : [...CATS_CUSTO, ...n.custos.map(c => c.cat)];
+                const m = new Map();
+                nomes.forEach(x => { const nome = String(x || '').trim(), k = norm(nome); if (nome && !m.has(k)) m.set(k, { id: 'p-' + k, nome }); });
+                return [...m.values()];
+            },
+            /** A lista gravada no negócio (na primeira mudança, a padrão vira dele). */
+            guardarCad(tipo) {
+                const n = this.neg(), campo = tipo === 'canais' ? 'canais' : 'catsCusto';
+                if (!Array.isArray(n[campo])) n[campo] = this.listaCad(tipo).map(c => ({ ...c }));
+                return n[campo];
+            },
+            limparCad() { Object.assign(this.cad, { nome: '', editando: null, texto: '', erro: '', busca: '' }); },
+            abrirCad(tipo) { this.limparCad(); this.cad.aberto = this.cad.aberto === tipo ? '' : tipo; },
+            nomeCadOk(tipo, nome, id = null) {
+                if (!nome) { this.cad.erro = 'Digite um nome.'; return false; }
+                if (this.listaCad(tipo).some(c => c.id !== id && norm(c.nome).trim() === norm(nome))) { this.cad.erro = `"${nome}" já está na lista.`; return false; }
+                this.cad.erro = '';
+                return true;
+            },
+            addCad(tipo) {
+                const nome = this.cad.nome.trim();
+                if (!this.neg() || !this.nomeCadOk(tipo, nome)) return;
+                this.guardarCad(tipo).push({ id: uid(), nome });
+                this.cad.nome = '';
+            },
+            editarCad(c) { this.cad.editando = c.id; this.cad.texto = c.nome; this.cad.erro = ''; },
+            /** Lançamentos do negócio que usam este canal ou categoria. */
+            usosCad(tipo, nome) {
+                const n = this.neg(), k = norm(nome).trim();
+                if (!n) return [];
+                return tipo === 'canais' ? n.vendas.filter(v => norm(v.canal || '').trim() === k) : n.custos.filter(c => norm(c.cat || '').trim() === k);
+            },
+            renomearCad(tipo, c) {
+                const nome = this.cad.texto.trim(), antes = c.nome;
+                if (nome === antes) { this.cad.editando = null; this.cad.erro = ''; return; }
+                if (!this.nomeCadOk(tipo, nome, c.id)) return;
+                const campo = tipo === 'canais' ? 'canal' : 'cat', usos = this.usosCad(tipo, antes);
+                // o que já foi lançado só muda se a pessoa quiser
+                const mudarAntigos = usos.length > 0 && confirm(`Trocar "${antes}" por "${nome}" também em ${usos.length} lançamento(s) já feito(s)?\n\nOK: troca neles também.\nCancelar: muda só a lista.`);
+                const item = this.guardarCad(tipo).find(x => x.id === c.id);
+                if (!item) return;
+                item.nome = nome;
+                if (mudarAntigos) usos.forEach(x => { x[campo] = nome; });
+                if (this.mv[campo] === antes) this.mv[campo] = nome;
+                if (tipo === 'canais') this.fn.canal = '';
+                this.cad.editando = null;
+            },
+            remCad(tipo, c) {
+                if (tipo === 'cats' && this.listaCad(tipo).length < 2) { this.cad.erro = 'Deixe pelo menos uma categoria.'; return; }
+                const usos = this.usosCad(tipo, c.nome).length;
+                if (!confirm(`Tirar "${c.nome}" da lista?${usos ? ` O que já foi lançado com esse nome (${usos}) continua como está.` : ''}`)) return;
+                const lista = this.guardarCad(tipo), i = lista.findIndex(x => x.id === c.id);
+                if (i >= 0) lista.splice(i, 1);
+                if (tipo === 'canais' && this.mv.canal === c.nome) this.mv.canal = '';
+                this.cad.editando = null; this.cad.erro = '';
+                this.ajustarCat();
+            },
+            /** A categoria escolhida no lançamento precisa existir neste negócio. */
+            ajustarCat() {
+                const cats = this.catsCusto();
+                if (cats.length && !cats.includes(this.mv.cat)) this.mv.cat = cats.includes('Variável') ? 'Variável' : cats[0];
+            },
+            /* Produtos no mesmo cartão: usa o catálogo e o formulário de Negócios › Produtos (salvarProduto, remProduto). */
+            produtosCad() {
+                const b = norm(this.cad.busca.trim());
+                return b ? this.prod.lista.filter(p => norm(p.nome + ' ' + (p.sku || '') + ' ' + (p.categoria || '')).includes(b)) : this.prod.lista;
+            },
+            async salvarProdutoCad(form) {
+                const id = this.prod.form.id;
+                await this.salvarProduto(form);
+                // preço mudou com o produto já escolhido no lançamento: o valor acompanha
+                if (id && !this.prod.erro && this.mv.produto === String(id)) this.escolherProduto();
+            },
+            async remProdutoCad(p) {
+                await this.remProduto(p);
+                if (this.mv.produto === String(p.id) && !this.produtoPorId(p.id)) this.mv.produto = '';
+            },
             addNegocio() {
                 const f = this.nv;
                 if (!f.nome.trim()) { this.nvErro = 'Dê um nome ao negócio.'; return; }
@@ -772,7 +863,7 @@
                         } catch (e) { this.mvErro = e.message; return; } finally { this.mvEnviando = false; }
                     }
                     n.vendas.push(venda);
-                } else n.custos.push({ id: uid(), d: f.d || hoje(), nome: f.item.trim(), valor, cat: f.cat });
+                } else n.custos.push({ id: uid(), d: f.d || hoje(), nome: f.item.trim(), valor, cat: this.catsCusto().includes(f.cat) ? f.cat : (this.catsCusto()[0] || 'Variável') });
                 this.mv.item = ''; this.mv.valor = ''; this.mv.produto = ''; this.mv.qtd = 1; this.mvErro = '';
             },
             async remMov(n, m) {
@@ -1011,7 +1102,7 @@
             venderProduto(p) {
                 this.ir('negocios');
                 if (!this.neg()) { this.aviso('Crie ou escolha um negócio para lançar a venda.'); return; }
-                this.mv.modo = 'venda'; this.mv.produto = String(p.id); this.mv.qtd = 1; this.escolherProduto();
+                this.cad.aberto = ''; this.mv.modo = 'venda'; this.mv.produto = String(p.id); this.mv.qtd = 1; this.escolherProduto();
             },
             estoqueTexto(p) { return p.estoque === null || p.estoque === undefined ? (p.tipo === 'servico' ? 'serviço' : 'sem controle') : p.estoque + (p.estoque === 1 ? ' unid.' : ' unid.'); },
 

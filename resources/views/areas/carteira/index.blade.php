@@ -607,10 +607,16 @@
                 <p x-show="!neg()" class="text-sm texto-2">Selecione um negócio para lançar movimentações.</p>
                 <template x-if="neg()">
                     <div class="space-y-3">
-                        <div class="flex gap-1.5">
-                            <button type="button" class="chip" :class="{ 'ativo': mv.modo === 'venda' }" @click="mv.modo = 'venda'">Venda</button>
-                            <button type="button" class="chip" :class="{ 'ativo': mv.modo === 'custo' }" @click="mv.modo = 'custo'">Custo</button>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" class="chip" :class="{ 'ativo': !cad.aberto && mv.modo === 'venda' }" @click="mv.modo = 'venda'; cad.aberto = ''">Venda</button>
+                            <button type="button" class="chip" :class="{ 'ativo': !cad.aberto && mv.modo === 'custo' }" @click="mv.modo = 'custo'; cad.aberto = ''">Custo</button>
+                            <span class="text-xs texto-2 ml-auto">Cadastrar:</span>
+                            <button type="button" class="chip" :class="{ 'ativo': cad.aberto === 'produtos' }" :aria-pressed="cad.aberto === 'produtos'" @click="abrirCad('produtos')">Produtos</button>
+                            <button type="button" class="chip" :class="{ 'ativo': cad.aberto === 'canais' }" :aria-pressed="cad.aberto === 'canais'" @click="abrirCad('canais')">Canais</button>
+                            <button type="button" class="chip" :class="{ 'ativo': cad.aberto === 'cats' }" :aria-pressed="cad.aberto === 'cats'" @click="abrirCad('cats')">Categorias de custo</button>
                         </div>
+                        @include('areas.negocios.partials.cadastros')
+                        <div class="space-y-3" x-show="!cad.aberto">
                         {{-- venda de um produto do catálogo (Negócios › Produtos): preço, custo e margem vêm de lá e o estoque baixa --}}
                         <template x-if="mv.modo === 'venda' && prod.lista.length">
                             <div class="grid gap-2 md:grid-cols-5 items-center">
@@ -629,7 +635,7 @@
                             </div>
                         </template>
                         <p class="text-xs texto-2" x-show="mv.modo === 'venda' && prod.carregado && !prod.lista.length">
-                            Cadastre seus produtos em <button type="button" class="link-prim" @click="ir('produtos')">Produtos</button> para o preço vir sozinho e o estoque baixar a cada venda.
+                            Cadastre seus produtos em <button type="button" class="link-prim" @click="abrirCad('produtos')">Produtos</button> para o preço vir sozinho e o estoque baixar a cada venda.
                         </p>
                         <div class="grid gap-2 md:grid-cols-5">
                             <input type="date" class="campo" x-model="mv.d" aria-label="Data">
@@ -637,12 +643,13 @@
                             <input type="number" min="0" step="0.01" class="campo" x-model="mv.valor" placeholder="R$" @keydown.enter.prevent="registrarMov()">
                             <template x-if="mv.modo === 'venda'"><input class="campo" list="wf-canais" x-model="mv.canal" placeholder="Canal"></template>
                             <template x-if="mv.modo === 'custo'">
-                                <select class="campo" x-model="mv.cat"><template x-for="c in catsCusto" :key="c"><option :value="c" x-text="c"></option></template></select>
+                                <select class="campo" x-model="mv.cat"><template x-for="c in catsCusto()" :key="c"><option :value="c" :selected="mv.cat === c" x-text="c"></option></template></select>
                             </template>
                         </div>
                         <div class="flex items-center gap-3">
                             <button type="button" class="btn" @click="registrarMov()" :disabled="mvEnviando" x-text="mvEnviando ? 'Lançando…' : 'Lançar'">Lançar</button>
                             <p class="erro" x-text="mvErro"></p>
+                        </div>
                         </div>
                     </div>
                 </template>
