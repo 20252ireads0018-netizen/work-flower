@@ -6,6 +6,8 @@
     // visitantes e plano Gratuito, fora de login, pagamento, planos e admin (App\Support\Publicidade)
     // ?embed=aba/cartao: a página está dentro de um cartão ativo de outra (quadro.js): sem anúncio, música, avisos e lembretes repetidos
     $wfEmbed = is_string(request()->query('embed')) && request()->query('embed') !== '';
+    // cartão ativo de uma área: só o cartão aparece, então o cabeçalho, o painel de configurações e o pixel não são enviados
+    $wfCartaoAtivo = \App\Support\CartaoAtivo::aba() !== null;
     $comAnuncios = ! $wfEmbed && \App\Support\Publicidade::permitida();
 
     $usuario = auth()->user();
@@ -69,6 +71,7 @@
     $wfAmb = null;
     $wfAmbUrls = [];
     $wfAmbExtra = [];
+    $wfFundoAdiado = false;
     if (! $wfEmbed && $usuario && $wfArea && in_array($wfArea, \App\Support\Ambiente::AREAS, true)) {
         $wfAmbDono = (int) ($wfDono ?: $usuario->id);
         $wfAmb = \App\Support\Ambiente::paraPagina($wfAmbDono, $wfArea);
@@ -109,6 +112,9 @@
                 ? "background:color-mix(in srgb, var(--papel) {$af['escurecer']}%, transparent);"
                 : 'display:none;';
         }
+        // alguma aba tem fundo próprio: só o navegador sabe qual aba vai abrir, então o ambiente.js põe o fundo certo
+        // (antes o da área era baixado aqui e trocado em seguida pelo da aba)
+        $wfFundoAdiado = (bool) array_filter($wfAmbExtra['setores'], fn ($s) => ! empty($s['fundo']['proprio']));
     }
 @endphp
 <!DOCTYPE html>
@@ -398,7 +404,7 @@
     @endif
 
     {{-- Pixel da Meta: visitas e cadastros vindos dos anúncios (sem META_PIXEL_ID no .env não carrega nada) --}}
-    @include('partials.meta-pixel')
+    @unless ($wfCartaoAtivo)@include('partials.meta-pixel')@endunless
 
     <script src="{{ asset('js/biblioteca.js') }}?v={{ @filemtime(public_path('js/biblioteca.js')) }}"></script>
     <script src="{{ asset('js/menu-contexto.js') }}?v={{ @filemtime(public_path('js/menu-contexto.js')) }}" defer></script>
@@ -850,7 +856,7 @@
 
 @auth
     {{-- Camadas do fundo personalizado (ficam atrás de tudo) --}}
-    <div id="fundo-img" aria-hidden="true" style="{{ $fundoEstiloImg }}"></div>
+    <div id="fundo-img" aria-hidden="true" @if ($wfFundoAdiado) data-adiado style="display:none;" @else style="{{ $fundoEstiloImg }}" @endif></div>
     <div id="fundo-veu" aria-hidden="true" style="{{ $fundoEstiloVeu }}"></div>
     @if ($wfAmb)
         @include('partials.ambiente', ['amb' => $wfAmb, 'ambUrls' => $wfAmbUrls, 'ambArea' => $wfArea, 'ambEdita' => ! $wfDono, 'ambExtra' => $wfAmbExtra])
@@ -864,6 +870,7 @@
     @endunless
 
     {{-- z-40: o cabeçalho (e o menu da engrenagem) fica acima dos painéis flutuantes z-30, como o Calendário do painel --}}
+    @unless ($wfCartaoAtivo)
     <header class="cab-bg sticky top-0 z-40" x-data="{ menu: false }">
         <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
             <a href="{{ route('painel') }}" class="shrink-0" aria-label="Work Flower, ir para o painel">
@@ -1058,6 +1065,7 @@
             @if (\Illuminate\Support\Facades\Route::has('plugins.index'))<a href="{{ route('plugins.index') }}" class="{{ request()->routeIs('plugins.index') ? 'ativo' : '' }}">＋ Plugins</a>@endif
         </nav>
     </header>
+    @endunless
 
     @php
         $telaLarga = request()->routeIs('plugins.abrir') || trim($__env->yieldContent('largura')) === 'larga';
@@ -1093,6 +1101,7 @@
         @yield('conteudo')
     </main>
 
+    @unless ($wfCartaoAtivo)
     {{-- Painel de cores e fundo: fica ao lado, sem escurecer a tela, para ver o resultado enquanto ajusta --}}
     <div x-data="temaForm(@js($prim), @js($cab), @js($fundoIni), @js($fundoUrl), @js($fundoSalvar))" x-show="aberto" x-cloak
          @abrir-tema.window="aberto = true; aba = 'cores'" @abrir-biblioteca.window="aberto = true; aba = 'biblioteca'" @abrir-lixeira.window="aberto = true; aba = 'lixeira'" @abrir-workflows.window="aberto = true; aba = 'workflows'" @abrir-atalhos.window="aberto = true; aba = 'atalhos'"
@@ -1495,6 +1504,8 @@
 
         </div>
     </div>
+
+    @endunless
 
     {{-- Voltar ao topo: aparece depois de rolar a página (atalho padrão Alt + ↑) --}}
     <button type="button" id="wf-topo" class="wf-topo-btn" aria-label="Voltar ao topo da página" title="Voltar ao topo">
@@ -2052,7 +2063,7 @@
     {{-- fundo próprio de cada cartão (cor, transparência, imagem ou GIF): public/js/fundo-cartao.js --}}
     <script src="{{ asset('js/fundo-cartao.js') }}?v={{ @filemtime(public_path('js/fundo-cartao.js')) }}"></script>
     {{-- tela "Áreas" e "Mover para outra área" dos cartões (public/js/areas-config.js e mover-area.js) --}}
-    @include('partials.areas-config')
+    @unless ($wfCartaoAtivo)@include('partials.areas-config')@endunless
 @endauth
 @include('partials.cookies')
 

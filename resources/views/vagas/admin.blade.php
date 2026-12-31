@@ -18,8 +18,8 @@
 </head>
 <body>
   <h1>Cadastros</h1>
-  <p>{{ $candidaturas->count() }} registro(s) ·
-     <a href="{{ request()->fullUrlWithQuery(['formato' => 'csv']) }}">Baixar CSV</a></p>
+  <p>{{ $candidaturas->total() }} registro(s) ·
+     <a href="{{ request()->fullUrlWithQuery(['formato' => 'csv', 'page' => null]) }}">Baixar CSV</a></p>
   <div class="scroll">
     <table>
       <thead><tr>
@@ -47,5 +47,12 @@
       </tbody>
     </table>
   </div>
+  @if ($candidaturas->hasPages())
+    <p style="margin-top: 16px">
+      @if ($candidaturas->previousPageUrl())<a href="{{ $candidaturas->previousPageUrl() }}">← Mais novos</a> · @endif
+      Página {{ $candidaturas->currentPage() }} de {{ $candidaturas->lastPage() }}
+      @if ($candidaturas->nextPageUrl()) · <a href="{{ $candidaturas->nextPageUrl() }}">Mais antigos →</a>@endif
+    </p>
+  @endif
 </body>
 </html>

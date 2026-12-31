@@ -2,6 +2,7 @@
      Clientes (no estado da área), Loja e Marketplaces (atalhos com resumo) e Equipe (partials/equipe, js/equipe.js). --}}
 
 {{-- ================= CLIENTES ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('clientes'))
 <section class="wf-quadro" x-show="aba === 'clientes'" x-cloak :style="{ minHeight: alturaQuadro('clientes') + 'px' }">
     <x-carteira.item sec="'clientes'" bid="'cli-lista'" titulo="Clientes" :minw="420" :minh="300">
         <x-slot name="acoes">
@@ -215,6 +216,7 @@
     </template>
     @include('areas.carteira.partials.blocos', ['sec' => 'clientes'])
 </section>
+@endif
 
 {{-- páginas comuns de Negócios (Produtos, Loja e marketplaces, Equipe): largura limitada e grade que se ajusta,
      para não esticar os cartões em telas muito largas --}}
@@ -238,11 +240,14 @@
 </style>
 
 {{-- ================= PRODUTOS ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('produtos'))
 <section x-show="aba === 'produtos'" x-cloak :style="estiloPagina()">
     @include('areas.negocios.partials.produtos')
 </section>
+@endif
 
 {{-- ================= LOJA E MARKETPLACES ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('loja'))
 <section x-show="aba === 'loja'" x-cloak class="ng-cards" :style="estiloPagina()">
     @php
         $donoLoja = request()->attributes->get('wf_dono');
@@ -300,11 +305,14 @@
         <div class="ng-acoes"><a class="btn-sec !py-1.5 !px-3 text-sm" href="{{ route('emails') }}">Abrir e-mails</a></div>
     </div>
 </section>
+@endif
 
 {{-- ================= EQUIPE ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('equipe'))
 <section x-show="aba === 'equipe'" x-cloak class="ng-pagina" :style="estiloPagina()">
     @include('areas.negocios.partials.equipe')
 </section>
+@endif
 
 {{-- ================= CALLS E INTEGRAÇÕES (Discord) ================= --}}
 @include('areas.negocios.partials.integracoes')

@@ -5,7 +5,7 @@
 
 @section('conteudo')
 {{-- várias pessoas no mesmo workflow (partials/compartilhar, js/compartilhar.js) --}}
-@include('partials.compartilhar', ['area' => 'corpo'])
+@unless (\App\Support\CartaoAtivo::aba())@include('partials.compartilhar', ['area' => 'corpo'])@endunless
 @php
     // cartões do Diverso que vieram para cá (Banco de dados, GitHub / VS Code, Tabletop): só então a página carrega
     // os partials e scripts deles (partials/tipos-diverso, partials/tipos-diverso-cartoes; App\Support\MoverCartoes)
@@ -221,6 +221,7 @@
     <div x-ref="area" class="w-full">
 
         {{-- ================= TAREFAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('tarefas'))
         <section class="wf-quadro" x-show="aba === 'tarefas'" x-cloak :style="{ minHeight: alturaQuadro('tarefas') + 'px' }">
             <x-corpo.item sec="'tarefas'" bid="'tarefa-form'" titulo="Nova tarefa" :minw="260" :minh="560">
                 @include('areas.partials.formulario', [
@@ -239,8 +240,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'tarefas'])
         </section>
+        @endif
 
         {{-- ================= TREINOS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('treinos'))
         <section class="wf-quadro" x-show="aba === 'treinos'" x-cloak :style="{ minHeight: alturaQuadro('treinos') + 'px' }">
             <x-corpo.item sec="'treinos'" bid="'semana'" titulo="Semana" :minw="480" :minh="200">
                 <x-slot name="acoes">
@@ -349,8 +352,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'treinos'])
         </section>
+        @endif
 
         {{-- ================= CARGAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('cargas'))
         <section class="wf-quadro" x-show="aba === 'cargas'" x-cloak :style="{ minHeight: alturaQuadro('cargas') + 'px' }">
             <x-corpo.item sec="'cargas'" bid="'carga-nova'" titulo="Nova carga" :minw="280" :minh="280">
                 <div class="space-y-4">
@@ -399,8 +404,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'cargas'])
         </section>
+        @endif
 
         {{-- ================= DIETAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('dietas'))
         <section class="wf-quadro" x-show="aba === 'dietas'" x-cloak :style="{ minHeight: alturaQuadro('dietas') + 'px' }">
             <x-corpo.item sec="'dietas'" bid="'dieta-resumo'" titulo="Resumo do plano" :minw="260" :minh="260">
                 <div x-data="{ get t() { return totalDieta() } }" class="space-y-4">
@@ -461,8 +468,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'dietas'])
         </section>
+        @endif
 
         {{-- ================= ÁGUA ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('agua'))
         <section class="wf-quadro" x-show="aba === 'agua'" x-cloak :style="{ minHeight: alturaQuadro('agua') + 'px' }">
             <x-corpo.item sec="'agua'" bid="'agua-hoje'" titulo="Água de hoje" :minw="300" :minh="320">
                 <div class="space-y-4">
@@ -534,8 +543,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'agua'])
         </section>
+        @endif
 
         {{-- ================= CALORIAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('calorias'))
         <section class="wf-quadro" x-show="aba === 'calorias'" x-cloak :style="{ minHeight: alturaQuadro('calorias') + 'px' }">
             <x-corpo.item sec="'calorias'" bid="'cal-registrar'" titulo="Registrar alimento" :minw="300" :minh="300">
                 <div class="space-y-4">
@@ -651,8 +662,10 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'calorias'])
         </section>
+        @endif
 
         {{-- ================= METAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('metas'))
         <section class="wf-quadro" x-show="aba === 'metas'" x-cloak :style="{ minHeight: alturaQuadro('metas') + 'px' }">
             <x-corpo.item sec="'metas'" bid="'metas'" titulo="Metas" :minw="300" :minh="240">
                 <div class="space-y-4">
@@ -681,14 +694,18 @@
 
             @include('areas.corpo.partials.blocos', ['sec' => 'metas'])
         </section>
+        @endif
 
         {{-- ================= QUADRO LIVRE (só blocos) ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('livre'))
         <section class="wf-quadro" x-show="aba === 'livre'" x-cloak :style="{ minHeight: alturaQuadro('livre') + 'px' }">
             <p x-show="!blocosDe('livre').length" class="text-sm texto-2">
                 Quadro vazio. Use “+ Bloco” para adicionar texto, tabela, lista, imagem ou mapa mental.
             </p>
             @include('areas.corpo.partials.blocos', ['sec' => 'livre'])
         </section>
+        @endif
     </div>
 </div>
+@include('areas.partials.blocos-iguais')
 @endsection

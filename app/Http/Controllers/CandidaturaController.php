@@ -153,9 +153,11 @@ class CandidaturaController extends Controller
         $token = (string) config('vagas.admin_token');
         abort_if($token === '' || ! hash_equals($token, (string) $request->query('token')), 404);
 
-        $candidaturas = Candidatura::latest()->get();
+        $consulta = Candidatura::latest()->latest('id');
 
         if ($request->query('formato') === 'csv') {
+            $candidaturas = $consulta->get(); // o arquivo leva todos os cadastros
+
             return response()->streamDownload(function () use ($candidaturas) {
                 $out = fopen('php://output', 'w');
                 fwrite($out, "\xEF\xBB\xBF");
@@ -172,7 +174,7 @@ class CandidaturaController extends Controller
             }, 'candidaturas.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        return view('vagas.admin', compact('candidaturas'));
+        return view('vagas.admin', ['candidaturas' => $consulta->paginate(50)->withQueryString()]);
     }
 
     /** Evita injeção de fórmula ao abrir o CSV no Excel/Sheets. */

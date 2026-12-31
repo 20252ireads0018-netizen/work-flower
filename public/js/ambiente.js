@@ -70,11 +70,15 @@
         return c.toDataURL('image/jpeg', qualidade);
     }
 
+    /** O servidor deixou o fundo para cá (alguma aba tem o seu próprio) e ele ainda não foi posto? */
+    const fundoAdiado = () => !!document.getElementById('fundo-img')?.hasAttribute('data-adiado');
+
     /** Põe um fundo ({ fu, url }) nas camadas #fundo-img / #fundo-veu do layout. */
     function aplicarFundo({ fu, url }) {
         const img = document.getElementById('fundo-img'), veu = document.getElementById('fundo-veu');
         document.documentElement.style.setProperty('--papel', fu.cor || PAPEL);
         if (!img || !veu) return;
+        delete img.dataset.adiado;
         if (!url) { img.style.cssText = 'display:none;'; veu.style.cssText = 'display:none;'; return; }
         img.style.cssText = '';
         img.style.backgroundImage = 'url("' + url + '")';
@@ -111,6 +115,8 @@
             init() {
                 this.f = this.formulario();
                 this.aplicarTudo(true);
+                // a área avisa a aba aberta ao iniciar (evento wf-setor); se nenhuma avisar, vale o fundo da área
+                document.addEventListener('alpine:initialized', () => { if (fundoAdiado()) aplicarFundo(this.fundoEfetivo()); }, { once: true });
                 const primeira = ev => {
                     // o clique no próprio tocador já decide sozinho
                     if (ev.target.closest && ev.target.closest('.wf-amb-pilula, .wf-amb-painel')) return;

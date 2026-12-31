@@ -296,7 +296,7 @@
                             <label class="wf-amb-solta" :class="{ 'arrastando': arrastando === 'img' }"
                                    @dragover.prevent="arrastando = 'img'" @dragleave="arrastando = null" @drop.prevent="arrastando = null; soltarImagem($event.dataTransfer)">
                                 <input type="file" accept="image/*" class="sr-only" @change="escolherImagem($event.target.files[0]); $event.target.value = ''">
-                                <template x-if="urlImagemForm()"><img :src="urlImagemForm()" alt=""></template>
+                                <template x-if="aberto && urlImagemForm()"><img :src="urlImagemForm()" alt=""></template>
                                 <b x-text="urlImagemForm() ? 'Trocar a imagem' : 'Solte uma imagem aqui ou clique'"></b>
                                 <small x-text="enviandoMidia ? 'Enviando o GIF… ' + Math.round(enviandoMidia * 100) + '%' : (baixando ? 'Baixando a imagem…' : 'JPG, PNG ou GIF e WebP animados (até 25 MB). Pode arrastar de outra página.')"></small>
                             </label>
