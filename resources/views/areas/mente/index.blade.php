@@ -5,7 +5,7 @@
 
 @section('conteudo')
 {{-- várias pessoas no mesmo workflow (partials/compartilhar, js/compartilhar.js) --}}
-@include('partials.compartilhar', ['area' => 'mente'])
+@unless (\App\Support\CartaoAtivo::aba())@include('partials.compartilhar', ['area' => 'mente'])@endunless
 @php
     // cartões do Diverso que vieram para cá (Banco de dados, GitHub / VS Code, Tabletop): só então a página carrega
     // os partials e scripts deles (partials/tipos-diverso, partials/tipos-diverso-cartoes; App\Support\MoverCartoes)
@@ -234,6 +234,7 @@
     <div x-ref="area" class="w-full">
 
         {{-- ================= TAREFAS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('tarefas'))
         <section class="wf-quadro" x-show="aba === 'tarefas'" x-cloak :style="{ minHeight: alturaQuadro('tarefas') + 'px' }">
             <x-mente.item sec="'tarefas'" bid="'tarefa-form'" titulo="Nova tarefa" :minw="260" :minh="200">
                 @include('areas.partials.formulario', [
@@ -252,8 +253,10 @@
 
             @include('areas.mente.partials.blocos', ['sec' => 'tarefas'])
         </section>
+        @endif
 
         {{-- ================= LIVROS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('livros'))
         <section class="wf-quadro" x-show="aba === 'livros'" x-cloak :style="{ minHeight: alturaQuadro('livros') + 'px' }">
 
             <x-mente.item sec="'livros'" bid="'livro-lista'" titulo="Biblioteca" :minw="280" :minh="320">
@@ -467,8 +470,10 @@
 
             @include('areas.mente.partials.blocos', ['sec' => 'livros'])
         </section>
+        @endif
 
         {{-- ================= ESTUDOS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('estudos'))
         <section class="wf-quadro" x-show="aba === 'estudos'" x-cloak :style="{ minHeight: alturaQuadro('estudos') + 'px' }">
 
             <x-mente.item sec="'estudos'" bid="'est-novo'" titulo="Estudei hoje" :minw="280" :minh="360">
@@ -582,8 +587,10 @@
 
             @include('areas.mente.partials.blocos', ['sec' => 'estudos'])
         </section>
+        @endif
 
         {{-- ================= ANOTAÇÕES ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('notas'))
         <section class="wf-quadro" x-show="aba === 'notas'" x-cloak :style="{ minHeight: alturaQuadro('notas') + 'px' }">
 
             <x-mente.item sec="'notas'" bid="'nota-lista'" titulo="Anotações" :minw="260" :minh="260">
@@ -668,8 +675,10 @@
 
             @include('areas.mente.partials.blocos', ['sec' => 'notas'])
         </section>
+        @endif
 
         {{-- ================= FACULDADE ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('faculdade'))
         <section class="wf-quadro" x-show="aba === 'faculdade'" x-cloak :style="{ minHeight: alturaQuadro('faculdade') + 'px' }">
 
             <x-mente.item sec="'faculdade'" bid="'fac-semana'" titulo="Semana" :minw="480" :minh="200">
@@ -812,16 +821,20 @@
 
             @include('areas.mente.partials.blocos', ['sec' => 'faculdade'])
         </section>
+        @endif
 
         {{-- ================= CONCURSOS (só blocos; começa com o cartão Questões de concurso, o mesmo do Diverso) ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('concursos'))
         <section class="wf-quadro" x-show="aba === 'concursos'" x-cloak :style="{ minHeight: alturaQuadro('concursos') + 'px' }">
             <p x-show="!blocosDe('concursos').length" class="text-sm texto-2">
                 Sem cartões aqui. Use “+ Bloco” › “Questões de concurso” para estudar, montar simulados e buscar no banco de questões.
             </p>
             @include('areas.mente.partials.blocos', ['sec' => 'concursos'])
         </section>
+        @endif
 
         {{-- ================= QUADRO LIVRE (só blocos) ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('livre'))
         <section class="wf-quadro" x-show="aba === 'livre'" x-cloak :style="{ minHeight: alturaQuadro('livre') + 'px' }">
             <p x-show="!blocosDe('livre').length" class="text-sm texto-2">
                 Quadro vazio. Use “+ Bloco” para adicionar texto, tabela, lista, imagem, documento ou mapa mental.
@@ -829,6 +842,8 @@
             </p>
             @include('areas.mente.partials.blocos', ['sec' => 'livre'])
         </section>
+        @endif
     </div>
 </div>
+@include('areas.partials.blocos-iguais')
 @endsection

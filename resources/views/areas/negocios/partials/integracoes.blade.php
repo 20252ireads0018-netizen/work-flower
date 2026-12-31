@@ -14,6 +14,7 @@
 </style>
 
 {{-- ================= CALLS ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('calls'))
 <section x-show="aba === 'calls'" x-cloak class="wf-int">
 <div x-data="wfCalls(@js(url('/calls')), @js(url('/integracoes/discord/canais')))" x-effect="if (aba === 'calls') abrir()" class="space-y-4">
     <div>
@@ -112,8 +113,10 @@
     </details>
 </div>
 </section>
+@endif
 
 {{-- ================= INTEGRAÇÕES ================= --}}
+@if (\App\Support\CartaoAtivo::mostra('integracoes'))
 <section x-show="aba === 'integracoes'" x-cloak class="wf-int">
 <div x-data="wfDiscord(@js(url('/integracoes/discord')), @js(session('discord_ok')), @js(session('discord_erro')))" x-effect="if (aba === 'integracoes') abrir()" class="space-y-4">
     <div>
@@ -253,3 +256,4 @@
     </div>
 </div>
 </section>
+@endif

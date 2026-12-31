@@ -1,5 +1,8 @@
 {{-- Espera: $sec (nome da seção, ex.: 'treinos') · desenha os blocos livres dessa aba --}}
-<template x-for="b in blocosDe('{{ $sec }}')" :key="b.id">
+{{-- O desenho dos cartões é o mesmo em todas as abas (uns 200 KB): vai uma vez na página, na primeira aba, e as outras
+     usam o conteúdo dela (areas/partials/blocos-iguais). Por isso aqui dentro a aba é sempre b.secao, nunca $sec. --}}
+@if (\App\Support\CartaoAtivo::primeiroModelo())
+<template data-wf-modelo x-for="b in blocosDe('{{ $sec }}')" :key="b.id">
     <x-corpo.item sec="b.secao" bid="b.id" :minw="200" :minh="120" :fixo="false">
         <x-slot name="cabeca">
             <input class="wf-titulo flex-1" x-model="b.titulo" aria-label="Título do bloco" placeholder="Título">
@@ -270,3 +273,6 @@
         </div>
     </x-corpo.item>
 </template>
+@else
+<template data-wf-igual x-for="b in blocosDe('{{ $sec }}')" :key="b.id"></template>
+@endif

@@ -97,8 +97,11 @@
 </style>
 @endonce
 
-<template x-for="b in blocosDe('{{ $sec }}')" :key="b.id">
-    <x-mente.item sec="'{{ $sec }}'" bid="b.id" :minw="220" :minh="140" :fixo="false">
+{{-- O desenho dos cartões é o mesmo em todas as abas (uns 200 KB): vai uma vez na página, na primeira aba, e as outras
+     usam o conteúdo dela (areas/partials/blocos-iguais). Por isso aqui dentro a aba é sempre b.secao, nunca $sec. --}}
+@if (\App\Support\CartaoAtivo::primeiroModelo())
+<template data-wf-modelo x-for="b in blocosDe('{{ $sec }}')" :key="b.id">
+    <x-mente.item sec="b.secao" bid="b.id" :minw="220" :minh="140" :fixo="false">
         <x-slot name="cabeca">
             <input class="wf-titulo flex-1" x-model="b.titulo" aria-label="Título do bloco" placeholder="Sem título">
             <span class="text-xs texto-2 hidden sm:inline" x-text="tipoNome(b.tipo)"></span>
@@ -419,3 +422,6 @@
         </div>
     </x-mente.item>
 </template>
+@else
+<template data-wf-igual x-for="b in blocosDe('{{ $sec }}')" :key="b.id"></template>
+@endif

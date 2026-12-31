@@ -48,7 +48,7 @@ class CallController extends Controller
         $ids = Evento::where('user_id', $eu)->whereNotNull('call_id')->pluck('call_id');
         $convites = Call::with('user:id,name')->whereIn('id', $ids)->where('user_id', '!=', $eu)->where('inicio', '>=', $desde)->orderBy('inicio')->limit(300)->get();
 
-        $nomes = self::pessoas($eu);
+        $pessoas = $nomes = self::pessoas($eu);
         $outros = $minhas->concat($convites)->pluck('participantes')->flatten()->map(fn ($id) => (int) $id)->diff(array_keys($nomes))->unique();
         if ($outros->isNotEmpty()) {
             $nomes += User::whereIn('id', $outros)->pluck('name', 'id')->all();
@@ -56,7 +56,7 @@ class CallController extends Controller
 
         return response()->json([
             'calls'       => $minhas->concat($convites)->sortBy('inicio')->values()->map(fn (Call $c) => $c->paraJs($eu)),
-            'pessoas'     => collect(self::pessoas($eu))->map(fn ($n, $id) => ['id' => (int) $id, 'nome' => $n])->values(),
+            'pessoas'     => collect($pessoas)->map(fn ($n, $id) => ['id' => (int) $id, 'nome' => $n])->values(),
             'nomes'       => $nomes,
             'plataformas' => Call::PLATAFORMAS,
             'lembretes'   => CalendarioController::LEMBRETES,

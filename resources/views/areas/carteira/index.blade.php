@@ -13,7 +13,7 @@
     $wfTiposDiverso = \App\Support\MoverCartoes::tiposDoDiverso($dados['estado'] ?? null);
 @endphp
 {{-- várias pessoas no mesmo workflow (partials/compartilhar, js/compartilhar.js) --}}
-@include('partials.compartilhar', ['area' => $modo])
+@unless (\App\Support\CartaoAtivo::aba())@include('partials.compartilhar', ['area' => $modo])@endunless
 @php
     $cfg = [
         'modo'    => $modo,
@@ -216,6 +216,7 @@
 
         @if ($modo === 'carteira')
         {{-- ================= CARTEIRA INDIVIDUAL ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('carteira'))
         <section class="wf-quadro" x-show="aba === 'carteira'" x-cloak :style="{ minHeight: alturaQuadro('carteira') + 'px' }">
 
             <x-carteira.item sec="'carteira'" bid="'cart-resumo'" titulo="Visão geral" :minw="320" :minh="120">
@@ -369,8 +370,10 @@
 
             @include('areas.carteira.partials.blocos', ['sec' => 'carteira'])
         </section>
+        @endif
 
         {{-- ================= INVESTIMENTOS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('invest'))
         <section class="wf-quadro" x-show="aba === 'invest'" x-cloak :style="{ minHeight: alturaQuadro('invest') + 'px' }">
 
             <x-carteira.item sec="'invest'" bid="'inv-resumo'" titulo="Resultado dos investimentos" :minw="360" :minh="160">
@@ -558,11 +561,13 @@
 
             @include('areas.carteira.partials.blocos', ['sec' => 'invest'])
         </section>
+        @endif
 
         @endif
 
         @if ($modo === 'negocios')
         {{-- ================= NEGÓCIOS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('negocios'))
         <section class="wf-quadro" x-show="aba === 'negocios'" x-cloak :style="{ minHeight: alturaQuadro('negocios') + 'px' }">
 
             <x-carteira.item sec="'negocios'" bid="'neg-negocios'" titulo="Meus negócios" :minw="280" :minh="300">
@@ -816,10 +821,12 @@
 
             @include('areas.carteira.partials.blocos', ['sec' => 'negocios'])
         </section>
+        @endif
 
         @endif
 
         {{-- ================= TAREFAS (mesmo layout das outras áreas) ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('tarefas'))
         <section class="wf-quadro" x-show="aba === 'tarefas'" x-cloak :style="{ minHeight: alturaQuadro('tarefas') + 'px' }">
 
             <x-carteira.item sec="'tarefas'" bid="'tarefa-form'" titulo="Nova tarefa" :minw="260" :minh="200">
@@ -838,10 +845,12 @@
 
             @include('areas.carteira.partials.blocos', ['sec' => 'tarefas'])
         </section>
+        @endif
 
 
         @if ($modo === 'negocios')
         {{-- ================= DOCUMENTOS ================= --}}
+        @if (\App\Support\CartaoAtivo::mostra('docs'))
         <section class="wf-quadro" x-show="aba === 'docs'" x-cloak :style="{ minHeight: alturaQuadro('docs') + 'px' }">
 
             {{-- Lista, editor (Conteúdo / Estilo / Página), prévia e tela cheia --}}
@@ -849,6 +858,7 @@
 
             @include('areas.carteira.partials.blocos', ['sec' => 'docs'])
         </section>
+        @endif
 
         {{-- ================= CLIENTES, LOJA E MARKETPLACES, EQUIPE ================= --}}
         @include('areas.negocios.partials.secoes')
@@ -857,6 +867,7 @@
         {{-- ================= QUADRO LIVRE (só blocos) =================
              As abas "Trabalho" e "Mapa mental" saíram em 09/11/2026: os cartões delas vieram para cá (App\Support\AbasRetiradas).
              O cartão "Projetos" (da antiga aba Trabalho) aparece aqui só para quem tem projetos (carteira.js, projetosNoLivre). --}}
+        @if (\App\Support\CartaoAtivo::mostra('livre'))
         <section class="wf-quadro" x-show="aba === 'livre'" x-cloak :style="{ minHeight: alturaQuadro('livre') + 'px' }">
             <p x-show="!blocosDe('livre').length && !projetosNoLivre" class="text-sm texto-2">
                 Quadro vazio. Use “+ Bloco” para adicionar texto, tabela, lista, imagem ou mapa mental — ou arraste arquivos (.md, .txt, .csv, imagens, .wf.json) para cá.
@@ -914,6 +925,8 @@
             @endif
             @include('areas.carteira.partials.blocos', ['sec' => 'livre'])
         </section>
+        @endif
     </div>
 </div>
+@include('areas.partials.blocos-iguais')
 @endsection
