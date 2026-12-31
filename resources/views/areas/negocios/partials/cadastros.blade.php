@@ -12,7 +12,7 @@
             <label class="ng-campo"><span>Preço de venda (R$)</span><input class="campo" type="number" min="0.01" step="0.01" x-model="prod.form.preco" required></label>
             <label class="ng-campo"><span>Custo (R$, opcional)</span><input class="campo" type="number" min="0" step="0.01" x-model="prod.form.custo"></label>
             <label class="ng-campo" x-show="prod.form.tipo === 'produto'"><span>Estoque (vazio = não controlar)</span><input class="campo" type="number" min="0" step="1" x-model="prod.form.estoque"></label>
-            <label class="ng-campo"><span>Categoria</span><input class="campo" x-model="prod.form.categoria" maxlength="60" list="ng-cats" placeholder="Ex.: Bolos"></label>
+            <label class="ng-campo"><span>Categoria</span><input class="campo" x-model="prod.form.categoria" maxlength="60" list="ng-cats-lanc" placeholder="Ex.: Bolos"></label>
             <label class="ng-campo"><span>SKU / código (opcional)</span><input class="campo" x-model="prod.form.sku" maxlength="40"></label>
         </div>
         <label class="flex items-center gap-2 text-sm" x-show="prod.temLoja"><input type="checkbox" x-model="prod.form.na_loja"> Mostrar na loja virtual</label>
@@ -20,11 +20,14 @@
             <button type="submit" class="btn" :disabled="prod.salvando" x-text="prod.salvando ? 'Salvando…' : (prod.form.id ? 'Salvar' : 'Cadastrar')"></button>
             <button type="button" class="btn-sec" @click="prod.aberto = false; prod.erro = ''">Cancelar</button>
         </div>
+        <datalist id="ng-cats-lanc"><template x-for="c in prod.cats" :key="c"><option :value="c"></option></template></datalist>
     </form>
     <p class="erro" x-show="prod.erro" x-text="prod.erro"></p>
     <div class="flex flex-wrap items-center gap-2" x-show="!prod.aberto">
         <button type="button" class="btn" @click="novoProduto()">+ Novo produto ou serviço</button>
+        @unless (\App\Support\CartaoAtivo::aba()){{-- o cartão ativo não traz a aba Produtos --}}
         <button type="button" class="link-prim text-xs" @click="ir('produtos')">Foto, descrição e lista completa</button>
+        @endunless
         <input type="search" class="campo" x-show="prod.lista.length > 6" x-model="cad.busca" placeholder="Buscar por nome, SKU ou categoria" aria-label="Buscar produtos">
     </div>
     <p class="text-sm texto-2" x-show="prod.carregado && !prod.lista.length && !prod.aberto">Nenhum produto ainda.</p>
